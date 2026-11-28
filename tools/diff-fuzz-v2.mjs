@@ -1098,6 +1098,134 @@ rules:
 `,
       },
     },
+    {
+      name: 'stress-unit-decimal-neg-div-quant-neg-story-bind',
+      pkg: 'example.stress3',
+      yaml: `
+system: pwstress
+context: st3
+exactTypes:
+  - name: UnitPrice
+    form: unit-decimal
+    scale: 2
+    units: [USD, EUR]
+valueObjects:
+  - name: PairInput
+    fields:
+      - code: String
+      - weight: Int
+  - name: SlotRec
+    fields:
+      - used: Int
+      - cap: Int
+  - name: ReceiptVo
+    fields:
+      - ok: Bool
+ports:
+  - name: EdgePort
+    operations:
+      - name: apply
+        parameters:
+          - actor: String
+          - orgAttr: String
+          - reqRoles: Seq[String]
+          - delta: Int
+          - slotKey: String
+          - note: String
+          - pair: PairInput
+          - internalFlag: Bool
+        authz:
+          mode: external-pdp
+          policyRef: "edge.apply"
+          roles: [operator]
+          bindPrincipal:
+            - param: actor
+              from: principal.id
+            - param: orgAttr
+              from: principal.attributes.org
+            - param: reqRoles
+              from: principal.roles
+externContracts:
+  - name: gateOpen
+    params:
+      - actor: String
+aggregates:
+  - name: EdgeAgg
+    aliases: [e, state]
+    stateFields:
+      - name: price
+        type: UnitPrice
+        waiveLineage: seed-only
+      - balance: Int = 100
+      - optNum: Optional[Int] = 7
+      - name: scores
+        type: Seq[Int]
+        waiveLineage: seed-only
+      - name: slots
+        type: Map[String, SlotRec]
+        waiveLineage: seed-only
+      - name: lastCode
+        type: String
+        default: "init"
+        waiveLineage: audit-log
+      - memo: String = "ok"
+    commands:
+      - name: RunEdge
+        parameters:
+          - delta: Int
+          - slotKey: String
+          - pair: PairInput
+          - note: String
+        produces: [EdgeRan]
+    events:
+      - name: EdgeRan
+        fields:
+          - delta: Int
+          - slotKey: String
+          - pair: PairInput
+          - note: String
+    ruleRefs:
+      R_NEG_EMPTY: "note non-empty and negated quantifier"
+      R_DIV_BOUND: "division & unary neg check"
+      R_SLOT: "slot record check"
+stories:
+  - name: EdgeStory
+    ports: [EdgePort]
+    responses: [ReceiptVo]
+    callerContract:
+      idempotencyKey: "(actor, orgAttr)"
+      forbiddenUntrustedFields: [internalFlag]
+`,
+      domainFiles: {
+        'edge.ears': `
+slice EdgeAgg.RunEdge
+rules:
+  [R_NEG_EMPTY] IF not (note is not empty) or not (forall s in e.scores: s >= 0) or not (not (e.memo is empty)) THEN SHALL reject request with R_NEG_EMPTY
+  [R_DIV_BOUND] IF -delta >= 0 or (delta * 2) > e.balance or e.optNum == none THEN SHALL reject request with R_DIV_BOUND
+  [R_SLOT]      IF e.slots[slotKey].used + delta > e.slots[slotKey].cap THEN SHALL reject request with R_SLOT
+  [R_OK]        WHILE (note is not empty) and (forall s in e.scores: s >= 0) and (e.memo is not empty) and -delta < 0 and (delta * 2) <= e.balance and e.optNum != none and e.slots[slotKey].used + delta <= e.slots[slotKey].cap
+                WHEN RunEdge SHALL emit EdgeRan
+                post:
+                  e.balance' = e.balance + (delta * 2) - 1
+                  e.lastCode' = pair.code
+                  e.optNum' = e.slots[slotKey].used + 1
+                  e.memo' = note
+`,
+      },
+      appFiles: {
+        'edge-story.ears': `
+story EdgeStory layer application
+where:
+  extern gateOpen(actor)
+rules:
+  [E_DENY] IF not gateOpen(actor) WHEN EdgePort.apply THEN SHALL reject request with UNAUTHORIZED
+  [E_BAD]  IF delta <= 0 or pair.weight <= 0 WHEN EdgePort.apply AND gateOpen(actor) THEN SHALL reject request with BAD_INPUT
+  [E_OK]   WHILE gateOpen(actor) and delta > 0 and pair.weight > 0 WHEN EdgePort.apply
+           SHALL dispatch EdgeAgg.RunEdge
+             AND respond ReceiptVo with ack.ok == true
+`,
+      },
+    }
   ];
 
   for (const dc of deepCases) {

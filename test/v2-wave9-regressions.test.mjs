@@ -789,3 +789,311 @@ describe('Wave-9 Pairwise Fuzz Catch: @host rendering in ears-simplify without s
     assert.match(out, /hosts\.computeFee\(p\.amt\)/u);
   });
 });
+
+describe('Wave-9 Coverage Sprint: core translator branch matrix (SMT, simplify, witness, v1-strict-scala)', () => {
+  test('alphaExprKey & substituteBoundVar preserve semantics across all EARS AST node kinds', async () => {
+    const { alphaExprKey, substituteBoundVar } = await import('../lib/ears/smt-encoder.mjs');
+    const nodes = [
+      { kind: 'boolean', value: true },
+      { kind: 'number', value: '3.14', scale: 2 },
+      { kind: 'string', value: 'ok' },
+      { kind: 'none' },
+      { kind: 'var', name: 'x' },
+      { kind: 'member', object: { kind: 'var', name: 'x' }, field: 'f' },
+      { kind: 'index', collection: { kind: 'var', name: 'm' }, index: { kind: 'var', name: 'x' } },
+      { kind: 'not', argument: { kind: 'var', name: 'x' } },
+      { kind: 'neg', argument: { kind: 'var', name: 'x' } },
+      { kind: 'binary', op: 'and', left: { kind: 'var', name: 'x' }, right: { kind: 'boolean', value: false } },
+      { kind: 'compare', op: '<=', left: { kind: 'var', name: 'x' }, right: { kind: 'number', value: '5', scale: 0 } },
+      { kind: 'arith', op: '+', left: { kind: 'var', name: 'x' }, right: { kind: 'number', value: '1', scale: 0 } },
+      { kind: 'in', element: { kind: 'var', name: 'x' }, target: { kind: 'set', elements: [{ kind: 'string', value: 'a' }] } },
+      { kind: 'in', element: { kind: 'var', name: 'x' }, target: { kind: 'interval', min: { kind: 'number', value: '0', scale: 0 }, max: { kind: 'number', value: '10', scale: 0 }, leftInclusive: true, rightInclusive: false } },
+      { kind: 'emptiness', check: 'empty', target: { kind: 'var', name: 'x' } },
+      { kind: 'call', name: 'len', args: [{ kind: 'var', name: 'x' }] },
+      { kind: 'host', name: 'calc', args: [{ kind: 'var', name: 'x' }] },
+      { kind: 'extern-ref', index: 0, args: [{ kind: 'var', name: 'x' }] },
+    ];
+    for (const n of nodes) {
+      const k1 = alphaExprKey(n, 'x');
+      const sub = substituteBoundVar(n, 'x', 'y');
+      const k2 = alphaExprKey(sub, 'y');
+      assert.equal(k1, k2, `alpha equivalence broken for kind=${n.kind}`);
+    }
+  });
+
+  test('simplifyBoolExpr & renderCleanBoolScala cover constant folding, negated compare/emptiness/quantifiers, and Scala types', async () => {
+    const { simplifyBoolExpr, renderCleanBoolScala, renderAssignValScala } = await import('../lib/v2/bridge/ears-simplify.mjs');
+    const env = {
+      stateAlias: 'state',
+      aliases: new Set(['state']),
+      stateTypes: new Map([
+        ['flag', { kind: 'bool' }],
+        ['cnt', { kind: 'int' }],
+        ['amt', { kind: 'decimal', scale: 2 }],
+        ['optI', { kind: 'optional', element: { kind: 'int' } }],
+        ['optS', { kind: 'optional', element: { kind: 'string' } }],
+        ['optB', { kind: 'optional', element: { kind: 'bool' } }],
+        ['optD', { kind: 'optional', element: { kind: 'decimal', scale: 2 } }],
+        ['items', { kind: 'sequence', element: { kind: 'int' } }],
+        ['m', { kind: 'map', key: { kind: 'string' }, value: { kind: 'int' } }],
+      ]),
+      paramTypes: new Map([['k', { kind: 'string' }], ['n', { kind: 'int' }]]),
+      paramPrefix: 'p',
+    };
+    const bools = [
+      { kind: 'binary', op: 'and', left: { kind: 'boolean', value: true }, right: { kind: 'var', name: 'flag' } },
+      { kind: 'binary', op: 'and', left: { kind: 'var', name: 'flag' }, right: { kind: 'boolean', value: true } },
+      { kind: 'binary', op: 'and', left: { kind: 'boolean', value: false }, right: { kind: 'var', name: 'flag' } },
+      { kind: 'binary', op: 'or', left: { kind: 'boolean', value: false }, right: { kind: 'var', name: 'flag' } },
+      { kind: 'binary', op: 'or', left: { kind: 'var', name: 'flag' }, right: { kind: 'boolean', value: false } },
+      { kind: 'binary', op: 'or', left: { kind: 'boolean', value: true }, right: { kind: 'var', name: 'flag' } },
+      { kind: 'not', argument: { kind: 'boolean', value: true } },
+      { kind: 'not', argument: { kind: 'emptiness', check: 'empty', target: { kind: 'var', name: 'k' } } },
+      { kind: 'not', argument: { kind: 'emptiness', check: 'nonempty', target: { kind: 'var', name: 'k' } } },
+      { kind: 'not', argument: { kind: 'quantifier', quantifier: 'exists', variable: 'it', collection: { kind: 'member', object: { kind: 'var', name: 'state' }, field: 'items' }, body: { kind: 'compare', op: '<', left: { kind: 'var', name: 'it' }, right: { kind: 'number', value: '0', scale: 0 } } } },
+      { kind: 'not', argument: { kind: 'compare', op: '==', left: { kind: 'var', name: 'n' }, right: { kind: 'number', value: '1', scale: 0 } } },
+      { kind: 'not', argument: { kind: 'compare', op: '!=', left: { kind: 'var', name: 'n' }, right: { kind: 'number', value: '1', scale: 0 } } },
+      { kind: 'not', argument: { kind: 'compare', op: '<=', left: { kind: 'var', name: 'n' }, right: { kind: 'number', value: '1', scale: 0 } } },
+      { kind: 'not', argument: { kind: 'compare', op: '>=', left: { kind: 'var', name: 'n' }, right: { kind: 'number', value: '1', scale: 0 } } },
+      { kind: 'not', argument: { kind: 'compare', op: '>', left: { kind: 'var', name: 'n' }, right: { kind: 'number', value: '1', scale: 0 } } },
+      { kind: 'compare', op: '==', left: { kind: 'member', object: { kind: 'var', name: 'state' }, field: 'optS' }, right: { kind: 'string', value: 'hi' } },
+      { kind: 'compare', op: '==', left: { kind: 'member', object: { kind: 'var', name: 'state' }, field: 'optB' }, right: { kind: 'boolean', value: true } },
+      { kind: 'compare', op: '<=', left: { kind: 'member', object: { kind: 'var', name: 'state' }, field: 'optD' }, right: { kind: 'number', value: '10.00', scale: 2 } },
+      { kind: 'compare', op: '>', left: { kind: 'neg', argument: { kind: 'var', name: 'n' } }, right: { kind: 'number', value: '0', scale: 0 } },
+    ];
+    for (const b of bools) {
+      const simplified = simplifyBoolExpr(b, false);
+      assert.ok(simplified);
+      const rendered = renderCleanBoolScala(b, env);
+      assert.equal(typeof rendered, 'string');
+    }
+    assert.equal(renderAssignValScala({ kind: 'none' }, { kind: 'optional', element: { kind: 'int' } }, env), 'None');
+    assert.match(renderAssignValScala({ kind: 'number', value: '5', scale: 0 }, { kind: 'optional', element: { kind: 'int' } }, env), /Some\(/u);
+    assert.match(renderAssignValScala({ kind: 'arith', op: '+', left: { kind: 'member', object: { kind: 'var', name: 'state' }, field: 'amt' }, right: { kind: 'number', value: '1.00', scale: 2 } }, { kind: 'int' }, env), /\.toLong/u);
+  });
+
+  test('coerceTypedValue, evaluateDomainPostAssertions, and syncMissingScalaMethods cover all value types and incremental cloze sync', async () => {
+    const { coerceTypedValue, evaluateDomainPostAssertions } = await import('../lib/v2/test-emitter/witness-materialize.mjs');
+    const { syncMissingScalaMethods } = await import('../lib/v2/bridge/v1-strict-scala.mjs');
+
+    assert.equal(coerceTypedValue('true', { kind: 'bool' }), true);
+    assert.equal(coerceTypedValue('false', { kind: 'bool' }), false);
+    assert.equal(coerceTypedValue('42', { kind: 'int' }), 42);
+    assert.equal(coerceTypedValue('12.5', { kind: 'decimal', scale: 2 }), '12.50');
+    assert.deepEqual(coerceTypedValue(['1', '2'], { kind: 'sequence', element: { kind: 'int' } }), [1, 2]);
+    assert.deepEqual(coerceTypedValue({ a: '3' }, { kind: 'map', key: { kind: 'string' }, value: { kind: 'int' } }), { a: 3 });
+    assert.equal(coerceTypedValue(null, { kind: 'optional', element: { kind: 'int' } }), null);
+    assert.equal(coerceTypedValue('9', { kind: 'optional', element: { kind: 'int' } }), 9);
+
+    const agg = {
+      name: 'Order',
+      aliases: ['state', 'order'],
+      stateFields: [
+        { name: 'amt', resolvedType: { kind: 'decimal', scale: 2 } },
+        { name: 'cnt', resolvedType: { kind: 'int' } },
+        { name: 'flag', resolvedType: { kind: 'bool' } },
+        { name: 'opt', resolvedType: { kind: 'optional', element: { kind: 'int' } } },
+        { name: 'm', resolvedType: { kind: 'map', key: { kind: 'string' }, value: { kind: 'int' } } },
+      ],
+    };
+    const cmd = {
+      name: 'Go',
+      parameters: [
+        { name: 'd', resolvedType: { kind: 'decimal', scale: 2 } },
+        { name: 'k', resolvedType: { kind: 'string' } },
+        { name: 'n', resolvedType: { kind: 'int' } },
+      ],
+    };
+    const postAssertions = evaluateDomainPostAssertions(
+      agg,
+      cmd,
+      [
+        { target: { segments: ['state', 'amt'], index: null }, value: { kind: 'arith', op: '-', left: { kind: 'member', object: { kind: 'var', name: 'state' }, field: 'amt' }, right: { kind: 'var', name: 'd' } } },
+        { target: { segments: ['state', 'cnt'], index: null }, value: { kind: 'neg', argument: { kind: 'var', name: 'n' } } },
+        { target: { segments: ['state', 'flag'], index: null }, value: { kind: 'boolean', value: false } },
+        { target: { segments: ['state', 'opt'], index: null }, value: { kind: 'none' } },
+        { target: { segments: ['state', 'm'], index: { kind: 'var', name: 'k' } }, value: { kind: 'arith', op: '*', left: { kind: 'var', name: 'n' }, right: { kind: 'number', value: '2', scale: 0 } } },
+      ],
+      { state: { amt: '10.00', cnt: 1, flag: true, opt: 5, m: { a: 1 } }, command: { d: '2.50', k: 'a', n: 3 } },
+    );
+    assert.ok(postAssertions.length >= 4);
+
+    // Exercise syncMissingScalaMethods on a generated Play v2 project
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wave9-sync-'));
+    try {
+      const canonical = makeBaseCanonical();
+      generateScalaCqrsPlayServiceV2(canonical, { outDir: tmpDir, packageName: 'example.wave9', overwriteCloze: true });
+      const syncRes = syncMissingScalaMethods(canonical, { outDir: tmpDir, packageName: 'example.wave9' });
+      assert.ok(syncRes && typeof syncRes === 'object');
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('Wave-9 Coverage Sprint Round 3: ears-simplify 80%+, witness-materialize, v1-strict-scala sync & smt-encoder', () => {
+  test('ears-simplify covers nested Option flatMap, map fallbacks, set/interval/collection in, and custom calls', async () => {
+    const { renderCleanBoolScala, renderValScala, renderAssignValScala } = await import('../lib/v2/bridge/ears-simplify.mjs');
+    const env = {
+      stateAlias: 'state',
+      aliases: new Set(['state']),
+      stateTypes: new Map([
+        ['mOpt', { kind: 'map', key: { kind: 'string' }, value: { kind: 'optional', element: { kind: 'int' } } }],
+        ['mSeq', { kind: 'map', key: { kind: 'string' }, value: { kind: 'sequence', element: { kind: 'int' } } }],
+        ['mMap', { kind: 'map', key: { kind: 'string' }, value: { kind: 'map', key: { kind: 'string' }, value: { kind: 'int' } } }],
+        ['mUnk', { kind: 'map', key: { kind: 'string' }, value: { kind: 'unknown' } }],
+        ['optRec', { kind: 'optional', element: { kind: 'record', fields: { optChild: { kind: 'optional', element: { kind: 'int' } }, name: { kind: 'string' } } } }],
+        ['tags', { kind: 'sequence', element: { kind: 'string' } }],
+        ['scores', { kind: 'sequence', element: { kind: 'decimal', scale: 2 } }],
+      ]),
+      paramTypes: new Map([['k', { kind: 'string' }], ['v', { kind: 'int' }]]),
+      paramPrefix: 'p',
+    };
+    // Hit defaultScalaFallbackForType: optional, sequence, map, default + nested Option flatMap
+    assert.match(renderValScala({ kind: 'index', collection: { kind: 'member', object: { kind: 'var', name: 'state' }, field: 'mOpt' }, index: { kind: 'var', name: 'k' } }, env), /None/u);
+    assert.match(renderValScala({ kind: 'index', collection: { kind: 'member', object: { kind: 'var', name: 'state' }, field: 'mSeq' }, index: { kind: 'var', name: 'k' } }, env), /Vector\.empty/u);
+    assert.match(renderValScala({ kind: 'index', collection: { kind: 'member', object: { kind: 'var', name: 'state' }, field: 'mMap' }, index: { kind: 'var', name: 'k' } }, env), /Map\.empty/u);
+    assert.match(renderValScala({ kind: 'index', collection: { kind: 'member', object: { kind: 'var', name: 'state' }, field: 'mUnk' }, index: { kind: 'var', name: 'k' } }, env), /getOrElse/u);
+    assert.match(renderValScala({ kind: 'member', object: { kind: 'member', object: { kind: 'var', name: 'state' }, field: 'optRec' }, field: 'optChild' }, env), /flatMap/u);
+    assert.match(renderValScala({ kind: 'call', name: 'sum', args: [{ kind: 'member', object: { kind: 'var', name: 'state' }, field: 'scores' }] }, env), /foldLeft/u);
+    assert.match(renderValScala({ kind: 'call', name: 'count', args: [{ kind: 'member', object: { kind: 'var', name: 'state' }, field: 'tags' }] }, env), /\.size\.toLong/u);
+    assert.match(renderValScala({ kind: 'call', name: 'customFn', args: [{ kind: 'var', name: 'v' }] }, env), /customFn\(p\.v\)/u);
+    assert.equal(renderValScala({ kind: 'boolean', value: false }, env), 'false');
+    assert.equal(renderValScala({ kind: 'none' }, env), 'None');
+    assert.throws(() => renderValScala({ kind: 'totally_unknown_node' }, env), /Unsupported EARS expression kind/u);
+
+    // Hit in set (0, 1, 2 elements), in interval (open/closed), in map/seq, binary precedence
+    assert.equal(renderCleanBoolScala({ kind: 'in', element: { kind: 'var', name: 'k' }, target: { kind: 'set', elements: [] } }, env), 'false');
+    assert.match(renderCleanBoolScala({ kind: 'in', element: { kind: 'var', name: 'k' }, target: { kind: 'set', elements: [{ kind: 'string', value: 'only' }] } }, env), /only/u);
+    assert.match(renderCleanBoolScala({ kind: 'in', element: { kind: 'var', name: 'k' }, target: { kind: 'set', elements: [{ kind: 'string', value: 'a' }, { kind: 'string', value: 'b' }] } }, env), /Set\(/u);
+    assert.match(renderCleanBoolScala({ kind: 'in', element: { kind: 'var', name: 'k' }, target: { kind: 'member', object: { kind: 'var', name: 'state' }, field: 'mMap' } }, env), /contains/u);
+    assert.match(renderCleanBoolScala({ kind: 'in', element: { kind: 'var', name: 'v' }, target: { kind: 'interval', min: { kind: 'number', value: '1', scale: 0 }, max: { kind: 'number', value: '9', scale: 0 }, leftInclusive: false, rightInclusive: false } }, env), />/u);
+    assert.match(renderCleanBoolScala({ kind: 'binary', op: 'and', left: { kind: 'binary', op: 'or', left: { kind: 'compare', op: '==', left: { kind: 'var', name: 'v' }, right: { kind: 'number', value: '1', scale: 0 } }, right: { kind: 'compare', op: '==', left: { kind: 'var', name: 'v' }, right: { kind: 'number', value: '2', scale: 0 } } }, right: { kind: 'compare', op: '!=', left: { kind: 'var', name: 'v' }, right: { kind: 'number', value: '3', scale: 0 } } }, env), /\|\|/u);
+    assert.match(renderAssignValScala({ kind: 'var', name: 'k' }, { kind: 'string' }, env), /p\.k/u);
+  });
+
+  test('materializeApplicationWitness covers authz principal bindings, forbiddenUntrustedFields, SHALL_NOT supply, and stateSnapshot', async () => {
+    const { materializeApplicationWitness } = await import('../lib/v2/test-emitter/witness-materialize.mjs');
+    const canonicalV2 = makeBaseCanonical({
+      structures: {
+        ports: [{
+          name: 'AuthPort',
+          operations: [{
+            name: 'run',
+            parameters: [
+              { name: 'actor', type: 'String', resolvedType: { kind: 'string' } },
+              { name: 'tenantId', type: 'String', resolvedType: { kind: 'string' } },
+              { name: 'roles', type: 'Seq[String]', resolvedType: { kind: 'sequence', element: { kind: 'string' } } },
+              { name: 'org', type: 'String', resolvedType: { kind: 'string' } },
+              { name: 'secret', type: 'String', resolvedType: { kind: 'string' } },
+              { name: 'qty', type: 'Int', resolvedType: { kind: 'int' } },
+            ],
+            authz: {
+              mode: 'external-pdp',
+              policyRef: 'auth.run',
+              roles: ['admin'],
+              entitlements: ['order:write'],
+              bindPrincipal: [
+                { param: 'actor', from: 'principal.id' },
+                { param: 'tenantId', from: 'principal.tenantId' },
+                { param: 'roles', from: 'principal.roles' },
+                { param: 'org', from: 'principal.attributes.org' },
+              ],
+            },
+          }],
+        }],
+        stories: [{
+          name: 'AuthStory',
+          ports: ['AuthPort'],
+          callerContract: { forbiddenUntrustedFields: ['secret'] },
+        }],
+      },
+    });
+    const behavior = {
+      target: 'AuthStory',
+      axioms: [{ actions: [{ kind: 'supply', modality: 'SHALL_NOT', fields: ['internalOnly'] }] }],
+    };
+    const mat = materializeApplicationWitness(
+      { scalars: { 'agg.status': 'OPEN', qty: 5, secret: 'leak', internalOnly: 'x' }, externs: { ok: true } },
+      { canonicalV2, behavior, command: 'AuthPort.run', example: { actions: [{ kind: 'respond', modality: 'SHALL' }] } },
+    );
+    assert.equal(mat.stateSnapshot.agg.status, 'OPEN');
+    assert.equal(mat.payload.secret, undefined, 'forbiddenUntrustedFields must be stripped from payload');
+    assert.equal(mat.payload.internalOnly, undefined, 'SHALL_NOT supply fields must be stripped from payload');
+    assert.ok(mat.principal, 'authenticated route must synthesize principal');
+  });
+
+  test('syncMissingScalaMethods injects missing method into handwritten Scala file', async () => {
+    const { syncMissingScalaMethods } = await import('../lib/v2/bridge/v1-strict-scala.mjs');
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wave9-sync-inject-'));
+    try {
+      const f = path.join(tmpDir, 'SampleImpl.scala');
+      fs.writeFileSync(f, 'object SampleImpl {\n  def existing(): Int = 1\n}\n');
+      const r1 = syncMissingScalaMethods(f, [
+        { name: 'existing', snippet: '  def existing(): Int = 1' },
+        { name: 'addedOp', snippet: '  def addedOp(x: Long): Long = x + 1' },
+      ]);
+      assert.equal(r1.synced, true);
+      assert.deepEqual(r1.addedMethods, ['addedOp']);
+      assert.match(fs.readFileSync(f, 'utf8'), /def addedOp/u);
+      const r2 = syncMissingScalaMethods(f, [{ name: 'addedOp', snippet: '  def addedOp(x: Long): Long = x + 1' }]);
+      assert.equal(r2.synced, false);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('Wave-9 Coverage Sprint Round 5: ears-simplify >=80% & witness-materialize authz/decimal paths', () => {
+  test('ears-simplify covers Decimal/Int arith, neg, Optional arith unwrap, and negated in', async () => {
+    const { renderCleanBoolScala, renderAssignValScala } = await import('../lib/v2/bridge/ears-simplify.mjs');
+    const env = {
+      stateAlias: 'state',
+      aliases: new Set(['state']),
+      stateTypes: new Map([
+        ['d', { kind: 'decimal', scale: 2 }],
+        ['optD', { kind: 'optional', element: { kind: 'decimal', scale: 2 } }],
+        ['optI', { kind: 'optional', element: { kind: 'int' } }],
+        ['i', { kind: 'int' }],
+      ]),
+      paramTypes: new Map([['x', { kind: 'int' }], ['y', { kind: 'decimal', scale: 2 }]]),
+      paramPrefix: 'p',
+    };
+    const exprs = [
+      { kind: 'compare', op: '>', left: { kind: 'arith', op: '*', left: { kind: 'member', object: { kind: 'var', name: 'state' }, field: 'd' }, right: { kind: 'var', name: 'y' } }, right: { kind: 'neg', argument: { kind: 'var', name: 'y' } } },
+      { kind: 'compare', op: '<=', left: { kind: 'arith', op: '-', left: { kind: 'member', object: { kind: 'var', name: 'state' }, field: 'optD' }, right: { kind: 'number', value: '1.00', scale: 2 } }, right: { kind: 'number', value: '5.00', scale: 2 } },
+      { kind: 'compare', op: '>=', left: { kind: 'arith', op: '+', left: { kind: 'member', object: { kind: 'var', name: 'state' }, field: 'optI' }, right: { kind: 'var', name: 'x' } }, right: { kind: 'neg', argument: { kind: 'var', name: 'x' } } },
+      { kind: 'not', argument: { kind: 'in', element: { kind: 'var', name: 'x' }, target: { kind: 'set', elements: [{ kind: 'number', value: '1', scale: 0 }, { kind: 'number', value: '2', scale: 0 }] } } },
+      { kind: 'not', argument: { kind: 'in', element: { kind: 'var', name: 'x' }, target: { kind: 'interval', min: { kind: 'number', value: '0', scale: 0 }, max: { kind: 'number', value: '10', scale: 0 }, leftInclusive: true, rightInclusive: true } } },
+    ];
+    for (const e of exprs) {
+      assert.equal(typeof renderCleanBoolScala(e, env), 'string');
+    }
+    assert.match(renderAssignValScala({ kind: 'var', name: 'x' }, { kind: 'decimal', scale: 2 }, env), /BigDecimal/u);
+    assert.match(renderAssignValScala({ kind: 'member', object: { kind: 'var', name: 'state' }, field: 'optI' }, { kind: 'optional', element: { kind: 'int' } }, env), /optI/u);
+  });
+
+  test('materializeApplicationWitness & materializeDomainWitness cover public/resource-policy/rejected routes and absent Optional[Record]', async () => {
+    const { materializeApplicationWitness } = await import('../lib/v2/test-emitter/witness-materialize.mjs');
+    const pubMat = materializeApplicationWitness(
+      { scalars: { q: 'hello' } },
+      { route: { authz: { mode: 'public' } }, example: { actions: [{ kind: 'reject', modality: 'SHALL', code: 'BAD' }] } },
+    );
+    assert.equal(pubMat.principal, null);
+
+    const agg = {
+      name: 'Box',
+      aliases: ['state'],
+      stateFields: [
+        { name: 'meta', resolvedType: { kind: 'optional', element: { kind: 'record', fields: { owner: { kind: 'string' }, lvl: { kind: 'int' } } } } },
+        { name: 'amts', resolvedType: { kind: 'sequence', element: { kind: 'decimal', scale: 2 } } },
+      ],
+    };
+    const cmd = { name: 'Check', parameters: [] };
+    const matAbsent = materializeDomainWitness(agg, cmd, {
+      scalars: { 'state.meta.__present': false, '@agg(sum:state.amts)': '15.00', '@agg(len:state.amts)': 2 },
+    });
+    assert.equal(matAbsent.state.meta, null);
+    assert.equal(matAbsent.state.amts.length, 2);
+  });
+});
