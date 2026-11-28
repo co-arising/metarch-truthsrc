@@ -302,6 +302,16 @@ function buildDomainPairwiseCase(row, idx) {
     ruleRefs.push('      R_STATUS: "status not blocked"');
     rejectRules.push(`  [R_STATUS] IF ${a}.status in {"blocked", "frozen"} THEN SHALL reject request with R_STATUS`);
     okConds.push(`not (${a}.status in {"blocked", "frozen"})`);
+  } else if (row.guardOp === 'demorgan_open_iv') {
+    stateFields.push('      - activeFlag: Bool = true');
+    stateFields.push('      - floorVal: Int = 0');
+    cmdParams.push('          - bonus: Int');
+    evFields.push('          - bonus: Int');
+    ruleRefs.push('      R_DEMORGAN: "demorgan & open interval check"');
+    rejectRules.push(`  [R_DEMORGAN] IF not (${a}.activeFlag == true and bonus in (${a}.floorVal..100)) or not (not (bonus < 0)) THEN SHALL reject request with R_DEMORGAN`);
+    okConds.push(`(${a}.activeFlag == true and bonus in (${a}.floorVal..100)) and not (bonus < 0)`);
+    posts.push(`              ${a}.floorVal' = bonus - 1`);
+    posts.push(`              ${a}.activeFlag' = true`);
   } else if (row.guardOp === 'emptiness_check') {
     cmdParams.push('          - memoCode: String');
     evFields.push('          - memoCode: String');
@@ -372,6 +382,14 @@ function buildDomainPairwiseCase(row, idx) {
     rejectRules.push(`  [R_2D_CAP] IF ${a}.matrix[rowKey][colKey] + cellDelta > ${a}.cellCap THEN SHALL reject request with R_2D_CAP`);
     okConds.push(`cellDelta > 0 and ${a}.matrix[rowKey][colKey] + cellDelta <= ${a}.cellCap`);
     posts.push(`              ${a}.accCellDelta' = ${a}.accCellDelta + cellDelta`);
+  } else if (row.collectionFeat === 'seq_record_quant') {
+    valueObjects.push('  - name: LineItem\n    fields:\n      - qty: Int\n      - price: Int\n      - code: String');
+    stateFields.push('      - lines: Seq[LineItem]');
+    ruleRefs.push('      R_BAD_LINE: "every line item must have valid qty and non-empty code"');
+    ruleRefs.push('      R_TOO_MANY: "max 5 lines"');
+    rejectRules.push(`  [R_BAD_LINE] IF exists li in ${a}.lines: not (li.qty in [1..50] and li.price >= 0 and li.code is not empty) THEN SHALL reject request with R_BAD_LINE`);
+    rejectRules.push(`  [R_TOO_MANY] IF count(${a}.lines) > 5 THEN SHALL reject request with R_TOO_MANY`);
+    okConds.push(`(forall li in ${a}.lines: (li.qty in [1..50] and li.price >= 0 and li.code is not empty)) and count(${a}.lines) <= 5`);
   } else if (row.collectionFeat === 'map_record_subfield') {
     valueObjects.push('  - name: SlotRec\n    fields:\n      - used: Int\n      - limit: Int');
     stateFields.push('      - slots: Map[String, SlotRec]');
@@ -394,6 +412,19 @@ function buildDomainPairwiseCase(row, idx) {
     ruleRefs.push('      R_OPT_NONE: "noteCode required"');
     rejectRules.push(`  [R_OPT_NONE] IF ${a}.noteCode == none THEN SHALL reject request with R_OPT_NONE`);
     okConds.push(`${a}.noteCode != none`);
+  } else if (row.optionalFeat === 'deep_record_copy') {
+    valueObjects.push('  - name: InnerLeaf\n    fields:\n      - label: String\n      - ver: Int');
+    valueObjects.push('  - name: OuterWrap\n    fields:\n      - leaf: InnerLeaf\n      - tag: String');
+    stateFields.push('      - wrap: OuterWrap');
+    stateFields.push('      - tempNote: Optional[String]');
+    cmdParams.push('          - nextLabel: String');
+    evFields.push('          - nextLabel: String');
+    ruleRefs.push('      R_LEAF_VER: "leaf version must be non-negative"');
+    rejectRules.push(`  [R_LEAF_VER] IF ${a}.wrap.leaf.ver < 0 THEN SHALL reject request with R_LEAF_VER`);
+    okConds.push(`${a}.wrap.leaf.ver >= 0`);
+    posts.push(`              ${a}.wrap.leaf.label' = nextLabel`);
+    posts.push(`              ${a}.wrap.leaf.ver' = ${a}.wrap.leaf.ver + 1`);
+    posts.push(`              ${a}.tempNote' = none`);
   } else if (row.optionalFeat === 'opt_record_post') {
     valueObjects.push('  - name: OwnerMeta\n    fields:\n      - level: Int\n      - owner: String');
     stateFields.push('      - meta: Optional[OwnerMeta]');
@@ -509,25 +540,26 @@ function buildAppPairwiseCase(row, idx) {
 
   const storyRules = [];
   storyRules.push(`  [ST_UNAUTH] IF not actorAuthorized(actor)\n              WHEN ${portName}.${opName}\n              THEN SHALL reject request with UNAUTHORIZED`);
+  storyRules.push(`  [ST_BAD_QTY] IF qty <= ${qtyType === 'AmtDec' ? '0.00' : '0'}\n               WHEN ${portName}.${opName} AND actorAuthorized(actor)\n               THEN SHALL reject request with INVALID_INPUT`);
 
   if (row.externPattern === 'dual_extern_and_or') {
     if (row.actionCombo === 'pin_dispatch_forbid') {
-      storyRules.push(`  [ST_NEW]    WHILE not alreadyRecorded(actor, reqId)\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL pin ReqOriginal from (actor, reqId)\n                AND dispatch ${aggName}.${cmdName}\n                AND respond StoryAck with ack.replayed == false and ack.accepted == true`);
-      storyRules.push(`  [ST_REPLAY] WHILE alreadyRecorded(actor, reqId)\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL respond StoryAck with ack.replayed == true and ack.accepted == true\n                AND SHALL NOT dispatch ${aggName}.${cmdName}`);
+      storyRules.push(`  [ST_NEW]    WHILE not alreadyRecorded(actor, reqId) and qty > ${qtyType === 'AmtDec' ? '0.00' : '0'}\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL pin ReqOriginal from (actor, reqId)\n                AND dispatch ${aggName}.${cmdName}\n                AND respond StoryAck with ack.replayed == false and ack.accepted == true`);
+      storyRules.push(`  [ST_REPLAY] WHILE alreadyRecorded(actor, reqId) and qty > ${qtyType === 'AmtDec' ? '0.00' : '0'}\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL respond StoryAck with ack.replayed == true and ack.accepted == true\n                AND SHALL NOT dispatch ${aggName}.${cmdName}`);
     } else if (row.actionCombo === 'readmodel_expose') {
-      storyRules.push(`  [ST_NEW]    WHILE not alreadyRecorded(actor, reqId)\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL dispatch ${aggName}.${cmdName}\n                AND expose ${aggName}View as view`);
-      storyRules.push(`  [ST_REPLAY] WHILE alreadyRecorded(actor, reqId)\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL expose ${aggName}View as view\n                AND SHALL NOT dispatch ${aggName}.${cmdName}`);
+      storyRules.push(`  [ST_NEW]    WHILE not alreadyRecorded(actor, reqId) and qty > ${qtyType === 'AmtDec' ? '0.00' : '0'}\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL dispatch ${aggName}.${cmdName}\n                AND expose ${aggName}View as view`);
+      storyRules.push(`  [ST_REPLAY] WHILE alreadyRecorded(actor, reqId) and qty > ${qtyType === 'AmtDec' ? '0.00' : '0'}\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL expose ${aggName}View as view\n                AND SHALL NOT dispatch ${aggName}.${cmdName}`);
     } else {
-      storyRules.push(`  [ST_NEW]    WHILE not alreadyRecorded(actor, reqId)\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL dispatch ${aggName}.${cmdName}\n                AND respond StoryAck with ack.replayed == false and ack.accepted == true`);
-      storyRules.push(`  [ST_REPLAY] WHILE alreadyRecorded(actor, reqId)\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL reject request with DUPLICATE_REQUEST`);
+      storyRules.push(`  [ST_NEW]    WHILE not alreadyRecorded(actor, reqId) and qty > ${qtyType === 'AmtDec' ? '0.00' : '0'}\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL dispatch ${aggName}.${cmdName}\n                AND respond StoryAck with ack.replayed == false and ack.accepted == true`);
+      storyRules.push(`  [ST_REPLAY] WHILE alreadyRecorded(actor, reqId) and qty > ${qtyType === 'AmtDec' ? '0.00' : '0'}\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL reject request with DUPLICATE_REQUEST`);
     }
   } else {
     if (row.actionCombo === 'pin_dispatch_forbid') {
-      storyRules.push(`  [ST_OK]     WHILE actorAuthorized(actor)\n              WHEN ${portName}.${opName}\n              SHALL pin ReqOriginal from (actor, reqId)\n                AND dispatch ${aggName}.${cmdName}\n                AND respond StoryAck with ack.replayed == false and ack.accepted == true`);
+      storyRules.push(`  [ST_OK]     WHILE actorAuthorized(actor) and qty > ${qtyType === 'AmtDec' ? '0.00' : '0'}\n              WHEN ${portName}.${opName}\n              SHALL pin ReqOriginal from (actor, reqId)\n                AND dispatch ${aggName}.${cmdName}\n                AND respond StoryAck with ack.replayed == false and ack.accepted == true`);
     } else if (row.actionCombo === 'readmodel_expose') {
-      storyRules.push(`  [ST_OK]     WHILE actorAuthorized(actor)\n              WHEN ${portName}.${opName}\n              SHALL dispatch ${aggName}.${cmdName}\n                AND expose ${aggName}View as view`);
+      storyRules.push(`  [ST_OK]     WHILE actorAuthorized(actor) and qty > ${qtyType === 'AmtDec' ? '0.00' : '0'}\n              WHEN ${portName}.${opName}\n              SHALL dispatch ${aggName}.${cmdName}\n                AND expose ${aggName}View as view`);
     } else {
-      storyRules.push(`  [ST_OK]     WHILE actorAuthorized(actor)\n              WHEN ${portName}.${opName}\n              SHALL dispatch ${aggName}.${cmdName}\n                AND respond StoryAck with ack.replayed == false and ack.accepted == true`);
+      storyRules.push(`  [ST_OK]     WHILE actorAuthorized(actor) and qty > ${qtyType === 'AmtDec' ? '0.00' : '0'}\n              WHEN ${portName}.${opName}\n              SHALL dispatch ${aggName}.${cmdName}\n                AND respond StoryAck with ack.replayed == false and ack.accepted == true`);
     }
   }
 
@@ -555,7 +587,10 @@ aggregates:
   - name: ${aggName}
     aliases: [agg, state]
     stateFields:
-      - ownerId: String = "owner"
+      - name: ownerId
+        type: String
+        default: "owner"
+        waiveLineage: seed-only
       - total: ${qtyType} = ${qtyType === 'AmtDec' ? '"0.00"' : '0'}
     commands:
       - name: ${cmdName}
@@ -579,6 +614,9 @@ readModels:
       - name: total
         type: ${qtyType}
         source: stateField:total
+      - name: ownerId
+        type: String
+        source: stateField:ownerId
 stories:
   - name: ${storyName}
     ports: [${portName}]
@@ -610,9 +648,9 @@ ${storyRules.join('\n')}
 
 const DOMAIN_DIMS = {
   numericType: ['int', 'decimal2', 'decimal8'],
-  collectionFeat: ['none', 'seq_in_len', 'seq_quant_sum', 'map_index_post', 'nested_map_2d', 'map_record_subfield'],
-  optionalFeat: ['none', 'opt_scalar', 'opt_record_post'],
-  guardOp: ['interval', 'set_enum', 'neg_compound', 'emptiness_check'],
+  collectionFeat: ['none', 'seq_in_len', 'seq_quant_sum', 'seq_record_quant', 'map_index_post', 'nested_map_2d', 'map_record_subfield'],
+  optionalFeat: ['none', 'opt_scalar', 'opt_record_post', 'deep_record_copy'],
+  guardOp: ['interval', 'set_enum', 'neg_compound', 'emptiness_check', 'demorgan_open_iv'],
   readsideFeat: ['none', 'reserved_col'],
   hostFeat: ['none', 'host_l2'],
 };
@@ -654,6 +692,7 @@ const stats = {
 
 function verifyCodegenAndTests(canonical, outDir, pkg, caseTag) {
   generateScalaCqrsPlayServiceV2(canonical, { outDir, packageName: pkg });
+  generateScalaCqrsPlayServiceV2(canonical, { outDir, packageName: pkg, overwriteCloze: false });
   emitV2ExecutableTests(canonical, { outDir, targets: ['scala-cqrs-play-service-v2'], packageName: pkg });
 
   if (fs.existsSync(path.join(outDir, 'app'))) {
