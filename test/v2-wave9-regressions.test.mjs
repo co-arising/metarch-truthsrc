@@ -769,3 +769,23 @@ describe('Wave-9 Differential Fuzz Catch: elem in seq <-> len(seq) bridge & symb
     assert.deepEqual(mat.state.tags, ['gold'], 'len=1 with mapEntries symbol key "tag" must materialize ["gold"], not ["item_1"]');
   });
 });
+
+describe('Wave-9 Pairwise Fuzz Catch: @host rendering in ears-simplify without stack overflow', () => {
+  test('renderCleanBoolScala renders @host(fn, args) via hosts.fn(...) instead of infinite recursion', async () => {
+    const { renderCleanBoolScala } = await import('../lib/v2/bridge/ears-simplify.mjs');
+    const expr = {
+      kind: 'compare',
+      op: '>',
+      left: { kind: 'host', name: 'computeFee', args: [{ kind: 'var', name: 'amt' }] },
+      right: { kind: 'number', value: 100, scale: 0 },
+    };
+    const out = renderCleanBoolScala(expr, {
+      stateAlias: 'state',
+      aliases: new Set(['state']),
+      stateTypes: new Map(),
+      paramTypes: new Map([['amt', { kind: 'int' }]]),
+      paramPrefix: 'p',
+    });
+    assert.match(out, /hosts\.computeFee\(p\.amt\)/u);
+  });
+});

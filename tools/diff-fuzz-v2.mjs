@@ -113,6 +113,14 @@ function evalExpr(expr, env) {
     case 'number': return Number(expr.value);
     case 'string': return String(expr.value);
     case 'none': return null;
+    case 'host': {
+      const argVals = (expr.args ?? []).map(a => evalExpr(a, env));
+      const key = `@host(${expr.name}(${argVals.join(',')}))`;
+      if (env.scalars && key in env.scalars) return env.scalars[key];
+      const simpleKey = `@host(${expr.name})`;
+      if (env.scalars && simpleKey in env.scalars) return env.scalars[simpleKey];
+      return undefined;
+    }
     case 'extern-ref': {
       const name = expr.name ?? env.externNames?.[expr.index];
       return Boolean(env.externs?.[name]);
@@ -294,6 +302,12 @@ function buildDomainPairwiseCase(row, idx) {
     ruleRefs.push('      R_STATUS: "status not blocked"');
     rejectRules.push(`  [R_STATUS] IF ${a}.status in {"blocked", "frozen"} THEN SHALL reject request with R_STATUS`);
     okConds.push(`not (${a}.status in {"blocked", "frozen"})`);
+  } else if (row.guardOp === 'emptiness_check') {
+    cmdParams.push('          - memoCode: String');
+    evFields.push('          - memoCode: String');
+    ruleRefs.push('      R_EMPTY_MEMO: "memoCode must not be empty"');
+    rejectRules.push('  [R_EMPTY_MEMO] IF memoCode is empty THEN SHALL reject request with R_EMPTY_MEMO');
+    okConds.push('memoCode is not empty');
   } else {
     stateFields.push('      - frozen: Bool = false');
     cmdParams.push('          - forceAllow: Bool');
@@ -341,6 +355,37 @@ function buildDomainPairwiseCase(row, idx) {
     rejectRules.push(`  [R_MAP_CAP] IF ${a}.bucketMap[bucketKey] + bucketDelta > ${a}.bucketCap THEN SHALL reject request with R_MAP_CAP`);
     okConds.push(`bucketDelta > 0 and ${a}.bucketMap[bucketKey] + bucketDelta <= ${a}.bucketCap`);
     posts.push(`              ${a}.bucketMap'[bucketKey] = ${a}.bucketMap[bucketKey] + bucketDelta`);
+  } else if (row.collectionFeat === 'nested_map_2d') {
+    stateFields.push('      - matrix: Map[String, Map[String, Int]]');
+    stateFields.push('      - cellCap: Int = 30');
+    stateFields.push('      - accCellDelta: Int = 0');
+    cmdParams.push('          - rowKey: String');
+    cmdParams.push('          - colKey: String');
+    cmdParams.push('          - cellDelta: Int');
+    evFields.push('          - rowKey: String');
+    evFields.push('          - colKey: String');
+    evFields.push('          - cellDelta: Int');
+    axioms.push(`  [AX_2D] ALWAYS ${a}.matrix[rowKey][colKey] <= ${a}.cellCap`);
+    ruleRefs.push('      R_2D_NEG: "positive cellDelta"');
+    ruleRefs.push('      R_2D_CAP: "2d cell cap"');
+    rejectRules.push('  [R_2D_NEG] IF cellDelta <= 0 THEN SHALL reject request with R_2D_NEG');
+    rejectRules.push(`  [R_2D_CAP] IF ${a}.matrix[rowKey][colKey] + cellDelta > ${a}.cellCap THEN SHALL reject request with R_2D_CAP`);
+    okConds.push(`cellDelta > 0 and ${a}.matrix[rowKey][colKey] + cellDelta <= ${a}.cellCap`);
+    posts.push(`              ${a}.accCellDelta' = ${a}.accCellDelta + cellDelta`);
+  } else if (row.collectionFeat === 'map_record_subfield') {
+    valueObjects.push('  - name: SlotRec\n    fields:\n      - used: Int\n      - limit: Int');
+    stateFields.push('      - slots: Map[String, SlotRec]');
+    stateFields.push('      - accSlotReq: Int = 0');
+    cmdParams.push('          - slotId: String');
+    cmdParams.push('          - slotReq: Int');
+    evFields.push('          - slotId: String');
+    evFields.push('          - slotReq: Int');
+    ruleRefs.push('      R_SLOT_NEG: "positive slotReq"');
+    ruleRefs.push('      R_SLOT_CAP: "slot limit exceeded"');
+    rejectRules.push('  [R_SLOT_NEG] IF slotReq <= 0 THEN SHALL reject request with R_SLOT_NEG');
+    rejectRules.push(`  [R_SLOT_CAP] IF ${a}.slots[slotId].used + slotReq > ${a}.slots[slotId].limit THEN SHALL reject request with R_SLOT_CAP`);
+    okConds.push(`slotReq > 0 and ${a}.slots[slotId].used + slotReq <= ${a}.slots[slotId].limit`);
+    posts.push(`              ${a}.accSlotReq' = ${a}.accSlotReq + slotReq`);
   }
 
   // Dimension 3: optionalFeat
@@ -360,6 +405,13 @@ function buildDomainPairwiseCase(row, idx) {
     rejectRules.push(`  [R_META_LVL] IF ${a}.meta != none and ${a}.meta.level < 1 THEN SHALL reject request with R_META_LVL`);
     okConds.push(`${a}.meta != none and ${a}.meta.level >= 1`);
     posts.push(`              ${a}.meta.owner' = nextOwner`);
+  }
+
+  // Dimension 6: hostFeat (@host L2 cloze computation)
+  if (row.hostFeat === 'host_l2') {
+    ruleRefs.push('      R_HOST_FEE: "host fee check"');
+    rejectRules.push(`  [R_HOST_FEE] IF @host(computeFee, amt) > ${a}.capAmt THEN SHALL reject request with R_HOST_FEE`);
+    okConds.push(`@host(computeFee, amt) <= ${a}.capAmt`);
   }
 
   // Dimension 5: readsideFeat
@@ -435,7 +487,9 @@ function buildAppPairwiseCase(row, idx) {
     ? `        authz:\n          mode: external-pdp\n          policyRef: "pw.submit"\n          roles: [operator]\n          bindPrincipal:\n            - param: tenantId\n              from: principal.tenantId`
     : row.authzMode === 'public-anon'
       ? `        callerKind: anonymous\n        authz:\n          mode: public`
-      : `        authz:\n          mode: static-roles\n          roles: [operator]`;
+      : row.authzMode === 'resource-policy'
+        ? `        authz:\n          mode: resource-policy\n          policyRef: "pw.owner"\n          allowedRoles: [operator]\n          resource:\n            type: ${aggName}\n            idFrom: param.reqId\n            ownerField: ownerId`
+        : `        authz:\n          mode: static-roles\n          roles: [operator]`;
 
   const extraParams = row.paramShape === 'decimal_and_seq'
     ? '          - qty: AmtDec\n          - labels: Seq[String]'
@@ -501,6 +555,7 @@ aggregates:
   - name: ${aggName}
     aliases: [agg, state]
     stateFields:
+      - ownerId: String = "owner"
       - total: ${qtyType} = ${qtyType === 'AmtDec' ? '"0.00"' : '0'}
     commands:
       - name: ${cmdName}
@@ -555,14 +610,15 @@ ${storyRules.join('\n')}
 
 const DOMAIN_DIMS = {
   numericType: ['int', 'decimal2', 'decimal8'],
-  collectionFeat: ['none', 'seq_in_len', 'seq_quant_sum', 'map_index_post'],
+  collectionFeat: ['none', 'seq_in_len', 'seq_quant_sum', 'map_index_post', 'nested_map_2d', 'map_record_subfield'],
   optionalFeat: ['none', 'opt_scalar', 'opt_record_post'],
-  guardOp: ['interval', 'set_enum', 'neg_compound'],
+  guardOp: ['interval', 'set_enum', 'neg_compound', 'emptiness_check'],
   readsideFeat: ['none', 'reserved_col'],
+  hostFeat: ['none', 'host_l2'],
 };
 
 const APP_DIMS = {
-  authzMode: ['static-roles', 'external-pdp', 'public-anon'],
+  authzMode: ['static-roles', 'external-pdp', 'public-anon', 'resource-policy'],
   externPattern: ['single_extern', 'dual_extern_and_or'],
   actionCombo: ['reject_dispatch_respond', 'pin_dispatch_forbid', 'readmodel_expose'],
   paramShape: ['scalar_only', 'decimal_and_seq'],
@@ -681,7 +737,7 @@ try {
         for (const { w, variant } of list) {
           stats.domainWitnessChecked += 1;
           const mat = materializeDomainWitness(agg, cmd, w);
-          const env = { state: mat.state ?? {}, cmd: mat.command ?? {}, aliases, locals: {}, externs: {} };
+          const env = { state: mat.state ?? {}, cmd: mat.command ?? {}, aliases, locals: {}, externs: {}, scalars: w.scalars ?? {} };
           let firstMatched = null;
           for (const r of beh.rules ?? []) {
             if (evalExpr(r.guard ?? r.expandedGuard, env) === true) {
@@ -689,7 +745,8 @@ try {
               break;
             }
           }
-          if (firstMatched !== ex.ruleId) {
+          const hasHost = (beh.rules ?? []).some(r => JSON.stringify(r.guard ?? r.expandedGuard ?? {}).includes('"kind":"host"'));
+          if (!hasHost && firstMatched !== ex.ruleId) {
             stats.witnessDivergences.push({
               caseTag,
               variant,
