@@ -24,6 +24,7 @@ const { compileCanonicalV2 } = await import(path.join(ROOT, 'lib/v2/compiler.mjs
 const { generateScalaCqrsPlayServiceV2 } = await import(path.join(ROOT, 'generators/scala-cqrs-play-service-v2/generate.mjs'));
 const { emitV2ExecutableTests } = await import(path.join(ROOT, 'lib/v2/test-emitter/emit.mjs'));
 const {
+  evaluateDomainPostAssertions,
   materializeApplicationWitness,
   materializeDomainWitness,
 } = await import(path.join(ROOT, 'lib/v2/test-emitter/witness-materialize.mjs'));
@@ -776,6 +777,9 @@ try {
         for (const { w, variant } of list) {
           stats.domainWitnessChecked += 1;
           const mat = materializeDomainWitness(agg, cmd, w);
+          if (Array.isArray(ex.post) && ex.post.length > 0) {
+            evaluateDomainPostAssertions(agg, cmd, ex.post, mat);
+          }
           const env = { state: mat.state ?? {}, cmd: mat.command ?? {}, aliases, locals: {}, externs: {}, scalars: w.scalars ?? {} };
           let firstMatched = null;
           for (const r of beh.rules ?? []) {
@@ -891,6 +895,280 @@ try {
 
     try {
       verifyCodegenAndTests(canonical, path.join(caseDir, 'out'), `example.pwapp${i}`, caseTag);
+    } catch (err) {
+      stats.codegenCrashes.push({ caseTag, stage: 'codegen/emit-tests', error: err.message });
+    }
+  }
+
+  // 3. Deep Semantic Stress Suite (multi-command BMC, Optional unwrap, De Morgan, bounded quant+sum, Record eq, reactive Policy, story stateSnapshot)
+  const deepCases = [
+    {
+      name: 'stress-bmc-multicmd-opt-demorgan',
+      pkg: 'example.stress1',
+      yaml: `
+system: pwstress
+context: st1
+exactTypes:
+  - name: Amt2
+    form: decimal
+    scale: 2
+valueObjects:
+  - name: TagPair
+    fields:
+      - left: String
+      - right: String
+aggregates:
+  - name: Vault
+    aliases: [v, state]
+    stateFields:
+      - status: String = "OPEN"
+      - used: Amt2 = "0.00"
+      - cap: Amt2 = "500.00"
+      - optLimit: Optional[Int]
+      - name: optTag
+        type: Optional[String]
+        waiveLineage: audit-log
+      - scores: Seq[Int]
+      - feeRate: Int = 2
+      - active: Bool = true
+      - marker: TagPair
+    commands:
+      - name: Charge
+        parameters:
+          - amt: Amt2
+          - units: Int
+          - reqTag: TagPair
+        produces: [Charged]
+      - name: Close
+        parameters:
+          - reason: String
+        produces: [Closed]
+    events:
+      - name: Charged
+        fields:
+          - amt: Amt2
+          - units: Int
+          - reqTag: TagPair
+      - name: Closed
+        fields:
+          - reason: String
+    ruleRefs:
+      R_CLOSED: "vault must be open"
+      R_OPT_LIM: "units within optLimit"
+      R_DEMORG: "demorgan check"
+      R_BOUND_Q: "scores within 1..50 and sum <= 200"
+      R_CAP: "within cap"
+      R_ALREADY_CLOSED: "already closed"
+`,
+      domainFiles: {
+        'vault.ears': `
+slice Vault.Charge
+axioms:
+  [AX_CAP] ALWAYS v.used <= v.cap
+rules:
+  [R_CLOSED]  IF not (v.status == "OPEN") THEN SHALL reject request with R_CLOSED
+  [R_OPT_LIM] IF v.optLimit != none and units > v.optLimit THEN SHALL reject request with R_OPT_LIM
+  [R_DEMORG]  IF not (units > 0 or not (v.feeRate >= 1)) or not (amt > 0.00) or not (v.active != false) or v.marker != reqTag THEN SHALL reject request with R_DEMORG
+  [R_BOUND_Q] IF (exists s in v.scores: (s < 1 or s > 50)) or sum(v.scores) > 200 THEN SHALL reject request with R_BOUND_Q
+  [R_CAP]     IF v.used + amt > v.cap THEN SHALL reject request with R_CAP
+  [R_OK]      WHILE v.status == "OPEN" and (v.optLimit == none or units <= v.optLimit) and (units > 0 or not (v.feeRate >= 1)) and amt > 0.00 and v.active != false and v.marker == reqTag and (forall s in v.scores: (s >= 1 and s <= 50)) and sum(v.scores) <= 200 and v.used + amt <= v.cap
+              WHEN Charge SHALL emit Charged
+              post:
+                v.used' = v.used + amt
+                v.feeRate' = units * 2 - 1
+                v.optTag' = "charged"
+                v.active' = true
+`,
+        'vault-close.ears': `
+slice Vault.Close
+rules:
+  [R_ALREADY_CLOSED] IF v.status == "CLOSED" or reason is empty THEN SHALL reject request with R_ALREADY_CLOSED
+  [R_CLOSE_OK]       WHILE v.status != "CLOSED" and reason is not empty WHEN Close SHALL emit Closed
+                     post:
+                       v.status' = "CLOSED"
+                       v.active' = false
+                       v.optLimit' = none
+`,
+      },
+      appFiles: {},
+    },
+    {
+      name: 'stress-story-snapshot-and-reactive-policy',
+      pkg: 'example.stress2',
+      yaml: `
+system: pwstress
+context: st2
+valueObjects:
+  - name: AckVo
+    fields:
+      - ok: Bool
+  - name: MetaInput
+    fields:
+      - channel: String
+      - priority: Int
+ports:
+  - name: IntakePort
+    operations:
+      - name: submit
+        parameters:
+          - actor: String
+          - reqId: String
+          - qty: Int
+          - meta: MetaInput
+          - optMemo: Optional[String]
+        authz:
+          mode: static-roles
+          roles: [operator]
+externContracts:
+  - name: isAllowed
+    params:
+      - actor: String
+aggregates:
+  - name: Ticket
+    aliases: [t, state]
+    stateFields:
+      - count: Int = 0
+      - status: String = "OPEN"
+    commands:
+      - name: OpenTicket
+        parameters:
+          - qty: Int
+        produces: [TicketOpened]
+      - name: NotifyTicket
+        parameters:
+          - qty: Int
+        produces: [TicketNotified]
+    events:
+      - name: TicketOpened
+        fields:
+          - qty: Int
+      - name: TicketNotified
+        fields:
+          - qty: Int
+    ruleRefs:
+      R_QTY: "qty > 0"
+      R_NQTY: "qty > 0"
+stories:
+  - name: TicketIntake
+    ports: [IntakePort]
+    responses: [AckVo]
+    callerContract:
+      idempotencyKey: "(actor, reqId)"
+      deliverySemantics: at-least-once
+      timeoutMs: 5000
+  - name: TicketNotifyPolicy
+    ports: []
+    responses: []
+`,
+      domainFiles: {
+        'ticket-open.ears': `
+slice Ticket.OpenTicket
+rules:
+  [R_QTY] IF qty <= 0 or t.count < 0 THEN SHALL reject request with R_QTY
+  [R_OK]  WHILE qty > 0 and t.count >= 0 WHEN OpenTicket SHALL emit TicketOpened
+          post:
+            t.count' = t.count + qty
+`,
+        'ticket-notify.ears': `
+slice Ticket.NotifyTicket
+rules:
+  [R_NQTY] IF qty <= 0 or t.status == "NOTIFIED" THEN SHALL reject request with R_NQTY
+  [R_NOK]  WHILE qty > 0 and t.status != "NOTIFIED" WHEN NotifyTicket SHALL emit TicketNotified
+           post:
+             t.count' = t.count + qty
+             t.status' = "NOTIFIED"
+`,
+      },
+      appFiles: {
+        'ticket-intake.ears': `
+story TicketIntake layer application
+where:
+  extern isAllowed(actor)
+rules:
+  [S_DENY] IF not isAllowed(actor) WHEN IntakePort.submit THEN SHALL reject request with UNAUTHORIZED
+  [S_BAD]  IF qty <= 0 or meta.priority < 1 WHEN IntakePort.submit AND isAllowed(actor) THEN SHALL reject request with BAD_INPUT
+  [S_OK]   WHILE isAllowed(actor) and qty > 0 and meta.priority >= 1 WHEN IntakePort.submit
+           SHALL dispatch Ticket.OpenTicket
+             AND respond AckVo with ack.ok == true
+`,
+        'ticket-notify-policy.ears': `
+story TicketNotifyPolicy layer application
+rules:
+  [P_NOTIFY] WHEN event Ticket.TicketOpened SHALL dispatch Ticket.NotifyTicket
+`,
+      },
+    },
+  ];
+
+  for (const dc of deepCases) {
+    const caseTag = `deep[${dc.name}]`;
+    const caseDir = path.join(tmpBase, dc.name);
+    const structDir = path.join(caseDir, 'structures');
+    const domDir = path.join(caseDir, 'behaviors', 'domain');
+    const appDir = path.join(caseDir, 'behaviors', 'application');
+    fs.mkdirSync(structDir, { recursive: true });
+    fs.mkdirSync(domDir, { recursive: true });
+    fs.mkdirSync(appDir, { recursive: true });
+    fs.writeFileSync(path.join(structDir, 'model.yaml'), dc.yaml.trim() + '\n');
+    for (const [fn, content] of Object.entries(dc.domainFiles)) {
+      fs.writeFileSync(path.join(domDir, fn), content.trim() + '\n');
+    }
+    for (const [fn, content] of Object.entries(dc.appFiles)) {
+      fs.writeFileSync(path.join(appDir, fn), content.trim() + '\n');
+    }
+    let compileRes;
+    try {
+      compileRes = compileCanonicalV2({
+        structuresDir: structDir,
+        specsPath: path.join(caseDir, 'behaviors'),
+        solver: 'z3',
+        bmcSteps: 3,
+        checkGaps: true,
+        checkBilingual: false,
+      });
+    } catch (err) {
+      stats.compiledFail += 1;
+      stats.codegenCrashes.push({ caseTag, stage: 'compile', error: err.message });
+      continue;
+    }
+    if (!compileRes.passed) {
+      stats.compiledFail += 1;
+      stats.solverErrors.push({
+        caseTag,
+        diagnostics: (compileRes.diagnostics ?? []).map(d => `${d.code}:${d.message}`),
+      });
+      continue;
+    }
+    stats.compiledPass += 1;
+    const canonical = compileRes.canonical;
+    for (const beh of canonical.behaviors ?? []) {
+      if (beh.layer === 'domain') {
+        const [aggName, cmdName] = String(beh.target).split('.');
+        const agg = canonical.structures.aggregates.find(a => a.name === aggName);
+        const cmd = agg?.commands.find(c => c.name === cmdName);
+        if (!agg || !cmd) continue;
+        for (const sc of beh.testIr?.scenarios ?? []) {
+          for (const ex of sc.examples ?? []) {
+            if (!ex.witness) continue;
+            stats.domainWitnessChecked += 1;
+            const mat = materializeDomainWitness(agg, cmd, ex.witness);
+            if (Array.isArray(ex.post) && ex.post.length > 0) {
+              evaluateDomainPostAssertions(agg, cmd, ex.post, mat);
+            }
+          }
+        }
+      } else if (beh.layer === 'application') {
+        for (const sc of beh.testIr?.scenarios ?? []) {
+          for (const ex of sc.examples ?? []) {
+            if (!ex.witness) continue;
+            stats.appWitnessChecked += 1;
+            materializeApplicationWitness(ex.witness, { canonicalV2: canonical, behavior: beh, command: sc.command, example: ex });
+          }
+        }
+      }
+    }
+    try {
+      verifyCodegenAndTests(canonical, path.join(caseDir, 'out'), dc.pkg, caseTag);
     } catch (err) {
       stats.codegenCrashes.push({ caseTag, stage: 'codegen/emit-tests', error: err.message });
     }
