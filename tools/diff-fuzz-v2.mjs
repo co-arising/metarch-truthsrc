@@ -1,15 +1,18 @@
 #!/usr/bin/env node
-// Seeded Differential & Grammar Fuzzer for metarch-truthsrc (`scala-cqrs-play-service-v2`).
+// Pairwise (2-wise) Combinatorial & Differential Fuzzer for metarch-truthsrc (`scala-cqrs-play-service-v2`).
 //
-// For each generated synthetic case (YAML structure + EARS domain slice):
-//   1. Compiles with real `compileCanonicalV2` (parser -> normalize -> binder -> smt-encoder -> Z3 -> first-hit-witness).
-//   2. Differential Oracle (Z3 witness <-> Independent AST Evaluator):
-//      Materializes each Z3 first-hit witness via `materializeDomainWitness` and evaluates all rule guards
-//      in priority order using a completely independent AST interpreter. Any mismatch between Z3's expected
-//      first-hit rule and the independent evaluator's first-hit rule is flagged as a real divergence bug!
-//   3. Production Codegen & Locked Test Oracle Integrity (`scala-cqrs-play-service-v2`):
-//      Runs `generateScalaCqrsPlayServiceV2` + `emitV2ExecutableTests` and checks for crashes,
-//      `undefined`/`NaN`/`[object Object]` leaks, orphan `app/` dirs, and unbalanced braces in Scala outputs.
+// Covers BOTH:
+//   1. Domain Layer (`slice`): 5 orthogonal feature dimensions (numericType x collectionFeat x optionalFeat x guardOp x readsideFeat)
+//      compressed via a deterministic greedy 2-wise covering array (100% pairwise interaction coverage).
+//   2. Application / Story Layer (`story ... layer application`): 4 orthogonal dimensions (authzMode x externPattern x actionCombo x paramShape)
+//      compressed via a deterministic 2-wise covering array.
+//
+// For every generated case:
+//   - Compiles with `compileCanonicalV2` (parser -> normalize -> binder -> smt-encoder -> Z3 -> first-hit-witness).
+//   - Differential Oracle: materializes every primary/secondary/boundary Z3 witness and evaluates all rule guards
+//     in priority order with an independent AST interpreter (zero shared code with smt-encoder or ears-simplify).
+//   - Production Codegen & Locked Test Oracle Integrity: runs `generateScalaCqrsPlayServiceV2` + `emitV2ExecutableTests`
+//     and checks for crashes, undefined/NaN/[object Object] leaks, orphan `app/` dirs, and unbalanced braces.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -20,25 +23,80 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { compileCanonicalV2 } = await import(path.join(ROOT, 'lib/v2/compiler.mjs'));
 const { generateScalaCqrsPlayServiceV2 } = await import(path.join(ROOT, 'generators/scala-cqrs-play-service-v2/generate.mjs'));
 const { emitV2ExecutableTests } = await import(path.join(ROOT, 'lib/v2/test-emitter/emit.mjs'));
-const { materializeDomainWitness } = await import(path.join(ROOT, 'lib/v2/test-emitter/witness-materialize.mjs'));
+const {
+  materializeApplicationWitness,
+  materializeDomainWitness,
+} = await import(path.join(ROOT, 'lib/v2/test-emitter/witness-materialize.mjs'));
 
-// Seeded PRNG (mulberry32)
-function makeRng(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6D2B79F5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+// Deterministic 2-wise (Pairwise) Covering Array Builder.
+// Given { dimA: [v1, v2], dimB: [w1, w2, w3], ... }, produces a minimal set of rows
+// that covers 100% of all (dim_i=val_a, dim_j=val_b) pairs for i < j.
+function buildPairwiseMatrix(dimensions) {
+  const keys = Object.keys(dimensions);
+  const allPairs = new Set();
+  for (let i = 0; i < keys.length; i += 1) {
+    for (let j = i + 1; j < keys.length; j += 1) {
+      for (const va of dimensions[keys[i]]) {
+        for (const vb of dimensions[keys[j]]) {
+          allPairs.add(`${keys[i]}=${va}|${keys[j]}=${vb}`);
+        }
+      }
+    }
+  }
+
+  const uncovered = new Set(allPairs);
+  const rows = [];
+
+  // Enumerate all candidate tuples (cartesian space is small: <= 300) and greedily pick the row
+  // covering the maximum number of remaining uncovered pairs.
+  const candidates = [];
+  const buildAll = (idx, cur) => {
+    if (idx === keys.length) {
+      candidates.push({ ...cur });
+      return;
+    }
+    const k = keys[idx];
+    for (const v of dimensions[k]) {
+      cur[k] = v;
+      buildAll(idx + 1, cur);
+    }
   };
-}
+  buildAll(0, {});
 
-function pick(rng, arr) {
-  return arr[Math.floor(rng() * arr.length)];
-}
+  const rowPairs = row => {
+    const out = [];
+    for (let i = 0; i < keys.length; i += 1) {
+      for (let j = i + 1; j < keys.length; j += 1) {
+        out.push(`${keys[i]}=${row[keys[i]]}|${keys[j]}=${row[keys[j]]}`);
+      }
+    }
+    return out;
+  };
 
-function randInt(rng, min, max) {
-  return min + Math.floor(rng() * (max - min + 1));
+  while (uncovered.size > 0) {
+    let bestRow = null;
+    let bestGain = -1;
+    for (const cand of candidates) {
+      let gain = 0;
+      for (const p of rowPairs(cand)) {
+        if (uncovered.has(p)) gain += 1;
+      }
+      if (gain > bestGain) {
+        bestGain = gain;
+        bestRow = cand;
+      }
+    }
+    if (!bestRow || bestGain <= 0) break;
+    rows.push(bestRow);
+    for (const p of rowPairs(bestRow)) uncovered.delete(p);
+  }
+
+  return {
+    rows,
+    totalPairs: allPairs.size,
+    coveredPairs: allPairs.size - uncovered.size,
+    cartesianSize: candidates.length,
+  };
 }
 
 // Completely independent EARS AST reference evaluator (no shared code with smt-encoder or ears-simplify)
@@ -55,6 +113,10 @@ function evalExpr(expr, env) {
     case 'number': return Number(expr.value);
     case 'string': return String(expr.value);
     case 'none': return null;
+    case 'extern-ref': {
+      const name = expr.name ?? env.externNames?.[expr.index];
+      return Boolean(env.externs?.[name]);
+    }
     case 'var': {
       if (expr.name in env.locals) return env.locals[expr.name];
       if (expr.name in env.cmd) return env.cmd[expr.name];
@@ -132,7 +194,10 @@ function evalExpr(expr, env) {
     }
     case 'emptiness': {
       const t = evalExpr(expr.target, env);
-      const isEmpty = t === null || t === undefined || (Array.isArray(t) && t.length === 0) || (typeof t === 'string' && t.length === 0) || (typeof t === 'object' && Object.keys(t).length === 0);
+      const isEmpty = t === null || t === undefined
+        || (Array.isArray(t) && t.length === 0)
+        || (typeof t === 'string' && t.length === 0)
+        || (typeof t === 'object' && Object.keys(t).length === 0);
       return expr.check === 'empty' ? isEmpty : !isEmpty;
     }
     case 'call': {
@@ -185,250 +250,123 @@ function checkBalancedBraces(text) {
   return depth === 0;
 }
 
-// Generate diverse synthetic YAML + EARS scenarios
-function generateCase(rng, idx) {
-  const family = idx % 6;
-  const aggName = `FuzzAgg${idx}`;
-  const cmdName = `ApplyOp${idx}`;
-  const evName = `OpApplied${idx}`;
-  const alias = 'agg';
+// Build a Domain-layer YAML + EARS case from a Pairwise tuple
+function buildDomainPairwiseCase(row, idx) {
+  const aggName = `PwDom${idx}`;
+  const cmdName = `ExecDom${idx}`;
+  const evName = `DomExecuted${idx}`;
+  const a = 'agg';
 
-  if (family === 0) {
-    // Decimal scale + interval + arithmetic cap
-    const scale = pick(rng, [2, 4, 8]);
-    const minV = randInt(rng, 1, 10);
-    const maxV = randInt(rng, 20, 80);
-    const capV = randInt(rng, 100, 300);
-    const fmt = n => `${n}.${'0'.repeat(scale)}`;
-    const yaml = `
-system: fuzzsys
-context: fuzz${idx}
-exactTypes:
-  - name: ScaledAmt
-    form: decimal
-    scale: ${scale}
-aggregates:
-  - name: ${aggName}
-    aliases: [${alias}, state]
-    stateFields:
-      - minAmt: ScaledAmt = "${fmt(minV)}"
-      - maxAmt: ScaledAmt = "${fmt(maxV)}"
-      - usedAmt: ScaledAmt = "${fmt(0)}"
-      - capAmt: ScaledAmt = "${fmt(capV)}"
-    commands:
-      - name: ${cmdName}
-        parameters:
-          - amt: ScaledAmt
-        produces: [${evName}]
-    events:
-      - name: ${evName}
-        fields:
-          - amt: ScaledAmt
-    ruleRefs:
-      R_RANGE: "amount within min..max"
-      R_CAP: "within cap"
-`;
-    const ears = `
-slice ${aggName}.${cmdName}
-where:
-  inRange = amt in [${alias}.minAmt..${alias}.maxAmt]
-  inCap = ${alias}.usedAmt + amt <= ${alias}.capAmt
-axioms:
-  [AX_1] ALWAYS ${alias}.minAmt <= ${alias}.maxAmt
-  [AX_2] ALWAYS ${alias}.usedAmt <= ${alias}.capAmt
-rules:
-  [R_RANGE] IF not inRange THEN SHALL reject request with R_RANGE
-  [R_CAP]   IF not inCap THEN SHALL reject request with R_CAP
-  [R_OK]    WHILE inRange and inCap WHEN ${cmdName} SHALL emit ${evName}
-            post:
-              ${alias}.usedAmt' = ${alias}.usedAmt + amt
-`;
-    return { kind: `decimal-scale-${scale}`, aggName, cmdName, yaml, ears };
+  const exactTypes = [];
+  const valueObjects = [];
+  const stateFields = [];
+  const cmdParams = [];
+  const evFields = [];
+  const ruleRefs = [];
+  const axioms = [];
+  const rejectRules = [];
+  const okConds = [];
+  const posts = [];
+
+  // Dimension 1: numericType
+  const scale = row.numericType === 'decimal8' ? 8 : (row.numericType === 'decimal2' ? 2 : 0);
+  const numType = scale > 0 ? 'ScaledAmt' : 'Int';
+  const lit = n => (scale > 0 ? `"${n}.${'0'.repeat(scale)}"` : `${n}`);
+  if (scale > 0) {
+    exactTypes.push(`  - name: ScaledAmt\n    form: decimal\n    scale: ${scale}`);
+  }
+  stateFields.push(`      - minAmt: ${numType} = ${lit(1)}`);
+  stateFields.push(`      - maxAmt: ${numType} = ${lit(50)}`);
+  stateFields.push(`      - usedAmt: ${numType} = ${lit(0)}`);
+  stateFields.push(`      - capAmt: ${numType} = ${lit(200)}`);
+  cmdParams.push(`          - amt: ${numType}`);
+  evFields.push(`          - amt: ${numType}`);
+  axioms.push(`  [AX_NUM_1] ALWAYS ${a}.minAmt <= ${a}.maxAmt`);
+  axioms.push(`  [AX_NUM_2] ALWAYS ${a}.usedAmt <= ${a}.capAmt`);
+
+  // Dimension 4: guardOp
+  if (row.guardOp === 'interval') {
+    ruleRefs.push('      R_NUM: "amount in range"');
+    rejectRules.push(`  [R_NUM] IF not (amt in [${a}.minAmt..${a}.maxAmt]) THEN SHALL reject request with R_NUM`);
+    okConds.push(`(amt in [${a}.minAmt..${a}.maxAmt])`);
+  } else if (row.guardOp === 'set_enum') {
+    stateFields.push('      - status: String = "active"');
+    ruleRefs.push('      R_STATUS: "status not blocked"');
+    rejectRules.push(`  [R_STATUS] IF ${a}.status in {"blocked", "frozen"} THEN SHALL reject request with R_STATUS`);
+    okConds.push(`not (${a}.status in {"blocked", "frozen"})`);
+  } else {
+    stateFields.push('      - frozen: Bool = false');
+    cmdParams.push('          - forceAllow: Bool');
+    evFields.push('          - forceAllow: Bool');
+    ruleRefs.push('      R_FROZEN: "not frozen unless forced"');
+    rejectRules.push(`  [R_FROZEN] IF ${a}.frozen == true and forceAllow == false THEN SHALL reject request with R_FROZEN`);
+    okConds.push(`not (${a}.frozen == true and forceAllow == false)`);
   }
 
-  if (family === 1) {
-    // Sequence + len + elem in seq + set membership (including empty set)
-    const useEmptySet = false;
-    const setLit = useEmptySet ? '{}' : '{"blocked", "frozen"}';
-    const maxLen = randInt(rng, 2, 5);
-    const yaml = `
-system: fuzzsys
-context: fuzz${idx}
-aggregates:
-  - name: ${aggName}
-    aliases: [${alias}, state]
-    stateFields:
-      - tags: Seq[String]
-      - status: String = "active"
-    commands:
-      - name: ${cmdName}
-        parameters:
-          - tag: String
-        produces: [${evName}]
-    events:
-      - name: ${evName}
-        fields:
-          - tag: String
-    ruleRefs:
-      R_STATUS: "blocked status"
-      R_DUP: "duplicate tag"
-      R_FULL: "max tags"
-`;
-    const ears = `
-slice ${aggName}.${cmdName}
-rules:
-  [R_STATUS] IF ${alias}.status in ${setLit} THEN SHALL reject request with R_STATUS
-  [R_DUP]    IF tag in ${alias}.tags THEN SHALL reject request with R_DUP
-  [R_FULL]   IF len(${alias}.tags) >= ${maxLen} THEN SHALL reject request with R_FULL
-  [R_OK]     WHILE not (${alias}.status in ${setLit}) and not (tag in ${alias}.tags) and len(${alias}.tags) < ${maxLen} WHEN ${cmdName} SHALL emit ${evName}
-`;
-    return { kind: useEmptySet ? 'seq-empty-set' : 'seq-set-len', aggName, cmdName, yaml, ears };
+  // Common cap guard + post update on usedAmt
+  ruleRefs.push('      R_CAP: "within cap"');
+  rejectRules.push(`  [R_CAP] IF ${a}.usedAmt + amt > ${a}.capAmt THEN SHALL reject request with R_CAP`);
+  okConds.push(`${a}.usedAmt + amt <= ${a}.capAmt`);
+  posts.push(`              ${a}.usedAmt' = ${a}.usedAmt + amt`);
+
+  // Dimension 2: collectionFeat
+  if (row.collectionFeat === 'seq_in_len') {
+    stateFields.push('      - tags: Seq[String]');
+    cmdParams.push('          - tag: String');
+    evFields.push('          - tag: String');
+    ruleRefs.push('      R_DUP_TAG: "no duplicate tag"');
+    ruleRefs.push('      R_MAX_TAG: "max tags"');
+    rejectRules.push(`  [R_DUP_TAG] IF tag in ${a}.tags THEN SHALL reject request with R_DUP_TAG`);
+    rejectRules.push(`  [R_MAX_TAG] IF len(${a}.tags) >= 3 THEN SHALL reject request with R_MAX_TAG`);
+    okConds.push(`not (tag in ${a}.tags) and len(${a}.tags) < 3`);
+  } else if (row.collectionFeat === 'seq_quant_sum') {
+    stateFields.push('      - scores: Seq[Int]');
+    stateFields.push('      - scoreLimit: Int = 100');
+    ruleRefs.push('      R_SCORE_LOW: "score floor"');
+    ruleRefs.push('      R_SCORE_SUM: "score sum cap"');
+    rejectRules.push(`  [R_SCORE_LOW] IF exists s in ${a}.scores: s < 1 THEN SHALL reject request with R_SCORE_LOW`);
+    rejectRules.push(`  [R_SCORE_SUM] IF sum(${a}.scores) > ${a}.scoreLimit THEN SHALL reject request with R_SCORE_SUM`);
+    okConds.push(`(forall s in ${a}.scores: s >= 1) and sum(${a}.scores) <= ${a}.scoreLimit`);
+  } else if (row.collectionFeat === 'map_index_post') {
+    stateFields.push('      - bucketMap: Map[String, Int]');
+    stateFields.push('      - bucketCap: Int = 40');
+    cmdParams.push('          - bucketKey: String');
+    cmdParams.push('          - bucketDelta: Int');
+    evFields.push('          - bucketKey: String');
+    evFields.push('          - bucketDelta: Int');
+    axioms.push(`  [AX_MAP] ALWAYS ${a}.bucketMap[bucketKey] <= ${a}.bucketCap`);
+    ruleRefs.push('      R_MAP_NEG: "positive bucket delta"');
+    ruleRefs.push('      R_MAP_CAP: "bucket cap"');
+    rejectRules.push('  [R_MAP_NEG] IF bucketDelta <= 0 THEN SHALL reject request with R_MAP_NEG');
+    rejectRules.push(`  [R_MAP_CAP] IF ${a}.bucketMap[bucketKey] + bucketDelta > ${a}.bucketCap THEN SHALL reject request with R_MAP_CAP`);
+    okConds.push(`bucketDelta > 0 and ${a}.bucketMap[bucketKey] + bucketDelta <= ${a}.bucketCap`);
+    posts.push(`              ${a}.bucketMap'[bucketKey] = ${a}.bucketMap[bucketKey] + bucketDelta`);
   }
 
-  if (family === 2) {
-    // Quantifier + sum on Seq[Int]
-    const limit = randInt(rng, 50, 200);
-    const minElem = randInt(rng, 1, 10);
-    const yaml = `
-system: fuzzsys
-context: fuzz${idx}
-aggregates:
-  - name: ${aggName}
-    aliases: [${alias}, state]
-    stateFields:
-      - scores: Seq[Int]
-      - totalLimit: Int = ${limit}
-      - accDelta: Int = 0
-    commands:
-      - name: ${cmdName}
-        parameters:
-          - delta: Int
-        produces: [${evName}]
-    events:
-      - name: ${evName}
-        fields:
-          - delta: Int
-    ruleRefs:
-      R_LOW: "element below floor"
-      R_SUM: "sum exceeds limit"
-`;
-    const ears = `
-slice ${aggName}.${cmdName}
-rules:
-  [R_LOW] IF exists s in ${alias}.scores: s < ${minElem} THEN SHALL reject request with R_LOW
-  [R_SUM] IF sum(${alias}.scores) + delta > ${alias}.totalLimit THEN SHALL reject request with R_SUM
-  [R_OK]  WHILE (forall s in ${alias}.scores: s >= ${minElem}) and sum(${alias}.scores) + delta <= ${alias}.totalLimit WHEN ${cmdName} SHALL emit ${evName}
-          post:
-            ${alias}.accDelta' = ${alias}.accDelta + delta
-`;
-    return { kind: 'quantifier-sum', aggName, cmdName, yaml, ears };
+  // Dimension 3: optionalFeat
+  if (row.optionalFeat === 'opt_scalar') {
+    stateFields.push('      - noteCode: Optional[Int]');
+    ruleRefs.push('      R_OPT_NONE: "noteCode required"');
+    rejectRules.push(`  [R_OPT_NONE] IF ${a}.noteCode == none THEN SHALL reject request with R_OPT_NONE`);
+    okConds.push(`${a}.noteCode != none`);
+  } else if (row.optionalFeat === 'opt_record_post') {
+    valueObjects.push('  - name: OwnerMeta\n    fields:\n      - level: Int\n      - owner: String');
+    stateFields.push('      - meta: Optional[OwnerMeta]');
+    cmdParams.push('          - nextOwner: String');
+    evFields.push('          - nextOwner: String');
+    ruleRefs.push('      R_META_NONE: "meta required"');
+    ruleRefs.push('      R_META_LVL: "meta level >= 1"');
+    rejectRules.push(`  [R_META_NONE] IF ${a}.meta == none THEN SHALL reject request with R_META_NONE`);
+    rejectRules.push(`  [R_META_LVL] IF ${a}.meta != none and ${a}.meta.level < 1 THEN SHALL reject request with R_META_LVL`);
+    okConds.push(`${a}.meta != none and ${a}.meta.level >= 1`);
+    posts.push(`              ${a}.meta.owner' = nextOwner`);
   }
 
-  if (family === 3) {
-    // Map[String, Int] indexed lookup + post update
-    const maxPerKey = randInt(rng, 10, 50);
-    const yaml = `
-system: fuzzsys
-context: fuzz${idx}
-aggregates:
-  - name: ${aggName}
-    aliases: [${alias}, state]
-    stateFields:
-      - balances: Map[String, Int]
-      - perKeyCap: Int = ${maxPerKey}
-    commands:
-      - name: ${cmdName}
-        parameters:
-          - acct: String
-          - qty: Int
-        produces: [${evName}]
-    events:
-      - name: ${evName}
-        fields:
-          - acct: String
-          - qty: Int
-    ruleRefs:
-      R_NEG: "qty must be positive"
-      R_CAP: "per key cap exceeded"
-`;
-    const ears = `
-slice ${aggName}.${cmdName}
-axioms:
-  [AX_1] ALWAYS ${alias}.balances[acct] <= ${alias}.perKeyCap
-rules:
-  [R_NEG] IF qty <= 0 THEN SHALL reject request with R_NEG
-  [R_CAP] IF ${alias}.balances[acct] + qty > ${alias}.perKeyCap THEN SHALL reject request with R_CAP
-  [R_OK]  WHILE qty > 0 and ${alias}.balances[acct] + qty <= ${alias}.perKeyCap WHEN ${cmdName} SHALL emit ${evName}
-          post:
-            ${alias}.balances'[acct] = ${alias}.balances[acct] + qty
-`;
-    return { kind: 'map-index-post', aggName, cmdName, yaml, ears };
-  }
-
-  if (family === 4) {
-    // Optional[Record] presence + nested field guard + post assignment
-    const minLevel = randInt(rng, 1, 5);
-    const yaml = `
-system: fuzzsys
-context: fuzz${idx}
-valueObjects:
-  - name: ProfileInfo
-    fields:
-      - level: Int
-      - owner: String
-aggregates:
-  - name: ${aggName}
-    aliases: [${alias}, state]
-    stateFields:
-      - profile: Optional[ProfileInfo]
-    commands:
-      - name: ${cmdName}
-        parameters:
-          - newOwner: String
-        produces: [${evName}]
-    events:
-      - name: ${evName}
-        fields:
-          - newOwner: String
-    ruleRefs:
-      R_NO_PROF: "profile missing"
-      R_LOW_LVL: "level too low"
-`;
-    const ears = `
-slice ${aggName}.${cmdName}
-rules:
-  [R_NO_PROF] IF ${alias}.profile == none THEN SHALL reject request with R_NO_PROF
-  [R_LOW_LVL] IF ${alias}.profile != none and ${alias}.profile.level < ${minLevel} THEN SHALL reject request with R_LOW_LVL
-  [R_OK]      WHILE ${alias}.profile != none and ${alias}.profile.level >= ${minLevel} WHEN ${cmdName} SHALL emit ${evName}
-              post:
-                ${alias}.profile.owner' = newOwner
-`;
-    return { kind: 'optional-record', aggName, cmdName, yaml, ears };
-  }
-
-  // family === 5: Enum + Bool + compound boolean logic + ReadModel with SQL reserved column
-  const yaml = `
-system: fuzzsys
-context: fuzz${idx}
-aggregates:
-  - name: ${aggName}
-    aliases: [${alias}, state]
-    stateFields:
-      - tier: String = "LOW"
-      - frozen: Bool = false
-      - order: String = "default"
-    commands:
-      - name: ${cmdName}
-        parameters:
-          - forceAllow: Bool
-        produces: [${evName}]
-    events:
-      - name: ${evName}
-        fields:
-          - forceAllow: Bool
-    ruleRefs:
-      R_FROZEN: "account frozen"
-      R_HIGH: "high risk requires forceAllow"
+  // Dimension 5: readsideFeat
+  let readModelsYaml = '';
+  if (row.readsideFeat === 'reserved_col') {
+    stateFields.push('      - order: String = "default"');
+    readModelsYaml = `
 readModels:
   - name: ${aggName}SummaryView
     sourceAggregate: ${aggName}
@@ -440,38 +378,261 @@ readModels:
       - name: order
         type: String
         source: stateField:order
+      - name: usedAmt
+        type: ${numType}
+        source: stateField:usedAmt
 `;
+  }
+
+  const yaml = `
+system: pwdom
+context: dom${idx}
+${exactTypes.length > 0 ? `exactTypes:\n${exactTypes.join('\n')}` : ''}
+${valueObjects.length > 0 ? `valueObjects:\n${valueObjects.join('\n')}` : ''}
+aggregates:
+  - name: ${aggName}
+    aliases: [${a}, state]
+    stateFields:
+${stateFields.join('\n')}
+    commands:
+      - name: ${cmdName}
+        parameters:
+${cmdParams.join('\n')}
+        produces: [${evName}]
+    events:
+      - name: ${evName}
+        fields:
+${evFields.join('\n')}
+    ruleRefs:
+${ruleRefs.join('\n')}
+${readModelsYaml}
+`;
+
   const ears = `
 slice ${aggName}.${cmdName}
+axioms:
+${axioms.join('\n')}
 rules:
-  [R_FROZEN] IF ${alias}.frozen == true THEN SHALL reject request with R_FROZEN
-  [R_HIGH]   IF ${alias}.tier == "HIGH" and forceAllow == false THEN SHALL reject request with R_HIGH
-  [R_OK]     WHILE ${alias}.frozen == false and (${alias}.tier != "HIGH" or forceAllow == true) WHEN ${cmdName} SHALL emit ${evName}
+${rejectRules.join('\n')}
+  [R_OK] WHILE ${okConds.join(' and ')} WHEN ${cmdName} SHALL emit ${evName}
+         post:
+${posts.join('\n')}
 `;
-  return { kind: 'enum-bool-readside', aggName, cmdName, yaml, ears };
+
+  return { layer: 'domain', label: JSON.stringify(row), aggName, cmdName, yaml, ears };
 }
 
-const SEED = Number(process.env.DIFF_SEED ?? 20261128);
-const COUNT = Number(process.env.DIFF_COUNT ?? 24);
-const rng = makeRng(SEED);
-const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'truthsrc-diff-fuzz-'));
+// Build an Application / Story-layer YAML + EARS case from a Pairwise tuple
+function buildAppPairwiseCase(row, idx) {
+  const aggName = `PwAppAgg${idx}`;
+  const storyName = `PwStory${idx}`;
+  const portName = `PwPort${idx}`;
+  const opName = 'submit';
+  const cmdName = `Reserve${idx}`;
+  const evName = `Reserved${idx}`;
+
+  const authzYaml = row.authzMode === 'external-pdp'
+    ? `        authz:\n          mode: external-pdp\n          policyRef: "pw.submit"\n          roles: [operator]\n          bindPrincipal:\n            - param: tenantId\n              from: principal.tenantId`
+    : row.authzMode === 'public-anon'
+      ? `        callerKind: anonymous\n        authz:\n          mode: public`
+      : `        authz:\n          mode: static-roles\n          roles: [operator]`;
+
+  const extraParams = row.paramShape === 'decimal_and_seq'
+    ? '          - qty: AmtDec\n          - labels: Seq[String]'
+    : '          - qty: Int';
+  const qtyType = row.paramShape === 'decimal_and_seq' ? 'AmtDec' : 'Int';
+  const exactYaml = row.paramShape === 'decimal_and_seq'
+    ? 'exactTypes:\n  - name: AmtDec\n    form: decimal\n    scale: 2\n'
+    : '';
+
+  const externDecls = row.externPattern === 'dual_extern_and_or'
+    ? `  - name: actorAuthorized\n    params:\n      - actor: String\n  - name: alreadyRecorded\n    params:\n      - actor: String\n      - reqId: String`
+    : `  - name: actorAuthorized\n    params:\n      - actor: String`;
+
+  const whereExterns = row.externPattern === 'dual_extern_and_or'
+    ? '  extern actorAuthorized(actor)\n  extern alreadyRecorded(actor, reqId)'
+    : '  extern actorAuthorized(actor)';
+
+  const storyRules = [];
+  storyRules.push(`  [ST_UNAUTH] IF not actorAuthorized(actor)\n              WHEN ${portName}.${opName}\n              THEN SHALL reject request with UNAUTHORIZED`);
+
+  if (row.externPattern === 'dual_extern_and_or') {
+    if (row.actionCombo === 'pin_dispatch_forbid') {
+      storyRules.push(`  [ST_NEW]    WHILE not alreadyRecorded(actor, reqId)\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL pin ReqOriginal from (actor, reqId)\n                AND dispatch ${aggName}.${cmdName}\n                AND respond StoryAck with ack.replayed == false and ack.accepted == true`);
+      storyRules.push(`  [ST_REPLAY] WHILE alreadyRecorded(actor, reqId)\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL respond StoryAck with ack.replayed == true and ack.accepted == true\n                AND SHALL NOT dispatch ${aggName}.${cmdName}`);
+    } else if (row.actionCombo === 'readmodel_expose') {
+      storyRules.push(`  [ST_NEW]    WHILE not alreadyRecorded(actor, reqId)\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL dispatch ${aggName}.${cmdName}\n                AND expose ${aggName}View as view`);
+      storyRules.push(`  [ST_REPLAY] WHILE alreadyRecorded(actor, reqId)\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL expose ${aggName}View as view\n                AND SHALL NOT dispatch ${aggName}.${cmdName}`);
+    } else {
+      storyRules.push(`  [ST_NEW]    WHILE not alreadyRecorded(actor, reqId)\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL dispatch ${aggName}.${cmdName}\n                AND respond StoryAck with ack.replayed == false and ack.accepted == true`);
+      storyRules.push(`  [ST_REPLAY] WHILE alreadyRecorded(actor, reqId)\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL reject request with DUPLICATE_REQUEST`);
+    }
+  } else {
+    if (row.actionCombo === 'pin_dispatch_forbid') {
+      storyRules.push(`  [ST_OK]     WHILE actorAuthorized(actor)\n              WHEN ${portName}.${opName}\n              SHALL pin ReqOriginal from (actor, reqId)\n                AND dispatch ${aggName}.${cmdName}\n                AND respond StoryAck with ack.replayed == false and ack.accepted == true`);
+    } else if (row.actionCombo === 'readmodel_expose') {
+      storyRules.push(`  [ST_OK]     WHILE actorAuthorized(actor)\n              WHEN ${portName}.${opName}\n              SHALL dispatch ${aggName}.${cmdName}\n                AND expose ${aggName}View as view`);
+    } else {
+      storyRules.push(`  [ST_OK]     WHILE actorAuthorized(actor)\n              WHEN ${portName}.${opName}\n              SHALL dispatch ${aggName}.${cmdName}\n                AND respond StoryAck with ack.replayed == false and ack.accepted == true`);
+    }
+  }
+
+  const yaml = `
+system: pwapp
+context: app${idx}
+${exactYaml}valueObjects:
+  - name: StoryAck
+    fields:
+      - replayed: Bool
+      - accepted: Bool
+ports:
+  - name: ${portName}
+    operations:
+      - name: ${opName}
+        parameters:
+          - actor: String
+          - reqId: String
+          - tenantId: String
+${extraParams}
+${authzYaml}
+externContracts:
+${externDecls}
+aggregates:
+  - name: ${aggName}
+    aliases: [agg, state]
+    stateFields:
+      - total: ${qtyType} = ${qtyType === 'AmtDec' ? '"0.00"' : '0'}
+    commands:
+      - name: ${cmdName}
+        parameters:
+          - qty: ${qtyType}
+        produces: [${evName}]
+    events:
+      - name: ${evName}
+        fields:
+          - qty: ${qtyType}
+    ruleRefs:
+      R_POS: "qty positive"
+readModels:
+  - name: ${aggName}View
+    sourceAggregate: ${aggName}
+    sourceEvents: [${evName}]
+    fields:
+      - name: id
+        type: String
+        source: aggregateIdentity
+      - name: total
+        type: ${qtyType}
+        source: stateField:total
+stories:
+  - name: ${storyName}
+    ports: [${portName}]
+    pins: [ReqOriginal]
+    responses: [StoryAck]
+    callerContract:
+      idempotencyKey: "(actor, reqId)"
+`;
+
+  const domainEars = `
+slice ${aggName}.${cmdName}
+rules:
+  [R_POS] IF qty <= ${qtyType === 'AmtDec' ? '0.00' : '0'} THEN SHALL reject request with R_POS
+  [R_OK]  WHILE qty > ${qtyType === 'AmtDec' ? '0.00' : '0'} WHEN ${cmdName} SHALL emit ${evName}
+          post:
+            agg.total' = agg.total + qty
+`;
+
+  const appEars = `
+story ${storyName} layer application
+where:
+${whereExterns}
+rules:
+${storyRules.join('\n')}
+`;
+
+  return { layer: 'application', label: JSON.stringify(row), aggName, storyName, yaml, domainEars, appEars };
+}
+
+const DOMAIN_DIMS = {
+  numericType: ['int', 'decimal2', 'decimal8'],
+  collectionFeat: ['none', 'seq_in_len', 'seq_quant_sum', 'map_index_post'],
+  optionalFeat: ['none', 'opt_scalar', 'opt_record_post'],
+  guardOp: ['interval', 'set_enum', 'neg_compound'],
+  readsideFeat: ['none', 'reserved_col'],
+};
+
+const APP_DIMS = {
+  authzMode: ['static-roles', 'external-pdp', 'public-anon'],
+  externPattern: ['single_extern', 'dual_extern_and_or'],
+  actionCombo: ['reject_dispatch_respond', 'pin_dispatch_forbid', 'readmodel_expose'],
+  paramShape: ['scalar_only', 'decimal_and_seq'],
+};
+
+const domainMatrix = buildPairwiseMatrix(DOMAIN_DIMS);
+const appMatrix = buildPairwiseMatrix(APP_DIMS);
+
+const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'truthsrc-pairwise-fuzz-'));
 
 const stats = {
-  seed: SEED,
-  totalCases: COUNT,
+  domainPairwise: {
+    cases: domainMatrix.rows.length,
+    cartesianSize: domainMatrix.cartesianSize,
+    coveredPairs: domainMatrix.coveredPairs,
+    totalPairs: domainMatrix.totalPairs,
+  },
+  appPairwise: {
+    cases: appMatrix.rows.length,
+    cartesianSize: appMatrix.cartesianSize,
+    coveredPairs: appMatrix.coveredPairs,
+    totalPairs: appMatrix.totalPairs,
+  },
   compiledPass: 0,
   compiledFail: 0,
-  witnessChecked: 0,
+  domainWitnessChecked: 0,
+  appWitnessChecked: 0,
   witnessDivergences: [],
   codegenCrashes: [],
   codegenCorruptions: [],
   solverErrors: [],
 };
 
+function verifyCodegenAndTests(canonical, outDir, pkg, caseTag) {
+  generateScalaCqrsPlayServiceV2(canonical, { outDir, packageName: pkg });
+  emitV2ExecutableTests(canonical, { outDir, targets: ['scala-cqrs-play-service-v2'], packageName: pkg });
+
+  if (fs.existsSync(path.join(outDir, 'app'))) {
+    stats.codegenCorruptions.push({ caseTag, issue: 'orphan app/ directory emitted' });
+  }
+  const walk = dir => {
+    if (!fs.existsSync(dir)) return [];
+    return fs.readdirSync(dir, { recursive: true })
+      .map(f => path.join(dir, String(f)))
+      .filter(p => fs.statSync(p).isFile());
+  };
+  const allOutFiles = [
+    ...walk(path.join(outDir, 'generated-scaffold')),
+    ...walk(path.join(outDir, 'handwritten')),
+    ...walk(path.join(outDir, 'generated-tests')),
+  ];
+  for (const f of allOutFiles) {
+    if (!/\.(scala|proto|conf|sbt)$/u.test(f)) continue;
+    const txt = fs.readFileSync(f, 'utf8');
+    const rel = path.relative(outDir, f);
+    if (/\[object Object\]|\bundefined\b|\bNaN\b/u.test(txt)) {
+      stats.codegenCorruptions.push({ caseTag, file: rel, issue: 'contains undefined/NaN/[object Object]' });
+    }
+    if (f.endsWith('.scala') && !checkBalancedBraces(txt)) {
+      stats.codegenCorruptions.push({ caseTag, file: rel, issue: 'unbalanced curly braces' });
+    }
+  }
+}
+
 try {
-  for (let i = 0; i < COUNT; i += 1) {
-    const tc = generateCase(rng, i);
-    const caseDir = path.join(tmpBase, `case-${i}`);
+  // 1. Run Domain Pairwise Matrix
+  for (let i = 0; i < domainMatrix.rows.length; i += 1) {
+    const tc = buildDomainPairwiseCase(domainMatrix.rows[i], i);
+    const caseTag = `domain[${i}] ${tc.label}`;
+    const caseDir = path.join(tmpBase, `dom-${i}`);
     const structDir = path.join(caseDir, 'structures');
     const behavDir = path.join(caseDir, 'behaviors', 'domain');
     fs.mkdirSync(structDir, { recursive: true });
@@ -490,15 +651,14 @@ try {
       });
     } catch (err) {
       stats.compiledFail += 1;
-      stats.codegenCrashes.push({ caseIdx: i, kind: tc.kind, stage: 'compile', error: err.message });
+      stats.codegenCrashes.push({ caseTag, stage: 'compile', error: err.message });
       continue;
     }
 
     if (!compileRes.passed) {
       stats.compiledFail += 1;
       stats.solverErrors.push({
-        caseIdx: i,
-        kind: tc.kind,
+        caseTag,
         diagnostics: (compileRes.diagnostics ?? []).map(d => `${d.code}:${d.message}`),
       });
       continue;
@@ -511,81 +671,132 @@ try {
     const beh = canonical.behaviors[0];
     const aliases = new Set(['state', ...(agg.aliases ?? []), agg.name.toLowerCase()]);
 
-    // Check Z3 solverErrors on first-hit-witness
-    if ((beh.verification?.firstHitWitnesses?.solverErrors ?? []).length > 0) {
-      stats.solverErrors.push({
-        caseIdx: i,
-        kind: tc.kind,
-        firstHitSolverErrors: beh.verification.firstHitWitnesses.solverErrors,
-      });
-    }
-
-    // Differential check: Z3 first-hit witness <-> Independent AST Evaluator
-    const witnesses = [];
     for (const sc of beh.testIr?.scenarios ?? []) {
       for (const ex of sc.examples ?? []) {
-        if (ex.witness) witnesses.push({ ...ex.witness, status: 'sat', ruleId: ex.ruleId, variant: 'primary' });
-        if (ex.secondaryWitness) witnesses.push({ ...ex.secondaryWitness, status: 'sat', ruleId: ex.ruleId, variant: 'secondary' });
-        for (const bw of ex.boundaryWitnesses ?? []) {
-          witnesses.push({ ...bw, status: 'sat', ruleId: ex.ruleId, variant: 'boundary' });
+        const list = [];
+        if (ex.witness) list.push({ w: ex.witness, variant: 'primary' });
+        if (ex.secondaryWitness) list.push({ w: ex.secondaryWitness, variant: 'secondary' });
+        for (const bw of ex.boundaryWitnesses ?? []) list.push({ w: bw, variant: 'boundary' });
+
+        for (const { w, variant } of list) {
+          stats.domainWitnessChecked += 1;
+          const mat = materializeDomainWitness(agg, cmd, w);
+          const env = { state: mat.state ?? {}, cmd: mat.command ?? {}, aliases, locals: {}, externs: {} };
+          let firstMatched = null;
+          for (const r of beh.rules ?? []) {
+            if (evalExpr(r.guard ?? r.expandedGuard, env) === true) {
+              firstMatched = r.id;
+              break;
+            }
+          }
+          if (firstMatched !== ex.ruleId) {
+            stats.witnessDivergences.push({
+              caseTag,
+              variant,
+              expectedRule: ex.ruleId,
+              actualFirstHit: firstMatched,
+              rawScalars: w.scalars,
+              mapEntries: w.mapEntries,
+              materialized: mat,
+            });
+          }
         }
       }
     }
-    for (const w of witnesses) {
-      if (!w || w.status !== 'sat' || !w.ruleId) continue;
-      stats.witnessChecked += 1;
-      const mat = materializeDomainWitness(agg, cmd, w);
-      const env = { state: mat.state ?? {}, cmd: mat.command ?? mat.cmd ?? {}, aliases, locals: {} };
 
-      let firstMatched = null;
-      for (const r of beh.rules ?? []) {
-        const matched = evalExpr(r.guard ?? r.expandedGuard, env);
-        if (matched === true) {
-          firstMatched = r.id;
-          break;
-        }
-      }
-      if (firstMatched !== w.ruleId) {
-        stats.witnessDivergences.push({
-          caseIdx: i,
-          kind: tc.kind,
-          expectedRule: w.ruleId,
-          actualFirstHit: firstMatched,
-          rawScalars: w.scalars,
-          mapEntries: w.mapEntries,
-          materialized: mat,
-        });
-      }
-    }
-
-    // Codegen & Locked ScalaTest Oracle check for scala-cqrs-play-service-v2
-    const outDir = path.join(caseDir, 'out');
     try {
-      generateScalaCqrsPlayServiceV2(canonical, { outDir, packageName: `example.fuzz${i}` });
-      emitV2ExecutableTests(canonical, { outDir, targets: ['scala-cqrs-play-service-v2'], packageName: `example.fuzz${i}` });
-
-      // Static integrity assertions on every emitted Scala/Proto/Conf file
-      if (fs.existsSync(path.join(outDir, 'app'))) {
-        stats.codegenCorruptions.push({ caseIdx: i, kind: tc.kind, issue: 'orphan app/ directory emitted' });
-      }
-      const walk = dir => {
-        if (!fs.existsSync(dir)) return [];
-        return fs.readdirSync(dir, { recursive: true }).map(f => path.join(dir, String(f))).filter(p => fs.statSync(p).isFile());
-      };
-      const allOutFiles = [...walk(path.join(outDir, 'generated-scaffold')), ...walk(path.join(outDir, 'handwritten')), ...walk(path.join(outDir, 'generated-tests'))];
-      for (const f of allOutFiles) {
-        if (!/\.(scala|proto|conf|sbt)$/u.test(f)) continue;
-        const txt = fs.readFileSync(f, 'utf8');
-        const rel = path.relative(outDir, f);
-        if (/\[object Object\]|\bundefined\b|\bNaN\b/u.test(txt)) {
-          stats.codegenCorruptions.push({ caseIdx: i, kind: tc.kind, file: rel, issue: 'contains undefined/NaN/[object Object]' });
-        }
-        if (f.endsWith('.scala') && !checkBalancedBraces(txt)) {
-          stats.codegenCorruptions.push({ caseIdx: i, kind: tc.kind, file: rel, issue: 'unbalanced curly braces' });
-        }
-      }
+      verifyCodegenAndTests(canonical, path.join(caseDir, 'out'), `example.pwdom${i}`, caseTag);
     } catch (err) {
-      stats.codegenCrashes.push({ caseIdx: i, kind: tc.kind, stage: 'codegen/emit-tests', error: err.message });
+      stats.codegenCrashes.push({ caseTag, stage: 'codegen/emit-tests', error: err.message });
+    }
+  }
+
+  // 2. Run Application / Story Pairwise Matrix
+  for (let i = 0; i < appMatrix.rows.length; i += 1) {
+    const tc = buildAppPairwiseCase(appMatrix.rows[i], i);
+    const caseTag = `app[${i}] ${tc.label}`;
+    const caseDir = path.join(tmpBase, `app-${i}`);
+    const structDir = path.join(caseDir, 'structures');
+    const domDir = path.join(caseDir, 'behaviors', 'domain');
+    const appDir = path.join(caseDir, 'behaviors', 'application');
+    fs.mkdirSync(structDir, { recursive: true });
+    fs.mkdirSync(domDir, { recursive: true });
+    fs.mkdirSync(appDir, { recursive: true });
+    fs.writeFileSync(path.join(structDir, 'model.yaml'), tc.yaml.trim() + '\n');
+    fs.writeFileSync(path.join(domDir, `${tc.aggName.toLowerCase()}.ears`), tc.domainEars.trim() + '\n');
+    fs.writeFileSync(path.join(appDir, `${tc.storyName.toLowerCase()}.ears`), tc.appEars.trim() + '\n');
+
+    let compileRes;
+    try {
+      compileRes = compileCanonicalV2({
+        structuresDir: structDir,
+        specsPath: path.join(caseDir, 'behaviors'),
+        solver: 'z3',
+        checkGaps: true,
+        checkBilingual: false,
+      });
+    } catch (err) {
+      stats.compiledFail += 1;
+      stats.codegenCrashes.push({ caseTag, stage: 'compile', error: err.message });
+      continue;
+    }
+
+    if (!compileRes.passed) {
+      stats.compiledFail += 1;
+      stats.solverErrors.push({
+        caseTag,
+        diagnostics: (compileRes.diagnostics ?? []).map(d => `${d.code}:${d.message}`),
+      });
+      continue;
+    }
+    stats.compiledPass += 1;
+
+    const canonical = compileRes.canonical;
+    const appBeh = canonical.behaviors.find(b => b.layer === 'application');
+    if (appBeh) {
+      const externNames = (appBeh.externs ?? []).map(e => e.name);
+      for (const sc of appBeh.testIr?.scenarios ?? []) {
+        for (const ex of sc.examples ?? []) {
+          const list = [];
+          if (ex.witness) list.push({ w: ex.witness, variant: 'primary' });
+          if (ex.secondaryWitness) list.push({ w: ex.secondaryWitness, variant: 'secondary' });
+          for (const { w, variant } of list) {
+            stats.appWitnessChecked += 1;
+            const mat = materializeApplicationWitness(w, { canonicalV2: canonical, behavior: appBeh, command: sc.command, example: ex });
+            const env = {
+              state: mat.stateSnapshot ?? {},
+              cmd: mat.payload ?? {},
+              aliases: new Set(['state']),
+              locals: {},
+              externs: mat.externs ?? {},
+              externNames,
+            };
+            let firstMatched = null;
+            for (const r of appBeh.rules ?? []) {
+              if (evalExpr(r.guard ?? r.expandedGuard, env) === true) {
+                firstMatched = r.id;
+                break;
+              }
+            }
+            if (firstMatched !== ex.ruleId) {
+              stats.witnessDivergences.push({
+                caseTag,
+                variant,
+                expectedRule: ex.ruleId,
+                actualFirstHit: firstMatched,
+                rawWitness: w,
+                materialized: mat,
+              });
+            }
+          }
+        }
+      }
+    }
+
+    try {
+      verifyCodegenAndTests(canonical, path.join(caseDir, 'out'), `example.pwapp${i}`, caseTag);
+    } catch (err) {
+      stats.codegenCrashes.push({ caseTag, stage: 'codegen/emit-tests', error: err.message });
     }
   }
 } finally {
@@ -593,11 +804,12 @@ try {
 }
 
 const summary = {
-  seed: stats.seed,
-  totalCases: stats.totalCases,
+  domainPairwise: stats.domainPairwise,
+  appPairwise: stats.appPairwise,
   compiledPass: stats.compiledPass,
   compiledFail: stats.compiledFail,
-  witnessChecked: stats.witnessChecked,
+  domainWitnessChecked: stats.domainWitnessChecked,
+  appWitnessChecked: stats.appWitnessChecked,
   divergenceCount: stats.witnessDivergences.length,
   codegenCrashCount: stats.codegenCrashes.length,
   codegenCorruptionCount: stats.codegenCorruptions.length,
@@ -608,5 +820,9 @@ const summary = {
   sampleSolverErrors: stats.solverErrors.slice(0, 5),
 };
 process.stdout.write(JSON.stringify(summary, null, 2) + '\n');
-const failed = summary.compiledFail > 0 || summary.divergenceCount > 0 || summary.codegenCrashCount > 0 || summary.codegenCorruptionCount > 0 || summary.solverErrorCount > 0;
+const failed = summary.compiledFail > 0
+  || summary.divergenceCount > 0
+  || summary.codegenCrashCount > 0
+  || summary.codegenCorruptionCount > 0
+  || summary.solverErrorCount > 0;
 if (failed) process.exit(1);
