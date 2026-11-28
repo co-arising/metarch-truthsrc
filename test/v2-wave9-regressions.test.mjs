@@ -751,3 +751,21 @@ describe('Wave-9 Perf & Progress: check-v2 timings and parallel mutation worker'
     }
   });
 });
+
+describe('Wave-9 Differential Fuzz Catch: elem in seq <-> len(seq) bridge & symbol key materialization', () => {
+  test('materializeDomainWitness resolves mapEntries symbol keys before targetCount padding', () => {
+    const agg = {
+      name: 'Order',
+      stateFields: [{ name: 'tags', type: 'Seq[String]', resolvedType: { kind: 'sequence', element: { kind: 'string' } } }],
+    };
+    const cmd = {
+      name: 'AddTag',
+      parameters: [{ name: 'tag', type: 'String', resolvedType: { kind: 'string' } }],
+    };
+    const mat = materializeDomainWitness(agg, cmd, {
+      scalars: { tag: 'gold', '@agg(len:state.tags)': 1 },
+      mapEntries: { 'state.tags': { tag: 0 } },
+    });
+    assert.deepEqual(mat.state.tags, ['gold'], 'len=1 with mapEntries symbol key "tag" must materialize ["gold"], not ["item_1"]');
+  });
+});
