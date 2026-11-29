@@ -5,6 +5,9 @@ on:
     branches: [main, feat/co-arising-v2-ears-native]
     tags: ['v*']
   pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 4 * * *'
 
 jobs:
   v2-toolchain-matrix:
@@ -76,6 +79,17 @@ jobs:
           node bin/truthsrc.js init-v2 "$TMP_PROJ" --target typescript,scala --package example.ci
           node bin/truthsrc.js check-v2 --root "$TMP_PROJ" --strict --mutation-gate --format human
           node tools/e2e-play-smoke.mjs --gen-only
+
+      - name: Run Pairwise + Metamorphic Differential Fuzz & 900-step JVM Stateful Trace (Scala 2.13)
+        if: runner.os == 'Linux' && matrix.scala_binary == '2.13'
+        run: |
+          npm run test:diff-fuzz
+          node tools/diff-fuzz-v2.mjs --only deep --scala-exec --scala-strict
+          npm run test:stateful-trace:strict
+
+      - name: Run full real scalac/JVM Pairwise + Metamorphic Differential Fuzz (nightly / manual)
+        if: runner.os == 'Linux' && matrix.scala_binary == '2.13' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        run: npm run test:diff-fuzz:scala
 
   e2e-play-blackbox-smoke:
     needs: v2-toolchain-matrix
