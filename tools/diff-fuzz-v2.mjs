@@ -1308,7 +1308,72 @@ rules:
              AND respond ReceiptVo with ack.ok == true
 `,
       },
-    }
+    },
+    {
+      name: 'stress-record-equality-and-unit-decimal',
+      pkg: 'example.stress4',
+      yaml: `
+system: stress4
+context: core
+exactTypes:
+  - name: Money
+    form: unit-decimal
+    scale: 2
+    amountField: amount
+    unitField: currency
+    units: [CNY, USD]
+valueObjects:
+  - name: Pair
+    fields:
+      - code: String
+      - rank: Int
+aggregates:
+  - name: WalletMatch
+    aliases: [w, state]
+    stateFields:
+      - balance: Money
+      - maxLimit: Money
+      - current: Pair
+      - hits: Int = 0
+    commands:
+      - name: DepositMatch
+        parameters:
+          - amt: Money
+          - incoming: Pair
+        produces: [DepositedMatched]
+    events:
+      - name: DepositedMatched
+        fields:
+          - amt: Money
+          - incoming: Pair
+    ruleRefs:
+      R_AMT: "positive amount"
+      R_CUR: "currency mismatch"
+      R_CAP: "exceeds limit"
+      R_RANK: "rank must be positive"
+      R_DIFF: "must differ from current"
+`,
+      domainFiles: {
+        'wallet-match.ears': `
+slice WalletMatch.DepositMatch
+axioms:
+  [AX_BAL] ALWAYS w.balance.amount <= w.maxLimit.amount
+rules:
+  [R_AMT]  IF amt.amount <= 0 THEN SHALL reject request with R_AMT
+  [R_CUR]  IF amt.currency != w.balance.currency THEN SHALL reject request with R_CUR
+  [R_CAP]  IF w.balance.amount + amt.amount > w.maxLimit.amount THEN SHALL reject request with R_CAP
+  [R_RANK] IF incoming.rank <= 0 THEN SHALL reject request with R_RANK
+  [R_DIFF] IF incoming == w.current THEN SHALL reject request with R_DIFF
+  [R_OK]   WHILE amt.amount > 0 and amt.currency == w.balance.currency and w.balance.amount + amt.amount <= w.maxLimit.amount and incoming.rank > 0 and incoming != w.current
+           WHEN DepositMatch SHALL emit DepositedMatched
+           post:
+             w.balance.amount' = w.balance.amount + amt.amount
+             w.current' = incoming
+             w.hits' = w.hits + 1
+`,
+      },
+      appFiles: {},
+    },
   ];
 
   if (ONLY_SECTION === 'all' || ONLY_SECTION === 'deep')

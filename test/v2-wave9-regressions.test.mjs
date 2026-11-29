@@ -18,6 +18,7 @@ import { emitV1PolicySuite } from '../lib/v2/bridge/v1-strict-policy.mjs';
 import { emitV1BlockD } from '../lib/v2/bridge/v1-strict-block-cd.mjs';
 import { loadV2Structures } from '../lib/v2/structure-loader.mjs';
 import { compileCanonicalV2 } from '../lib/v2/compiler.mjs';
+import { emitV2ExecutableTests } from '../lib/v2/test-emitter/emit.mjs';
 import {
   evaluateWriteGuard,
   inspectClozeMarkers,
@@ -1237,6 +1238,85 @@ rules:
       assert.match(comp, /def computeFee\(arg0: Long\): BigDecimal/u);
       const policySrc = fs.readFileSync('lib/v2/bridge/v1-strict-policy.mjs', 'utf8');
       assert.doesNotMatch(policySrc, /\$aggType·/u);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('Record equality SMT pre-registration & unit-decimal ScalaTest unit normalization', () => {
+  test('compiles composite Record equality without undeclared SMT constants and normalizes unit-decimal test currencies', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'w9-rec-ud-'));
+    try {
+      const structDir = path.join(tmp, 'structures');
+      const domDir = path.join(tmp, 'behaviors', 'domain');
+      fs.mkdirSync(structDir, { recursive: true });
+      fs.mkdirSync(domDir, { recursive: true });
+      fs.writeFileSync(path.join(structDir, 'model.yaml'), `
+system: recud
+context: core
+exactTypes:
+  - name: Money
+    form: unit-decimal
+    scale: 2
+    amountField: amount
+    unitField: currency
+    units: [CNY, USD]
+valueObjects:
+  - name: Pair
+    fields:
+      - code: String
+      - rank: Int
+aggregates:
+  - name: RecUdAgg
+    aliases: [r, state]
+    stateFields:
+      - balance: Money
+      - current: Pair
+    commands:
+      - name: Apply
+        parameters:
+          - amt: Money
+          - incoming: Pair
+        produces: [Applied]
+    events:
+      - name: Applied
+        fields:
+          - amt: Money
+          - incoming: Pair
+    ruleRefs:
+      R_AMT: "positive amount"
+      R_CUR: "currency mismatch"
+      R_DIFF: "must differ"
+`);
+      fs.writeFileSync(path.join(domDir, 'recud.ears'), `
+slice RecUdAgg.Apply
+rules:
+  [R_AMT]  IF amt.amount <= 0 THEN SHALL reject request with R_AMT
+  [R_CUR]  IF amt.currency != r.balance.currency THEN SHALL reject request with R_CUR
+  [R_DIFF] IF incoming == r.current THEN SHALL reject request with R_DIFF
+  [R_OK]   WHILE amt.amount > 0 and amt.currency == r.balance.currency and incoming != r.current
+           WHEN Apply SHALL emit Applied
+           post:
+             r.balance.amount' = r.balance.amount + amt.amount
+             r.current' = incoming
+`);
+      const res = compileCanonicalV2({
+        structuresDir: structDir,
+        specsPath: domDir,
+        solver: 'z3',
+        checkGaps: true,
+        checkBilingual: false,
+      });
+      assert.equal(res.passed, true, JSON.stringify(res.diagnostics));
+      const outDir = path.join(tmp, 'out');
+      generateScalaCqrsPlayServiceV2(res.canonical, { outDir, packageName: 'example.recud' });
+      emitV2ExecutableTests(res.canonical, { outDir, targets: ['scala-cqrs-play-service-v2'], packageName: 'example.recud' });
+      const specSrc = fs.readFileSync(path.join(outDir, 'generated-tests/scala/example/recud/domain/invariants/RecUdAggApplyEarsSpec.scala'), 'utf8');
+      assert.doesNotMatch(specSrc, /Money\.create\(BigDecimal\([^)]+\),\s*""\)/u);
+      assert.doesNotMatch(specSrc, /Money\.create\(BigDecimal\([^)]+\),\s*"id_\d+"\)/u);
+      assert.match(specSrc, /"CNY"/u);
+      assert.match(specSrc, /"USD"/u);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
