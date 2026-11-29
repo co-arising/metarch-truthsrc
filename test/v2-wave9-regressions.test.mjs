@@ -1159,3 +1159,86 @@ rules:
     }
   });
 });
+
+describe('Real scalac 2.13 cross-runtime differential catches', () => {
+  test('PolicyMachine uses ${aggType} interpolation, Optional[Record] post uses .map(_.copy), 2D map axioms bind all keys, and @host emits Computations methods', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'w9-scalac-catches-'));
+    try {
+      const structDir = path.join(tmp, 'structures');
+      const domDir = path.join(tmp, 'behaviors', 'domain');
+      fs.mkdirSync(structDir, { recursive: true });
+      fs.mkdirSync(domDir, { recursive: true });
+      fs.writeFileSync(path.join(structDir, 'model.yaml'), `
+system: scalaccheck
+context: core
+valueObjects:
+  - name: MetaInfo
+    fields:
+      - owner: String
+      - level: Int
+aggregates:
+  - name: Grid
+    aliases: [g, state]
+    stateFields:
+      - matrix: Map[String, Map[String, Int]]
+      - cellCap: Int = 30
+      - meta: Optional[MetaInfo]
+      - capAmt: Int = 100
+      - usedAmt: Int = 0
+    commands:
+      - name: Update
+        parameters:
+          - rowKey: String
+          - colKey: String
+          - amt: Int
+          - nextOwner: String
+        produces: [Updated]
+    events:
+      - name: Updated
+        fields:
+          - rowKey: String
+          - colKey: String
+          - amt: Int
+          - nextOwner: String
+    ruleRefs:
+      R_HOST: "host fee limit"
+      R_META: "meta required"
+      R_CELL: "cell cap"
+`);
+      fs.writeFileSync(path.join(domDir, 'grid.ears'), `
+slice Grid.Update
+axioms:
+  [AX_2D] ALWAYS g.matrix[rowKey][colKey] <= g.cellCap
+rules:
+  [R_HOST] IF amt <= 0 or @host(computeFee, amt) > g.capAmt THEN SHALL reject request with R_HOST
+  [R_META] IF g.meta == none THEN SHALL reject request with R_META
+  [R_CELL] IF g.matrix[rowKey][colKey] + amt > g.cellCap THEN SHALL reject request with R_CELL
+  [R_OK]   WHILE amt > 0 and @host(computeFee, amt) <= g.capAmt and g.meta != none and g.matrix[rowKey][colKey] + amt <= g.cellCap
+           WHEN Update SHALL emit Updated
+           post:
+             g.meta.owner' = nextOwner
+             g.usedAmt' = g.usedAmt + amt
+`);
+      const res = compileCanonicalV2({
+        structuresDir: structDir,
+        specsPath: domDir,
+        solver: 'z3',
+        checkGaps: true,
+        checkBilingual: false,
+      });
+      assert.equal(res.passed, true, JSON.stringify(res.diagnostics));
+      const outDir = path.join(tmp, 'out');
+      generateScalaCqrsPlayServiceV2(res.canonical, { outDir, packageName: 'example.scalaccheck' });
+      const eh = fs.readFileSync(path.join(outDir, 'generated-scaffold/scala/example/scalaccheck/domain/entities/behaviors/GridEventHandler.scala'), 'utf8');
+      assert.match(eh, /state\.meta\.map\(cur => cur\.copy\(owner = event\.nextOwner\)\)/u);
+      const ax = fs.readFileSync(path.join(outDir, 'generated-scaffold/scala/example/scalaccheck/domain/entities/GridAxioms.scala'), 'utf8');
+      assert.match(ax, /state\.matrix\.keys\.exists\(rowKey => .*\.keys\.exists\(colKey =>/u);
+      const comp = fs.readFileSync(path.join(outDir, 'generated-scaffold/scala/example/scalaccheck/domain/services/GridComputations.scala'), 'utf8');
+      assert.match(comp, /def computeFee\(arg0: Long\): BigDecimal/u);
+      const policySrc = fs.readFileSync('lib/v2/bridge/v1-strict-policy.mjs', 'utf8');
+      assert.doesNotMatch(policySrc, /\$aggType·/u);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
