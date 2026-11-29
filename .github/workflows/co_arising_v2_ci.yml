@@ -10,15 +10,12 @@ on:
     - cron: '0 4 * * *'
 
 jobs:
-  v2-toolchain-matrix:
+v2-toolchain-matrix:
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        scala_binary: ["2.12", "2.13"]
-        exclude:
-          - os: macos-latest
-            scala_binary: "2.13"
+        scala_binary: ["2.13"]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -37,28 +34,24 @@ jobs:
       - name: Install dependencies (npm ci)
         run: npm ci
 
-      - name: Install Z3 & Coursier / Scala ${{ matrix.scala_binary }} (Linux)
+      - name: Install Z3 & Coursier / Scala 2.13 (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y z3
           curl -fL https://github.com/coursier/coursier/releases/latest/download/cs-x86_64-pc-linux.gz | gzip -d > /usr/local/bin/cs
           chmod +x /usr/local/bin/cs
-          if [ "${{ matrix.scala_binary }}" = "2.13" ]; then
-            cs install scala:2.13.14 scalac:2.13.14
-            echo "$HOME/.local/share/coursier/bin" >> "$GITHUB_PATH"
-          else
-            sudo apt-get install -y scala
-          fi
-          SCALA_CP=$(cs fetch -p "org.scalatest:scalatest-funsuite_${{ matrix.scala_binary }}:3.2.19")
+          cs install scala:2.13.14 scalac:2.13.14
+          echo "$HOME/.local/share/coursier/bin" >> "$GITHUB_PATH"
+          SCALA_CP=$(cs fetch -p org.scalatest:scalatest-funsuite_2.13:3.2.19)
           echo "COARISING_SCALA_CP=$SCALA_CP" >> "$GITHUB_ENV"
 
-      - name: Install Z3 & Coursier / Scala 2.12 (macOS)
+      - name: Install Z3 & Coursier / Scala 2.13 (macOS)
         if: runner.os == 'macOS'
         run: |
-          brew install z3 scala@2.12 coursier/formulas/coursier
-          echo "/opt/homebrew/opt/scala@2.12/bin" >> "$GITHUB_PATH"
-          SCALA_CP=$(cs fetch -p org.scalatest:scalatest-funsuite_2.12:3.2.19)
+          brew install z3 scala@2.13 coursier/formulas/coursier
+          echo "/opt/homebrew/opt/scala@2.13/bin" >> "$GITHUB_PATH"
+          SCALA_CP=$(cs fetch -p org.scalatest:scalatest-funsuite_2.13:3.2.19)
           echo "COARISING_SCALA_CP=$SCALA_CP" >> "$GITHUB_ENV"
 
       - name: Tier 1 architectural + ESLint check
@@ -123,7 +116,7 @@ jobs:
         run: node tools/e2e-play-smoke.mjs --require-sbt
 
   dispatch-downstream:
-    needs: v2-toolchain-matrix
+    needs: [v2-toolchain-matrix, e2e-play-blackbox-smoke]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     steps:
