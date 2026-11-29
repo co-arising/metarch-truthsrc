@@ -10,7 +10,7 @@ on:
     - cron: '0 4 * * *'
 
 jobs:
-v2-toolchain-matrix:
+  v2-toolchain-matrix:
     strategy:
       fail-fast: false
       matrix:
