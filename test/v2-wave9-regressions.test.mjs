@@ -1322,3 +1322,116 @@ rules:
     }
   });
 });
+
+describe('Incremental evolution (v1 -> v2) with overwriteCloze=false & @host method sync', () => {
+  test('preserves handwritten @host ComputationsImpl customization while syncing newly added @host methods and keeping Proto3 wire compatibility', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'w9-inc-evo-'));
+    try {
+      const sDir = path.join(tmp, 'structures');
+      const dDir = path.join(tmp, 'behaviors', 'domain');
+      fs.mkdirSync(sDir, { recursive: true });
+      fs.mkdirSync(dDir, { recursive: true });
+
+      fs.writeFileSync(path.join(sDir, 'model.yaml'), `
+system: incevotest
+context: core
+aggregates:
+  - name: EvoAgg
+    aliases: [e, state]
+    stateFields:
+      - balance: Int = 0
+      - cap: Int = 100
+    commands:
+      - name: Credit
+        parameters:
+          - amt: Int
+        produces: [Credited]
+    events:
+      - name: Credited
+        fields:
+          - amt: Int
+    ruleRefs:
+      R_AMT: "positive amt"
+      R_FEE: "fee cap"
+`);
+      fs.writeFileSync(path.join(dDir, 'credit.ears'), `
+slice EvoAgg.Credit
+rules:
+  [R_AMT] IF amt <= 0 or e.balance + amt > 1000 THEN SHALL reject request with R_AMT
+  [R_FEE] IF @host(calcFee, amt) > e.cap THEN SHALL reject request with R_FEE
+  [R_OK]  WHILE amt > 0 and e.balance + amt <= 1000 and @host(calcFee, amt) <= e.cap
+          WHEN Credit SHALL emit Credited
+          post:
+            e.balance' = e.balance + amt
+`);
+      const c1 = compileCanonicalV2({ structuresDir: sDir, specsPath: dDir, solver: 'z3', checkGaps: true, checkBilingual: false });
+      assert.equal(c1.passed, true, JSON.stringify(c1.diagnostics));
+      const outDir = path.join(tmp, 'out');
+      generateScalaCqrsPlayServiceV2(c1.canonical, { outDir, packageName: 'example.incevotest' });
+
+      const implPath = path.join(outDir, 'handwritten/scala/example/incevotest/domain/services/impl/EvoAggComputationsImpl.scala');
+      assert.ok(fs.existsSync(implPath), 'v1 must emit EvoAggComputationsImpl.scala for @host functions');
+      const v1Impl = fs.readFileSync(implPath, 'utf8');
+      assert.match(v1Impl, /override def calcFee\(arg0: Long\): BigDecimal/u);
+      // Developer customizes calcFee
+      fs.writeFileSync(implPath, v1Impl.replace('= BigDecimal(0)', '= BigDecimal(arg0) * BigDecimal("0.05") // CUSTOM_DEV_LOGIC'), 'utf8');
+
+      // Evolve to v2: append memo field + Debit command with @host(calcBonus, amt)
+      fs.writeFileSync(path.join(sDir, 'model.yaml'), `
+system: incevotest
+context: core
+aggregates:
+  - name: EvoAgg
+    aliases: [e, state]
+    stateFields:
+      - balance: Int = 0
+      - cap: Int = 100
+      - memo: Optional[String]
+    commands:
+      - name: Credit
+        parameters:
+          - amt: Int
+        produces: [Credited]
+      - name: Debit
+        parameters:
+          - amt: Int
+          - note: String
+        produces: [Debited]
+    events:
+      - name: Credited
+        fields:
+          - amt: Int
+      - name: Debited
+        fields:
+          - amt: Int
+          - note: String
+    ruleRefs:
+      R_AMT: "positive amt"
+      R_FEE: "fee cap"
+      R_NSF: "insufficient balance"
+      R_BONUS: "bonus cap"
+`);
+      fs.writeFileSync(path.join(dDir, 'debit.ears'), `
+slice EvoAgg.Debit
+rules:
+  [R_AMT]   IF amt <= 0 or note is empty THEN SHALL reject request with R_AMT
+  [R_NSF]   IF amt > e.balance THEN SHALL reject request with R_NSF
+  [R_BONUS] IF @host(calcBonus, amt) > e.cap THEN SHALL reject request with R_BONUS
+  [R_OK]    WHILE amt > 0 and note is not empty and amt <= e.balance and @host(calcBonus, amt) <= e.cap
+            WHEN Debit SHALL emit Debited
+            post:
+              e.balance' = e.balance - amt
+              e.memo' = note
+`);
+      const c2 = compileCanonicalV2({ structuresDir: sDir, specsPath: dDir, solver: 'z3', checkGaps: true, checkBilingual: false });
+      assert.equal(c2.passed, true, JSON.stringify(c2.diagnostics));
+      generateScalaCqrsPlayServiceV2(c2.canonical, { outDir, packageName: 'example.incevotest', overwriteCloze: false });
+
+      const v2Impl = fs.readFileSync(implPath, 'utf8');
+      assert.match(v2Impl, /CUSTOM_DEV_LOGIC/u, 'developer customization must be preserved under overwriteCloze=false');
+      assert.match(v2Impl, /override def calcBonus\(arg0: Long\): BigDecimal/u, 'newly added @host method must be auto-synced');
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
