@@ -83,6 +83,7 @@ jobs:
       - name: Run Pairwise + Metamorphic Differential Fuzz & 900-step JVM Stateful Trace (Scala 2.13)
         if: runner.os == 'Linux' && matrix.scala_binary == '2.13'
         run: |
+          npm run test:proto-compat
           npm run test:diff-fuzz
           node tools/diff-fuzz-v2.mjs --only deep --scala-exec --scala-strict
           npm run test:stateful-trace:strict
