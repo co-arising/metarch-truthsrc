@@ -17,6 +17,7 @@ import { emitV1ReadsideSuite } from '../lib/v2/bridge/v1-strict-readside.mjs';
 import { emitV1PolicySuite } from '../lib/v2/bridge/v1-strict-policy.mjs';
 import { emitV1BlockD } from '../lib/v2/bridge/v1-strict-block-cd.mjs';
 import { loadV2Structures } from '../lib/v2/structure-loader.mjs';
+import { compileCanonicalV2 } from '../lib/v2/compiler.mjs';
 import {
   evaluateWriteGuard,
   inspectClozeMarkers,
@@ -1095,5 +1096,66 @@ describe('Wave-9 Coverage Sprint Round 5: ears-simplify >=80% & witness-material
     });
     assert.equal(matAbsent.state.meta, null);
     assert.equal(matAbsent.state.amts.length, 2);
+  });
+});
+
+describe('Metamorphic & collection emptiness SMT regressions', () => {
+  test('encodes Seq/Map emptiness via @agg(len:...) and materializes non-empty collections for is-not-empty witnesses', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'w9-col-empty-'));
+    try {
+      const structDir = path.join(tmp, 'structures');
+      const domDir = path.join(tmp, 'behaviors', 'domain');
+      fs.mkdirSync(structDir, { recursive: true });
+      fs.mkdirSync(domDir, { recursive: true });
+      fs.writeFileSync(path.join(structDir, 'model.yaml'), `
+system: emptytest
+context: core
+aggregates:
+  - name: Bag
+    aliases: [b, state]
+    stateFields:
+      - tags: Seq[String] = []
+      - scores: Map[String, Int] = {}
+      - hits: Int = 0
+    commands:
+      - name: Check
+        parameters:
+          - n: Int
+        produces: [Checked]
+    events:
+      - name: Checked
+        fields:
+          - n: Int
+    ruleRefs:
+      R_EMPTY: "collections must be non-empty"
+`);
+      fs.writeFileSync(path.join(domDir, 'bag.ears'), `
+slice Bag.Check
+rules:
+  [R_EMPTY] IF n <= 0 or b.tags is empty or b.scores is empty THEN SHALL reject request with R_EMPTY
+  [R_OK]    WHILE n > 0 and b.tags is not empty and b.scores is not empty
+            WHEN Check SHALL emit Checked
+            post:
+              b.hits' = b.hits + n
+`);
+      const res = compileCanonicalV2({
+        structuresDir: structDir,
+        specsPath: domDir,
+        solver: 'z3',
+        checkGaps: true,
+        checkBilingual: false,
+      });
+      assert.equal(res.passed, true, JSON.stringify(res.diagnostics));
+      const agg = res.canonical.structures.aggregates[0];
+      const cmd = agg.commands[0];
+      const beh = res.canonical.behaviors[0];
+      const okEx = beh.testIr.scenarios.flatMap(s => s.examples).find(e => e.ruleId === 'R_OK');
+      assert.ok(okEx?.witness, 'expected R_OK witness');
+      const mat = materializeDomainWitness(agg, cmd, okEx.witness);
+      assert.ok(Array.isArray(mat.state.tags) && mat.state.tags.length > 0, `expected non-empty tags, got ${JSON.stringify(mat.state.tags)}`);
+      assert.ok(mat.state.scores && Object.keys(mat.state.scores).length > 0, `expected non-empty scores map, got ${JSON.stringify(mat.state.scores)}`);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });

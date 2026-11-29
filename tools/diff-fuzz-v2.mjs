@@ -24,6 +24,60 @@ const { compileCanonicalV2 } = await import(path.join(ROOT, 'lib/v2/compiler.mjs
 const { generateScalaCqrsPlayServiceV2 } = await import(path.join(ROOT, 'generators/scala-cqrs-play-service-v2/generate.mjs'));
 const { emitV2ExecutableTests } = await import(path.join(ROOT, 'lib/v2/test-emitter/emit.mjs'));
 const {
+  detectScalaToolchain,
+  resolveScalaTestClasspath,
+  runScalaOracleSuite,
+} = await import(path.join(ROOT, 'lib/v2/verify-gate.mjs'));
+const { runMetamorphicSuite } = await import(path.join(ROOT, 'tools/metamorphic-diff-v2.mjs'));
+
+// CLI flags:
+//   --scala-exec             Compile & run generated Scala + ScalaTest suites via scalac + JVM
+//   --scala-strict           Fail if scalac / ScalaTest jars are unavailable (default: skip cleanly)
+//   --scala-classpath <cp>   Override ScalaTest classpath
+//   --scala-limit <n>        Cap number of cases executed with scalac (default: unlimited)
+//   --only <section>         Filter: all | domain | app | deep | metamorphic
+const cliArgs = process.argv.slice(2);
+const readArgVal = flag => {
+  const idx = cliArgs.indexOf(flag);
+  return idx >= 0 && idx + 1 < cliArgs.length ? cliArgs[idx + 1] : null;
+};
+const SCALA_EXEC = cliArgs.includes('--scala-exec');
+const SCALA_STRICT = cliArgs.includes('--scala-strict');
+const SCALA_CLASSPATH = readArgVal('--scala-classpath');
+const SCALA_LIMIT = readArgVal('--scala-limit') ? Number(readArgVal('--scala-limit')) : Infinity;
+const ONLY_SECTION = (readArgVal('--only') ?? 'all').toLowerCase();
+
+const scalaExecState = {
+  enabled: SCALA_EXEC,
+  strict: SCALA_STRICT,
+  available: false,
+  skippedReason: null,
+  guidance: null,
+  executed: 0,
+  passed: 0,
+  failed: 0,
+  totalElapsedMs: 0,
+  failures: [],
+};
+
+if (SCALA_EXEC) {
+  const tc = detectScalaToolchain();
+  if (!tc.available) {
+    scalaExecState.skippedReason = 'scalac/scala binaries not found on PATH';
+  } else {
+    const cpRes = resolveScalaTestClasspath({ scalaClasspath: SCALA_CLASSPATH, scalaBinaryVersion: tc.binaryVersion });
+    if (cpRes.jars.length === 0) {
+      scalaExecState.skippedReason = `ScalaTest jars not found (source=${cpRes.source})`;
+    } else {
+      scalaExecState.available = true;
+    }
+  }
+  if (!scalaExecState.available && SCALA_STRICT) {
+    process.stderr.write(`[diff-fuzz:scala] preflight failed: ${scalaExecState.skippedReason}\n`);
+  }
+}
+
+const {
   evaluateDomainPostAssertions,
   materializeApplicationWitness,
   materializeDomainWitness,
@@ -721,10 +775,33 @@ function verifyCodegenAndTests(canonical, outDir, pkg, caseTag) {
       stats.codegenCorruptions.push({ caseTag, file: rel, issue: 'unbalanced curly braces' });
     }
   }
+
+  if (scalaExecState.enabled && scalaExecState.available && scalaExecState.executed < SCALA_LIMIT) {
+    const t0 = Date.now();
+    const res = runScalaOracleSuite(outDir, { strict: SCALA_STRICT, scalaClasspath: SCALA_CLASSPATH });
+    const elapsedMs = Date.now() - t0;
+    scalaExecState.executed += 1;
+    scalaExecState.totalElapsedMs += elapsedMs;
+    if (res.passed && !res.skipped) {
+      scalaExecState.passed += 1;
+      process.stderr.write(`[diff-fuzz:scala] #${scalaExecState.executed} PASS (${(elapsedMs / 1000).toFixed(1)}s) ${caseTag}\n`);
+    } else if (!res.passed) {
+      scalaExecState.failed += 1;
+      process.stderr.write(`[diff-fuzz:scala] #${scalaExecState.executed} FAIL (${res.stage}, ${(elapsedMs / 1000).toFixed(1)}s) ${caseTag}\n`);
+      scalaExecState.failures.push({
+        caseTag,
+        stage: res.stage,
+        exitCode: res.exitCode,
+        failedSpecIds: res.failedSpecIds ?? [],
+        stderr: String(res.stderr ?? '').slice(0, 800),
+      });
+    }
+  }
 }
 
 try {
   // 1. Run Domain Pairwise Matrix
+  if (ONLY_SECTION === 'all' || ONLY_SECTION === 'domain')
   for (let i = 0; i < domainMatrix.rows.length; i += 1) {
     const tc = buildDomainPairwiseCase(domainMatrix.rows[i], i);
     const caseTag = `domain[${i}] ${tc.label}`;
@@ -812,6 +889,7 @@ try {
   }
 
   // 2. Run Application / Story Pairwise Matrix
+  if (ONLY_SECTION === 'all' || ONLY_SECTION === 'app')
   for (let i = 0; i < appMatrix.rows.length; i += 1) {
     const tc = buildAppPairwiseCase(appMatrix.rows[i], i);
     const caseTag = `app[${i}] ${tc.label}`;
@@ -1228,6 +1306,7 @@ rules:
     }
   ];
 
+  if (ONLY_SECTION === 'all' || ONLY_SECTION === 'deep')
   for (const dc of deepCases) {
     const caseTag = `deep[${dc.name}]`;
     const caseDir = path.join(tmpBase, dc.name);
@@ -1301,6 +1380,19 @@ rules:
       stats.codegenCrashes.push({ caseTag, stage: 'codegen/emit-tests', error: err.message });
     }
   }
+  // 4. Run Metamorphic Differential Equivalence Suite
+  if (ONLY_SECTION === 'all' || ONLY_SECTION === 'metamorphic') {
+    stats.metamorphic = runMetamorphicSuite({
+      tmpBase,
+      compileCanonicalV2,
+      materializeDomainWitness,
+      materializeApplicationWitness,
+      evaluateDomainPostAssertions,
+      evalExpr,
+      verifyCodegenAndTests,
+      stats,
+    });
+  }
 } finally {
   fs.rmSync(tmpBase, { recursive: true, force: true });
 }
@@ -1320,11 +1412,35 @@ const summary = {
   sampleCrashes: stats.codegenCrashes.slice(0, 5),
   sampleCorruptions: stats.codegenCorruptions.slice(0, 5),
   sampleSolverErrors: stats.solverErrors.slice(0, 5),
+  metamorphic: stats.metamorphic
+    ? {
+      pairsTotal: stats.metamorphic.pairsTotal,
+      pairsPassed: stats.metamorphic.pairsPassed,
+      crossWitnessesChecked: stats.metamorphic.crossWitnessesChecked,
+      postEquivalenceChecked: stats.metamorphic.postEquivalenceChecked,
+      divergenceCount: stats.metamorphic.divergences.length,
+      sampleDivergences: stats.metamorphic.divergences.slice(0, 5),
+    }
+    : null,
+  scalaExec: scalaExecState.enabled
+    ? {
+      available: scalaExecState.available,
+      skippedReason: scalaExecState.skippedReason,
+      executed: scalaExecState.executed,
+      passed: scalaExecState.passed,
+      failed: scalaExecState.failed,
+      totalElapsedMs: scalaExecState.totalElapsedMs,
+      sampleFailures: scalaExecState.failures.slice(0, 5),
+    }
+    : null,
 };
 process.stdout.write(JSON.stringify(summary, null, 2) + '\n');
 const failed = summary.compiledFail > 0
   || summary.divergenceCount > 0
   || summary.codegenCrashCount > 0
   || summary.codegenCorruptionCount > 0
-  || summary.solverErrorCount > 0;
+  || summary.solverErrorCount > 0
+  || (summary.metamorphic?.divergenceCount ?? 0) > 0
+  || (scalaExecState.enabled && scalaExecState.failed > 0)
+  || (scalaExecState.enabled && SCALA_STRICT && !scalaExecState.available);
 if (failed) process.exit(1);
