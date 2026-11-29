@@ -969,6 +969,15 @@ rules:
     const gbModule = readFileSync(join(work, 'generated-scaffold/scala/exam/spec11/modules/GeneratedBindingsModule.scala'), 'utf8');
     assert.match(gbModule, /bind\(classOf\[ServerSnapshotProvider\]\)\.to\(classOf\[ServerSnapshotProviderImpl\]\)/);
 
+    // GL-24: fill-me handwritten infra skeletons must carry cloze fences so the verify
+    // gate lists them as unimplemented slots instead of passing silently as stubs.
+    const snapshotImpl = readFileSync(join(work, 'handwritten/scala/exam/spec11/infrastructure/api/ServerSnapshotProviderImpl.scala'), 'utf8');
+    assert.match(snapshotImpl, /@cloze:start\(server-snapshot-provider\)/);
+    assert.match(snapshotImpl, /CLOZE_NOT_IMPLEMENTED: server-snapshot-provider/);
+    const spec11Connector = readFileSync(join(work, 'handwritten/scala/exam/spec11/infrastructure/connectors/GradingToolGateConnectorImpl.scala'), 'utf8');
+    assert.match(spec11Connector, /@cloze:start\(grading-tool-gate-connector\)/);
+    assert.match(spec11Connector, /CLOZE_NOT_IMPLEMENTED: grading-tool-gate-connector/);
+
     const tsClozeFile = join(work, 'handwritten/grade-paper-story.cloze.ts');
     const tsClozeSrc = readFileSync(tsClozeFile, 'utf8').replace(
       /\/\/ @cloze:start\(grade-paper-story\)[\s\S]*?\/\/ @cloze:end\(grade-paper-story\)/u,

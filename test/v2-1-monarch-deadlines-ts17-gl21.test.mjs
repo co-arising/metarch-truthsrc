@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { compileCanonicalV2 } from '../lib/v2/compiler.mjs';
 import { generateScalaCqrsPlayServiceV2 } from '../generators/scala-cqrs-play-service-v2/generate.mjs';
-import { detectScalaToolchain, readExpectedScalaVersion, runScalaOracleSuite } from '../lib/v2/verify-gate.mjs';
+import { checkOnionDipBoundaries, detectScalaToolchain, readExpectedScalaVersion, runScalaOracleSuite } from '../lib/v2/verify-gate.mjs';
 
 function makeTempDir(prefix) {
   return mkdtempSync(join(tmpdir(), prefix));
@@ -252,20 +252,41 @@ test('GL-15 + GL-16 + GL-17: pipelines[].steps[].outcomes -> Monarch 0.3.0, dead
     });
 
     const monarchExecRel = 'generated-scaffold/scala/com/example/ops/application/process/FulfillmentFlowMonarchExecution.scala';
+    const monarchCodecRel = 'generated-scaffold/scala/com/example/ops/infrastructure/persistence/FulfillmentFlowMonarchStateCodec.scala';
     const monarchBootRel = 'generated-scaffold/scala/com/example/ops/infrastructure/bootstrap/FulfillmentFlowMonarchBootstrap.scala';
     const deadlineRel = 'generated-scaffold/scala/com/example/ops/infrastructure/bootstrap/JobOrderDeadlineScheduler.scala';
     const gbRel = 'generated-scaffold/scala/com/example/ops/modules/GeneratedBindingsModule.scala';
     const sbtRel = 'generated-scaffold/build.sbt';
 
-    for (const rel of [monarchExecRel, monarchBootRel, deadlineRel, gbRel, sbtRel]) {
+    for (const rel of [monarchExecRel, monarchCodecRel, monarchBootRel, deadlineRel, gbRel, sbtRel]) {
       assert.equal(existsSync(join(outWith, rel)), true, `missing emitted file: ${rel}`);
     }
 
     const monarchExecSrc = readFileSync(join(outWith, monarchExecRel), 'utf8');
-    assert.match(monarchExecSrc, /PersistentMonarch\.behavior\[String, State\]/);
+    // GL-26: application/process stays a pure plan — no play-json, no persistence host integration
+    assert.doesNotMatch(monarchExecSrc, /play\.api|StateCodec|PersistentMonarch|PersistenceId|monarch\.persistence/);
+    assert.match(monarchExecSrc, /def stepInterpreter\(/);
     assert.match(monarchExecSrc, /case object ReserveSlot_Unknown extends ReserveSlotResult/);
     assert.match(monarchExecSrc, /StageFailedException\(StageError\("reserve-slot", Some\("unknown"\), "unknown", "unknown:unknown:manual-recovery"\)\)/);
     assert.match(monarchExecSrc, /case object SettleSlot_Unknown extends SettleSlotResult/);
+
+    // GL-26: persisted-state encoding lives in infrastructure/persistence and is injected by the bootstrap
+    const monarchCodecSrc = readFileSync(join(outWith, monarchCodecRel), 'utf8');
+    assert.match(monarchCodecSrc, /val codec: StateCodec\[FulfillmentFlowMonarchExecution\.State\] = StateCodec\[FulfillmentFlowMonarchExecution\.State\]/);
+    assert.match(monarchCodecSrc, /require\(env\.planVersion == FulfillmentFlowMonarchExecution\.PlanVersion, s"incompatible Monarch plan version: \$\{env\.planVersion\}"\)/);
+
+    const monarchBootSrc = readFileSync(join(outWith, monarchBootRel), 'utf8');
+    assert.match(monarchBootSrc, /PersistentMonarch\.behavior\[String, FulfillmentFlowMonarchExecution\.State\]/);
+    assert.match(monarchBootSrc, /FulfillmentFlowMonarchExecution\.stepInterpreter\(stages\),/);
+    assert.match(monarchBootSrc, /FulfillmentFlowMonarchStateCodec\.codec,/);
+    // Monarch 0.3.0 API: the no-op observer factory is `RunObserver.nop`, not `noop` (GL-26, found by first real sbt compile)
+    assert.match(monarchBootSrc, /RunObserver\.nop\[FulfillmentFlowMonarchExecution\.State\]/);
+    assert.doesNotMatch(monarchBootSrc, /RunObserver\.noop/);
+
+    // GL-26 regression: the emitted tree must satisfy the same Onion DIP gate that verify-v2 runs
+    const onion = checkOnionDipBoundaries(outWith);
+    assert.deepEqual(onion.violations, [], 'onion violations: ' + JSON.stringify(onion.violations));
+    assert.ok(onion.checkedCount > 0, 'onion gate must have checked generated files');
 
     const deadlineSrc = readFileSync(join(outWith, deadlineRel), 'utf8');
     assert.match(deadlineSrc, /Behaviors\.withTimers/);
@@ -291,6 +312,8 @@ test('GL-15 + GL-16 + GL-17: pipelines[].steps[].outcomes -> Monarch 0.3.0, dead
     assert.doesNotMatch(sbtWithout, /monarch-core/);
     assert.doesNotMatch(sbtWithout, /monarch-persistence/);
     assert.ok(genRes.files.some(f => f.path === monarchExecRel), 'manifest must include MonarchExecution');
+    assert.ok(genRes.files.some(f => f.path === monarchCodecRel), 'manifest must include MonarchStateCodec');
+    assert.ok(genRes.files.some(f => f.path === monarchBootRel), 'manifest must include MonarchBootstrap');
     assert.ok(genRes.files.some(f => f.path === deadlineRel), 'manifest must include DeadlineScheduler');
   } finally {
     rmSync(dir, { recursive: true, force: true });
