@@ -1,6 +1,6 @@
 {
   "name": "@madpolaris/truthsrc",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "co-arising 2.0 EARS-native & git-native Event Storming compiler: orthogonal YAML structures + EARS behaviors -> Z3 SMT hard gate -> TS/Scala codegen, locked BDD oracles, and 100% full-coverage governance.",
   "type": "module",
   "bin": {
