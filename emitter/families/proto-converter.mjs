@@ -132,8 +132,10 @@ function formatCall(head, args, close = ')') {
 }
 
 function renderFieldsCodec(poName, scalaType, fields) {
-  const encArgs = fields.map(f => `${f.name} = ${encodeField(f, `value.${f.name}`)}`);
-  const decArgs = fields.map(f => `${f.name} = ${decodeField(f, `value.${f.name}`)}`);
+  // f.scalaName = ScalaPB accessor name (GL-22): the encode LHS is the PO constructor
+  // parameter and the decode RHS is the PO accessor; domain-side names stay f.name.
+  const encArgs = fields.map(f => `${f.scalaName ?? f.name} = ${encodeField(f, `value.${f.name}`)}`);
+  const decArgs = fields.map(f => `${f.name} = ${decodeField(f, `value.${f.scalaName ?? f.name}`)}`);
   return [
     `  def encode${poName}(value: ${scalaType}): pb.${poName} = ${formatCall(`pb.${poName}(`, encArgs)}`,
     `  def decode${poName}(value: pb.${poName}): ${scalaType} = ${formatCall(`${scalaType}(`, decArgs)}`,
@@ -179,15 +181,15 @@ function renderAggregateMethods(agg) {
   for (const ev of agg.events) {
     lines.push(renderFieldsCodec(ev.poName, `${agg.aggId}Entity.${ev.eventId}`, ev.fields).trimEnd());
   }
-  // Event union oneof encode/decode
+  // Event union oneof encode/decode (member name = ScalaPB oneof case: GL-22)
   lines.push(`  def encode${agg.eventUnionPoName}(value: ${agg.aggId}Entity.Event): pb.${agg.eventUnionPoName} = value match {`);
   for (const ev of agg.events) {
-    lines.push(`    case e: ${agg.aggId}Entity.${ev.eventId} => pb.${agg.eventUnionPoName}(pb.${agg.eventUnionPoName}.Event.${ev.eventId}(encode${ev.poName}(e)))`);
+    lines.push(`    case e: ${agg.aggId}Entity.${ev.eventId} => pb.${agg.eventUnionPoName}(pb.${agg.eventUnionPoName}.Event.${ev.oneofMember ?? ev.eventId}(encode${ev.poName}(e)))`);
   }
   lines.push('  }');
   lines.push(`  def decode${agg.eventUnionPoName}(value: pb.${agg.eventUnionPoName}): ${agg.aggId}Entity.Event = value.event match {`);
   for (const ev of agg.events) {
-    lines.push(`    case pb.${agg.eventUnionPoName}.Event.${ev.eventId}(e) => decode${ev.poName}(e)`);
+    lines.push(`    case pb.${agg.eventUnionPoName}.Event.${ev.oneofMember ?? ev.eventId}(e) => decode${ev.poName}(e)`);
   }
   lines.push(`    case pb.${agg.eventUnionPoName}.Event.Empty => throw new IllegalArgumentException("empty ${agg.eventUnionPoName} event")`);
   lines.push('  }');

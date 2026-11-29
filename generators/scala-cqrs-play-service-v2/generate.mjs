@@ -326,6 +326,24 @@ export function generateScalaCqrsPlayServiceV2(canonicalV2, {
       externalIntegrations,
     });
 
+    // GL-11: the orchestration suite's files (saga modules, effect faces, process bootstraps,
+    // all under app/) were previously never written even though Block D's Guice loop emitted
+    // imports for orch.effectPorts — dangling references to non-existent classes.
+    // Write orchestration files (remapped app/ -> scala/) and handwritten skeletons here.
+    for (const [rawPath, content] of Object.entries(orchestration.files ?? {})) {
+      const relPath = mapV1PathToV2Scaffold(rawPath);
+      const stamped = stampGeneratedHeader(relPath, content, sha);
+      writtenMap.set(relPath, writeArtifact(root, relPath, stamped, { overwrite: true }));
+    }
+    for (const [rawPath, content] of Object.entries(orchestration.handwrittenFiles ?? {})) {
+      const relPath = rawPath.startsWith('app/')
+        ? `handwritten/scala/${rawPath.slice('app/'.length)}`
+        : rawPath;
+      if (writtenMap.has(relPath)) continue; // isolation zone: never clobber handwritten impls
+      const stamped = stampGeneratedHeader(relPath, content, sha);
+      writtenMap.set(relPath, writeArtifact(root, relPath, stamped, { overwrite: false }));
+    }
+
     const blockC = emitV1BlockC(canonicalV2, {
       packageName,
       runtimeProfile,
