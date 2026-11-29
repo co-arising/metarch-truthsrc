@@ -14,6 +14,7 @@ import {
 } from '../generators/scala-cqrs-play-service-v2/generate.mjs';
 import { emitV1ApiAuthSuite } from '../lib/v2/bridge/v1-strict-api-auth.mjs';
 import { emitV1ReadsideSuite } from '../lib/v2/bridge/v1-strict-readside.mjs';
+import { emitV1OrchestrationSuite } from '../lib/v2/bridge/v1-strict-orchestration.mjs';
 import { emitV1PolicySuite } from '../lib/v2/bridge/v1-strict-policy.mjs';
 import { emitV1BlockD } from '../lib/v2/bridge/v1-strict-block-cd.mjs';
 import { loadV2Structures } from '../lib/v2/structure-loader.mjs';
@@ -1433,5 +1434,71 @@ rules:
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
+  });
+});
+
+describe('ReadSide repository & Saga orchestration hardening', () => {
+  test('ReadSide ProjectionHandler merges onto existing row, Optional decoders fail fast on corrupt data, pagination uses Long offset, and PK is quoted', () => {
+    const canonical = {
+      system: 'rshard',
+      context: 'core',
+      structures: {
+        exactTypes: [],
+        valueObjects: [{ name: 'Meta', fields: [{ name: 'tag', resolvedType: { kind: 'string' } }] }],
+        aggregates: [{
+          name: 'Order',
+          stateFields: [
+            { name: 'status', resolvedType: { kind: 'string' } },
+            { name: 'meta', resolvedType: { kind: 'optional', element: { kind: 'record', typeName: 'Meta' } } },
+          ],
+          commands: [],
+          events: [{ name: 'StatusUpdated', fields: [{ name: 'status', resolvedType: { kind: 'string' } }] }],
+        }],
+        readModels: [{
+          name: 'OrderView',
+          sourceAggregate: 'Order',
+          sourceEvents: ['StatusUpdated'],
+          fields: [
+            { name: 'order', resolvedType: { kind: 'string' }, source: 'aggregateIdentity' },
+            { name: 'status', resolvedType: { kind: 'string' }, source: 'stateField:status' },
+            { name: 'meta', resolvedType: { kind: 'optional', element: { kind: 'record', typeName: 'Meta' } }, source: 'stateField:meta' },
+          ],
+        }],
+      },
+      eventFolds: [],
+    };
+    const out = emitV1ReadsideSuite(canonical, { packageName: 'example.rshard' });
+    const handler = Object.entries(out.files).find(([k]) => k.endsWith('ProjectionHandler.scala'))?.[1] ?? '';
+    const repo = Object.entries(out.files).find(([k]) => k.endsWith('RepositoryImpl.scala'))?.[1] ?? '';
+    assert.match(handler, /repository\.findById\(envelope\.persistenceId\)\.flatMap/u);
+    assert.match(repo, /corrupt ReadSide column meta/u);
+    assert.match(repo, /val offset: Long =/u);
+    assert.match(repo, /ON CONFLICT \("order"\)/u);
+  });
+
+  test('SagaModule applyEvent is idempotent/terminal-guarded, nextPendingStep stops on terminal state, and serializer IDs are package-unique', () => {
+    const mkCan = ctx => ({
+      system: 'sagatest',
+      context: ctx,
+      structures: {
+        exactTypes: [],
+        valueObjects: [],
+        aggregates: [],
+        sagas: [{ name: 'TransferSaga', steps: ['Debit', 'Credit'] }],
+        effects: [{ name: 'PayEffect', operations: ['charge'] }],
+      },
+    });
+    const outA = emitV1OrchestrationSuite(mkCan('ctxA'), { packageName: 'example.ctxa' });
+    const outB = emitV1OrchestrationSuite(mkCan('ctxB'), { packageName: 'example.ctxb' });
+    const sagaSrc = Object.entries(outA.files).find(([k]) => k.endsWith('TransferSagaModule.scala'))?.[1] ?? '';
+    const fixSrc = Object.entries(outA.files).find(([k]) => k.endsWith('TransferFixtureHost.scala'))?.[1] ?? '';
+    const serA = Object.entries(outA.files).find(([k]) => k.endsWith('TransferHostSerializer.scala'))?.[1] ?? '';
+    const serB = Object.entries(outB.files).find(([k]) => k.endsWith('TransferHostSerializer.scala'))?.[1] ?? '';
+    assert.match(sagaSrc, /def isTerminal: Boolean/u);
+    assert.match(sagaSrc, /completedSteps\.contains\(step\)/u);
+    assert.match(fixSrc, /if \(state\.isTerminal\) None else/u);
+    const idA = serA.match(/override def identifier: Int = (\d+)/u)?.[1];
+    const idB = serB.match(/override def identifier: Int = (\d+)/u)?.[1];
+    assert.ok(idA && idB && idA !== idB, `expected distinct cross-context serializer IDs, got ${idA} vs ${idB}`);
   });
 });
