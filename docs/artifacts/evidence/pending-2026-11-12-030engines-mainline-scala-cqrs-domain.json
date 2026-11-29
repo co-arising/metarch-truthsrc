@@ -202,8 +202,8 @@
     {
       "path": "src/test/scala/GeneratedDomainRoundtripSpec.scala",
       "kind": "generated-test",
-      "bytes": 1213,
-      "sha256": "247b067cf4b70edd8a6315600e54a3baa07dbb0006892874349a3d8f8274a608",
+      "bytes": 1261,
+      "sha256": "43453d6e71924b3a54f567200087cc8edcf170e73d2db018b67b5da0805caad7",
       "contracts": [
         "generated-test"
       ]

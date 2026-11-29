@@ -13,7 +13,7 @@
     },
     {
       "name": "options",
-      "sha256": "8ccb36945cccf80fe043979e5bb3dcf962be4a0774df0dd5f829d428acecf0f8"
+      "sha256": "17c4d4b8a18f5f9b3f23d61a36f669ce283241e67c62508dd361741a6951b5cc"
     }
   ],
   "artifacts": [
@@ -936,8 +936,8 @@
     {
       "path": "build.sbt",
       "kind": "build",
-      "bytes": 2612,
-      "sha256": "1660e08ec753cfc7340a6333e886022c43fbe599c65737a210806ec138535e59",
+      "bytes": 2812,
+      "sha256": "43791e07c722d656bc1449a111c2b071b2d04e26016eaf93031c1a46fd13014f",
       "contracts": [
         "build"
       ]
@@ -1008,8 +1008,8 @@
     {
       "path": "src/test/scala/GeneratedDomainRoundtripSpec.scala",
       "kind": "generated-test",
-      "bytes": 1804,
-      "sha256": "9698c0c2e54121926e4ccb64efce38557d2785bda6d19ec25975277e2a186f09",
+      "bytes": 1852,
+      "sha256": "8d30f31d099ad7033977a167104078e434db176107c6b9006cded1f1fa914ee0",
       "contracts": [
         "generated-test"
       ]
