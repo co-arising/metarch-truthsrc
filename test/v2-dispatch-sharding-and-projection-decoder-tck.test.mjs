@@ -1,0 +1,238 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { verifyV2DataLineage } from '../lib/v2/lineage.mjs';
+import { generateScalaCqrsPlayServiceV2 } from '../generators/scala-cqrs-play-service-v2/generate.mjs';
+
+function buildSyntheticCanonical({ includeAccountIdOnPort = true } = {}) {
+  const portParams = [
+    ...(includeAccountIdOnPort ? [{ name: 'accountId', resolvedType: { kind: 'string' } }] : []),
+    { name: 'amount', resolvedType: { kind: 'decimal', scale: 2 } },
+  ];
+
+  return {
+    schemaVersion: 'co-arising.canonical-v2/v1',
+    canonicalSha256: 'tck-dispatch-sharding-projection-decoder-0001',
+    metadata: {
+      subdomain: 'order-billing',
+      boundedContext: 'OrderBilling',
+      package: 'com.example.orderbilling',
+    },
+    structures: {
+      valueObjects: [],
+      enums: [],
+      exactTypes: [],
+      externContracts: [
+        {
+          name: 'verifyAccount',
+          ownerPort: 'BillingGateway',
+          params: [{ name: 'accountId', resolvedType: { kind: 'string' } }],
+          returnType: { kind: 'boolean' },
+        },
+      ],
+      aggregates: [
+        {
+          name: 'OrderAccount',
+          idField: 'accountId',
+          state: {
+            fields: [
+              { name: 'status', resolvedType: { kind: 'string' }, initial: '"pending"' },
+              { name: 'approvedAmount', resolvedType: { kind: 'decimal', scale: 2 }, initial: '0' },
+            ],
+          },
+          commands: [
+            {
+              name: 'ApproveOrder',
+              parameters: [
+                { name: 'amount', resolvedType: { kind: 'decimal', scale: 2 } },
+              ],
+            },
+          ],
+          events: [
+            {
+              name: 'OrderApproved',
+              fields: [
+                { name: 'amount', resolvedType: { kind: 'decimal', scale: 2 } },
+              ],
+            },
+          ],
+        },
+      ],
+      ports: [
+        {
+          name: 'BillingGateway',
+          kind: 'outbound',
+          operations: [
+            { name: 'verifyAccount', parameters: [{ name: 'accountId', resolvedType: { kind: 'string' } }] },
+          ],
+        },
+        {
+          name: 'OrderPortal',
+          kind: 'inbound',
+          operations: [
+            {
+              name: 'approveOrder',
+              parameters: portParams,
+            },
+          ],
+        },
+      ],
+      stories: [
+        {
+          name: 'OrderApprovalFlow',
+          parameters: [],
+        },
+      ],
+      readModels: [
+        {
+          name: 'order-summary-view',
+          storage: 'relational',
+          keyField: 'accountId',
+          subscribedEvents: ['OrderAccount.OrderApproved'],
+          fields: [
+            { name: 'accountId', resolvedType: { kind: 'string' }, source: 'entityKey' },
+            { name: 'approvedAmount', resolvedType: { kind: 'decimal', scale: 2 }, source: 'eventField:OrderAccount.OrderApproved.amount' },
+          ],
+        },
+      ],
+    },
+    behaviors: [
+      {
+        layer: 'domain',
+        target: 'OrderAccount',
+        rules: [
+          {
+            id: 'APPROVE_OK',
+            command: 'ApproveOrder',
+            triggerKind: 'command',
+            actions: [
+              {
+                kind: 'emit',
+                modality: 'SHALL',
+                target: 'OrderApproved',
+                assignments: [],
+              },
+            ],
+          },
+        ],
+        eventFolds: [
+          {
+            event: 'OrderApproved',
+            assignments: [
+              { target: { segments: ['state', 'status'] }, value: { kind: 'literal', value: 'approved' } },
+              { target: { segments: ['state', 'approvedAmount'] }, value: { kind: 'path', segments: ['event', 'amount'] } },
+            ],
+          },
+        ],
+      },
+      {
+        layer: 'application',
+        target: 'OrderApprovalFlow',
+        rules: [
+          {
+            id: 'US-OA-01',
+            command: 'OrderPortal.approveOrder',
+            triggerKind: 'operation',
+            condition: {
+              kind: 'extern',
+              port: 'BillingGateway',
+              operation: 'verifyAccount',
+              args: [],
+            },
+            actions: [
+              {
+                kind: 'dispatch',
+                modality: 'SHALL',
+                target: 'OrderAccount.ApproveOrder',
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+}
+
+test('TCK-1: verifyV2DataLineage verifies aggregate idField binding on story dispatches', () => {
+  const boundCanonical = buildSyntheticCanonical({ includeAccountIdOnPort: true });
+  const boundRes = verifyV2DataLineage(
+    boundCanonical.behaviors,
+    boundCanonical.structures,
+    new Map(),
+    { strictLineage: false },
+  );
+  assert.equal(boundRes.lineage.dispatches.length, 1);
+  assert.equal(boundRes.lineage.dispatches[0].entityIdBinding.field, 'accountId');
+  assert.equal(boundRes.lineage.dispatches[0].entityIdBinding.source, '@PROPAGATED');
+  const boundIdDiags = boundRes.diagnostics.filter(
+    d => d.code === 'V2_LINEAGE_DISPATCH_UNBOUND_PARAM' && d.message.includes('accountId'),
+  );
+  assert.equal(boundIdDiags.length, 0);
+
+  const unboundCanonical = buildSyntheticCanonical({ includeAccountIdOnPort: false });
+  const unboundRes = verifyV2DataLineage(
+    unboundCanonical.behaviors,
+    unboundCanonical.structures,
+    new Map(),
+    { strictLineage: false },
+  );
+  assert.equal(unboundRes.lineage.dispatches.length, 1);
+  assert.equal(unboundRes.lineage.dispatches[0].entityIdBinding.field, 'accountId');
+  assert.equal(unboundRes.lineage.dispatches[0].entityIdBinding.source, 'unbound');
+  const unboundIdDiags = unboundRes.diagnostics.filter(
+    d => d.code === 'V2_LINEAGE_DISPATCH_UNBOUND_PARAM' && d.message.includes('accountId'),
+  );
+  assert.equal(unboundIdDiags.length, 1);
+});
+
+test('TCK-2 & TCK-3: scala-cqrs-play-service-v2 wires Dispatch-to-Sharding and DomainEventDecoder', () => {
+  const outDir = mkdtempSync(join(tmpdir(), 'truthsrc-tck-dispatch-proj-'));
+  try {
+    const canonical = buildSyntheticCanonical({ includeAccountIdOnPort: true });
+    const res = generateScalaCqrsPlayServiceV2(canonical, {
+      outDir,
+      packageName: 'com.example.orderbilling',
+    });
+    assert.ok(Array.isArray(res.files) && res.files.length > 0);
+
+    const readGen = relPath =>
+      readFileSync(join(outDir, 'generated-scaffold', relPath), 'utf8');
+
+    // TCK-2A: AggregateCommandDispatcher routes "<Agg>.<Cmd>" to real ClusterSharding entityRefFor.ask
+    const dispatcher = readGen('scala/com/example/orderbilling/infrastructure/connectors/AggregateCommandDispatcher.scala');
+    assert.match(dispatcher, /orderAccountRepository:\s*OrderAccountRepository/);
+    assert.match(dispatcher, /case\s+"OrderAccount\.ApproveOrder"\s*=>/);
+    assert.match(dispatcher, /orderAccountRepository\.entityRefFor\(entityId\)\.ask\[OrderAccountProtocol\.Reply\]/);
+    assert.match(dispatcher, /throw new AggregateCommandRefusedException\(err\)/);
+
+    // TCK-2B: ConnectorBackedOutboundConnectors delegates dispatch() to AggregateCommandDispatcher (no no-op stub)
+    const connectors = readGen('scala/com/example/orderbilling/infrastructure/connectors/ConnectorBackedOutboundConnectors.scala');
+    assert.match(connectors, /dispatcher:\s*AggregateCommandDispatcher/);
+    assert.match(connectors, /dispatcher\.dispatch\(target,\s*payload\)/);
+    assert.doesNotMatch(connectors, /def dispatch\([^)]*\):\s*Future\[Unit\]\s*=\s*Future\.successful\(\(\)\)/);
+
+    // TCK-2C: PlayController propagates DispatchContext.withEntityId and maps AggregateCommandRefusedException
+    const controller = readGen('scala/controllers/OrderApprovalFlowPlayController.scala');
+    assert.match(controller, /DispatchContext\.withEntityId\(dispatchEntityId\)/);
+    assert.match(controller, /case ex:\s*AggregateCommandRefusedException\s*=>\s*Left\(ex\.error\)/);
+
+    // TCK-3A: DomainEventDecoder decodes journal Protobuf *EventPO back to domain events with pass-through
+    const decoder = readGen('scala/com/example/orderbilling/infrastructure/persistence/DomainEventDecoder.scala');
+    assert.match(decoder, /case po:\s*pb\.OrderAccountEventPO\s*=>\s*DomainConverters\.decodeOrderAccountEventPO\(po\)/);
+    assert.match(decoder, /case other\s*=>\s*other/);
+
+    // TCK-3B: ReadSide ProjectionHandler decodes via injected eventDecoder (Onion DIP compliant: zero infrastructure import)
+    const readsideHandler = readGen('scala/com/example/orderbilling/application/readmodels/order_summary_readside/OrderSummaryReadsideProjectionHandler.scala');
+    assert.doesNotMatch(readsideHandler, /import\s+.*\.infrastructure\./);
+    assert.match(readsideHandler, /eventDecoder:\s*Any\s*=>\s*Any\s*=\s*identity/);
+    assert.match(readsideHandler, /eventDecoder\(envelope\.event\)\s+match\s*\{/);
+
+    // TCK-3C: Infrastructure ReadsideBootstrap wires DomainEventDecoder.decode into the projection
+    const readsideBootstrap = readGen('scala/com/example/orderbilling/infrastructure/bootstrap/OrderSummaryReadsideBootstrap.scala');
+    assert.match(readsideBootstrap, /DomainEventDecoder\.decode/);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
