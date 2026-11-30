@@ -83,6 +83,9 @@ externContracts:
         urlKey: ftp.host
       wire:
         format: file
+      sftp:
+        op: upload
+        remotePath: "purchase/request/{batchNumber}.txt"
       timeout: 30s
   - name: quotaHeartbeatVerified
     ownerPort: PurchasePipelinePort
@@ -231,6 +234,10 @@ describe('GL-27 P1/P2/P3-b: externContracts[].protocol loader, codegen & full HT
       assert.ok(code.includes('SshServer.setUpDefaultServer()'));
       assert.ok(code.includes('VirtualFileSystemFactory'));
       assert.ok(code.includes('sftp embedded sshd-sftp harness smoke'));
+      // sftp.op + remotePath semantic cases: template substituted, positive & negative
+      assert.ok(code.includes('sftp semantic (upload) remote file present -> true'));
+      assert.ok(code.includes('sftp semantic (upload) remote file absent -> false'));
+      assert.ok(code.includes('rootDir.resolve("purchase/request/tck-batchNumber-001.txt")'));
       assert.ok(!code.includes('res || !res'), 'SFTP test must not carry a tautological assertion');
     } finally {
       rmSync(dirOk, { recursive: true, force: true });
