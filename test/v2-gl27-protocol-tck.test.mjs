@@ -1,8 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { emitV1OrchestrationSuite } from '../lib/v2/bridge/v1-strict-orchestration.mjs';
-import { emitV1BlockD } from '../lib/v2/bridge/v1-strict-block-cd.mjs';
 import { emitExecutableScalaConnectorProtocolTckSpecs } from '../lib/v2/test-emitter/connector-protocol-tck.mjs';
+import { emitV1ReadsideSuite } from '../lib/v2/bridge/v1-strict-readside.mjs';
+import { emitV1BlockD } from '../lib/v2/bridge/v1-strict-block-cd.mjs';
 import { loadV2Structures } from '../lib/v2/structure-loader.mjs';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -169,7 +170,7 @@ describe('GL-27 P1/P2/P3-b: externContracts[].protocol loader, codegen & full HT
     }
   });
 
-  it('P2: emits bare HOCON urlKey in service.conf, conditional sshd-sftp % Test in build.sbt & cloze guidance', () => {
+  it('P2: emits bare HOCON urlKey in service.conf, conditional sshd-sftp (Compile) in build.sbt & cloze guidance', () => {
     const dirOk = mkdtempSync(join(tmpdir(), 'gl27-p2-'));
     try {
       writeFileSync(join(dirOk, 'purchase.yaml'), SAMPLE_YAML_OK, 'utf8');
@@ -194,7 +195,8 @@ describe('GL-27 P1/P2/P3-b: externContracts[].protocol loader, codegen & full HT
       assert.ok(!svcConf.includes('extern.endpoints.'), 'must emit bare HOCON path matching sys.props');
 
       const buildSbt = cd.files['build.sbt'];
-      assert.ok(buildSbt.includes('"org.apache.sshd" % "sshd-sftp" % "2.12.1" % Test'), 'build.sbt must include sshd-sftp % Test when sftp protocol exists');
+      assert.ok(buildSbt.includes('"org.apache.sshd" % "sshd-sftp" % "2.12.1",'), 'build.sbt must include sshd-sftp in Compile scope when sftp protocol exists');
+      assert.ok(!buildSbt.includes('"sshd-sftp" % "2.12.1" % Test'), 'sshd-sftp must not be restricted to Test scope');
     } finally {
       rmSync(dirOk, { recursive: true, force: true });
     }
@@ -239,8 +241,96 @@ describe('GL-27 P1/P2/P3-b: externContracts[].protocol loader, codegen & full HT
       assert.ok(code.includes('sftp semantic (upload) remote file absent -> false'));
       assert.ok(code.includes('rootDir.resolve("purchase/request/tck-batchNumber-001.txt")'));
       assert.ok(!code.includes('res || !res'), 'SFTP test must not carry a tautological assertion');
+      assert.ok(!code.includes('"fs.root.dir"'), 'SFTP TCK harness must not publish fs.root.dir (forces real SSH/SFTP client protocol)');
+
+      // build.sbt must put sshd-sftp in Compile scope when SFTP contracts exist
+      const blockD = emitV1BlockD(canonical, { packageName: 'com.yiguanjinrong.appssv' });
+      const buildSbt = blockD.files?.['build.sbt'] ?? '';
+      assert.ok(buildSbt.includes('"org.apache.sshd" % "sshd-sftp" % "2.12.1",'), 'sshd-sftp must be Compile scope for real SshClient');
+      assert.ok(!buildSbt.includes('"sshd-sftp" % "2.12.1" % Test'), 'sshd-sftp must not be restricted to Test scope');
     } finally {
       rmSync(dirOk, { recursive: true, force: true });
     }
   });
+
+  it('validates readModels[].queries and emits secondary repository/query/SQL methods', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gl27-rm-queries-'));
+    try {
+      writeFileSync(join(dir, 'rm.yaml'), `
+schemaVersion: co-arising.structures/v2
+system: demo
+context: billing
+aggregates:
+  - name: BatchExec
+    stateFields:
+      - jobNumber: String = ""
+      - phase: String = "new"
+    commands:
+      - name: StartBatch
+        parameters:
+          - jobNumber: String
+        produces: [BatchStarted]
+    events:
+      - name: BatchStarted
+        fields:
+          - jobNumber: String
+readModels:
+  - name: batch-view
+    sourceAggregate: BatchExec
+    sourceEvents: [BatchStarted]
+    fields:
+      - name: batchId
+        type: String
+        source: aggregateIdentity
+      - name: jobNumber
+        type: String
+        source: stateField:jobNumber
+    queries:
+      - name: findByJobNumber
+        by: jobNumber
+`, 'utf8');
+      const ok = loadV2Structures(dir);
+      assert.equal(ok.diagnostics.filter(d => d.severity === 'error').length, 0, JSON.stringify(ok.diagnostics));
+      assert.deepEqual(ok.structures.readModels[0].queries, [{ name: 'findByJobNumber', by: 'jobNumber' }]);
+
+      const canonical = {
+        meta: { system: 'demo', context: 'billing', canonicalSha256: 'deadbeef' },
+        structures: ok.structures,
+        behaviors: [],
+      };
+      const rsFiles = emitV1ReadsideSuite(canonical, { packageName: 'com.demo.billing' }).files ?? {};
+      const repoTrait = Object.entries(rsFiles).find(([k]) => k.endsWith('BatchReadsideRepository.scala'))?.[1] ?? '';
+      const querySvc = Object.entries(rsFiles).find(([k]) => k.endsWith('BatchViewQueryService.scala'))?.[1] ?? '';
+      const repoImpl = Object.entries(rsFiles).find(([k]) => k.endsWith('BatchReadsideRepositoryImpl.scala'))?.[1] ?? '';
+      assert.ok(repoTrait.includes('def findByJobNumber(jobNumber: String): Future[Seq[BatchView]]'));
+      assert.ok(querySvc.includes('def findByJobNumber(jobNumber: String): Future[Seq[BatchView]] ='));
+      assert.ok(repoImpl.includes('override def findByJobNumber(jobNumber: String): Future[Seq[BatchView]] = Future {'));
+      assert.ok(repoImpl.includes('WHERE job_number = $jobNumber'));
+
+      // Invalid query field & reserved name must emit diagnostics
+      writeFileSync(join(dir, 'rm.yaml'), `
+schemaVersion: co-arising.structures/v2
+system: demo
+context: billing
+readModels:
+  - name: batch-view
+    fields:
+      - name: batchId
+        type: String
+        source: aggregateIdentity
+    queries:
+      - name: findByMissing
+        by: nonExistentField
+      - name: findById
+        by: batchId
+`, 'utf8');
+      const bad = loadV2Structures(dir);
+      const codes = bad.diagnostics.map(d => d.code);
+      assert.ok(codes.includes('V2_READMODEL_QUERY_UNKNOWN_FIELD'), JSON.stringify(codes));
+      assert.ok(codes.includes('V2_READMODEL_QUERY_INVALID_NAME'), JSON.stringify(codes));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
 });
