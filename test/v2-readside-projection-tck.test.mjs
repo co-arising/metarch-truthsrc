@@ -195,4 +195,32 @@ describe('v1-strict-readside generic eventFolds AST, derived @cloze hooks & TCK'
     assert.ok(code.includes('remark = "vip"'));
     assert.ok(code.includes('assert(projected.get.label == ("BATCH:running")'));
   });
+
+  it('supports cross-aggregate sourceEvents (Agg.Event) and event-field row key routing in ProjectionHandler', () => {
+    const cv2 = makeSampleCanonical();
+    cv2.structures.aggregates.push({
+      name: 'PaymentBatch',
+      idField: 'id',
+      stateFields: [],
+      events: [
+        {
+          name: 'PaymentSettled',
+          fields: [
+            { name: 'batchId', resolvedType: { kind: 'string' } },
+            { name: 'amount', resolvedType: { kind: 'decimal', scale: 2 } },
+          ],
+        },
+      ],
+    });
+    cv2.structures.readModels[0].sourceEvents.push('PaymentBatch.PaymentSettled');
+    const out = emitV1ReadsideSuite(cv2, { packageName: 'example.demo' });
+    const proj = out.files['app/example/demo/application/readmodels/order_batch_readside/OrderBatchReadsideProjector.scala'];
+    assert.ok(proj.includes('import example.demo.domain.entities.PaymentBatchEntity'));
+    assert.ok(proj.includes('case e: PaymentBatchEntity.PaymentSettled =>'));
+    const handler = out.files['app/example/demo/application/readmodels/order_batch_readside/OrderBatchReadsideProjectionHandler.scala'];
+    assert.ok(handler.includes('case e: PaymentBatchEntity.PaymentSettled =>'));
+    assert.ok(handler.includes('val entityKey = e.batchId'));
+    const specs = emitExecutableScalaReadsideProjectionTckSpecs(cv2, { packageName: 'example.demo' });
+    assert.ok(specs[0].content.includes('PaymentBatchEntity.PaymentSettled'));
+  });
 });
