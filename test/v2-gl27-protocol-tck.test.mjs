@@ -223,14 +223,14 @@ describe('GL-27 P1/P2/P3-b: externContracts[].protocol loader, codegen & full HT
       assert.ok(code.includes('4c/5 adversarial partial-success batch'));
       // 5/5 clamp: emitted ONLY when delay can exceed the configured timeout —
       // a clamped delay below the declared timeout would wrongly fail honest connectors
-      assert.ok(code.includes('5/5 timeout clamp under delayed server (2400ms)'), '2s contract must emit a runtime clamp test');
+      assert.ok(code.includes('5/5 timeout clamp under delayed server (2400ms > 2000ms)'), '2s contract must emit a runtime clamp test (delay > declared timeout)');
       assert.ok(code.includes('delayMs = 2400L'));
-      assert.ok(code.includes('5/5 timeout clamp deferred'), '15s/30s contracts must defer the clamp to the S1 chaos TCK');
+      assert.ok(code.includes('5/5 timeout clamp deferred to S1 chaos TCK'), '15s/30s contracts must defer the clamp to the S1 chaos TCK');
       assert.ok(!code.includes('delayMs = 2500L'), 'must not clamp long timeouts below their declared value');
       // Embedded in-process Apache MINA sshd-sftp (zero Docker)
       assert.ok(code.includes('SshServer.setUpDefaultServer()'));
       assert.ok(code.includes('VirtualFileSystemFactory'));
-      assert.ok(code.includes('sftp embedded sshd-sftp harness smoke (reachable, virtual FS mounted)'));
+      assert.ok(code.includes('sftp embedded sshd-sftp harness smoke'));
       assert.ok(!code.includes('res || !res'), 'SFTP test must not carry a tautological assertion');
     } finally {
       rmSync(dirOk, { recursive: true, force: true });
