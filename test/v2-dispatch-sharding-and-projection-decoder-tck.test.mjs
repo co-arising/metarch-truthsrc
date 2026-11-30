@@ -135,11 +135,11 @@ function buildSyntheticCanonical({ includeAccountIdOnPort = true } = {}) {
             id: 'US-OA-01',
             command: 'OrderPortal.approveOrder',
             triggerKind: 'operation',
-            condition: {
-              kind: 'extern',
-              port: 'BillingGateway',
-              operation: 'verifyAccount',
-              args: [],
+            guard: {
+              kind: 'compare',
+              op: '==',
+              left: { kind: 'member', object: { kind: 'var', name: 'acct' }, field: 'status' },
+              right: { kind: 'literal', value: 'pending' },
             },
             actions: [
               {
@@ -232,6 +232,25 @@ test('TCK-2 & TCK-3: scala-cqrs-play-service-v2 wires Dispatch-to-Sharding and D
     // TCK-3C: Infrastructure ReadsideBootstrap wires DomainEventDecoder.decode into the projection
     const readsideBootstrap = readGen('scala/com/example/orderbilling/infrastructure/bootstrap/OrderSummaryReadsideBootstrap.scala');
     assert.match(readsideBootstrap, /DomainEventDecoder\.decode/);
+
+    // TCK-4: conf/persistence.conf binds MongoDB ObjectIdOffset to jackson-cbor for allow-java-serialization = off
+    const persistenceConf = readGen('conf/persistence.conf');
+    assert.match(persistenceConf, /"akka\.contrib\.persistence\.mongodb\.ObjectIdOffset"\s*=\s*jackson-cbor/);
+
+    // TCK-5: ProjectionOffsetStoreSchema declares manifest VARCHAR(255) (never VARCHAR(4))
+    const offsetSchema = readGen('scala/com/example/orderbilling/infrastructure/persistence/ProjectionOffsetStoreSchema.scala');
+    assert.match(offsetSchema, /manifest\s+VARCHAR\(255\)\s+NOT\s+NULL/);
+    assert.doesNotMatch(offsetSchema, /VARCHAR\(4\)/);
+
+    // TCK-5B: ScalikeJdbcProjectionSession must reset readOnly=false before setAutoCommit(false)
+    const jdbcSession = readGen('scala/com/example/orderbilling/infrastructure/persistence/ScalikeJdbcProjectionSession.scala');
+    assert.match(jdbcSession, /c\.setReadOnly\(false\)/, 'ScalikeJdbcProjectionSession must clear pooled readOnly flag before writing offsets');
+
+  // TCK-6: AggregateBackedServerSnapshotProvider derives Sharding GetState loader + AST state alias ("acct")
+    const snapProvider = readGen('scala/com/example/orderbilling/infrastructure/api/AggregateBackedServerSnapshotProvider.scala');
+    assert.match(snapProvider, /def loadOrderAccount\(entityId: String\): Future\[Map\[String, Any\]\]/);
+    assert.match(snapProvider, /case "OrderPortal\.approveOrder" =>/);
+    assert.match(snapProvider, /Seq\("acct", "orderAccount"\)/);
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }
