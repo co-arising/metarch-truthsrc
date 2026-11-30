@@ -316,6 +316,9 @@ export function generateScalaCqrsPlayServiceV2(canonicalV2, {
   const allFamilies = new Set(blockARes.familiesUsed ?? []);
   const syncedHandwrittenMethods = [...(blockARes.syncedHandwrittenMethods ?? [])];
   const handwrittenDrift = [];
+  // Generator-time readside findings (non-projectable folds, heuristic eventField propagation); surfaced
+  // in the result so a silently-degraded projection can never go unnoticed again.
+  const generatorDiagnostics = [];
 
   // 2. Block C & D: Pre-derive Orchestration (for ExternalAuthority propagation into Block C),
   //    then emit Block C + full Block D (ReadSide, auth-core PlayController, AggregateStateApiController, CommandDsl, conf/routes, Saga/Effect, service-runtime, project-scaffold)
@@ -384,6 +387,7 @@ export function generateScalaCqrsPlayServiceV2(canonicalV2, {
       installProjectionInGeneratedBindings: !hwAlreadyInstallsProjection,
     });
     for (const f of blockD.familiesUsed) allFamilies.add(f);
+    for (const d of blockD.diagnostics ?? []) generatorDiagnostics.push(d);
     for (const [rawPath, content] of Object.entries(blockD.files)) {
       const relPath = mapV1PathToV2Scaffold(rawPath);
       const stamped = stampGeneratedHeader(relPath, content, sha);
@@ -537,6 +541,7 @@ export function generateScalaCqrsPlayServiceV2(canonicalV2, {
     prunedHandwrittenFiles,
     staleHandwrittenFiles,
     handwrittenDrift,
+    diagnostics: generatorDiagnostics,
   };
 }
 

@@ -3397,9 +3397,12 @@ rules:
     assert.match(applyEvSrc, /approvedRate = Some\(e\.rate\)/);
     assert.match(applyEvSrc, /riskNote = Some\(e\.riskNote\)/);
 
+    const projectorSrc = readFileSync(join(bcOut, 'generated-scaffold/scala/example/spec31/application/readmodels/loan_overview_readside/LoanOverviewReadsideProjector.scala'), 'utf8');
+    assert.match(projectorSrc, /approvedRate = Some\(e\.rate\)/);
+    assert.match(projectorSrc, /riskNote = Some\(e\.riskNote\)/);
+
     const handlerSrc = readFileSync(join(bcOut, 'generated-scaffold/scala/example/spec31/application/readmodels/loan_overview_readside/LoanOverviewReadsideProjectionHandler.scala'), 'utf8');
-    assert.match(handlerSrc, /approvedRate = Some\(e\.rate\)/);
-    assert.match(handlerSrc, /riskNote = Some\(e\.riskNote\)/);
+    assert.match(handlerSrc, /projector\.applyEvent\(base, e\)/);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
