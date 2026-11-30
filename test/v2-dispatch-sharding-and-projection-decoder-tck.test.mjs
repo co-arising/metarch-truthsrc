@@ -246,7 +246,12 @@ test('TCK-2 & TCK-3: scala-cqrs-play-service-v2 wires Dispatch-to-Sharding and D
     const jdbcSession = readGen('scala/com/example/orderbilling/infrastructure/persistence/ScalikeJdbcProjectionSession.scala');
     assert.match(jdbcSession, /c\.setReadOnly\(false\)/, 'ScalikeJdbcProjectionSession must clear pooled readOnly flag before writing offsets');
 
-  // TCK-6: AggregateBackedServerSnapshotProvider derives Sharding GetState loader + AST state alias ("acct")
+    // TCK-5C: ReadSide RepositoryImpl must use DB.autoCommit (never DB.readOnly) to avoid poisoning DBCP2 pooled connections on PostgreSQL
+    const readsideRepoImpl = readGen('scala/com/example/orderbilling/infrastructure/repositories/projection/OrderSummaryReadsideRepositoryImpl.scala');
+    assert.match(readsideRepoImpl, /DB\.autoCommit\s*\{\s*implicit session =>/);
+    assert.doesNotMatch(readsideRepoImpl, /DB\.readOnly/, 'ReadSide RepositoryImpl must not call DB.readOnly (poisons Commons DBCP2 pool for subsequent DB.localTx writes)');
+
+    // TCK-6: AggregateBackedServerSnapshotProvider derives Sharding GetState loader + AST state alias ("acct")
     const snapProvider = readGen('scala/com/example/orderbilling/infrastructure/api/AggregateBackedServerSnapshotProvider.scala');
     assert.match(snapProvider, /def loadOrderAccount\(entityId: String\): Future\[Map\[String, Any\]\]/);
     assert.match(snapProvider, /case "OrderPortal\.approveOrder" =>/);
