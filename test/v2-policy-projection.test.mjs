@@ -245,7 +245,8 @@ test('v2 scala-cqrs-play-service:2 wires reactive Event => Command policies thro
     assert.match(appBoot, /policyDlqSink: PolicyDlqSink/u);
 
     const genBindings = readFileSync(join(pkgBase, 'modules/GeneratedBindingsModule.scala'), 'utf8');
-    assert.match(genBindings, /bind\(classOf\[PolicyDlqSink\]\)\.toInstance\(PolicyDlqSink\.Noop\)/u);
+    // Wave-9 P1 (90b5321) moved the DLQ sink from the Noop instance to the burying implementation.
+    assert.match(genBindings, /bind\(classOf\[PolicyDlqSink\]\)\.to\(classOf\[PolicyDlqBury\]\)/u);
     assert.match(genBindings, /bind\(classOf\[PolicyOnStartFulfillmentSemantics\]\)\.toInstance\(PolicyOnStartFulfillment\.DefaultSemantics\)/u);
 
     const kernelSrc = readFileSync(join(policyDir, 'PolicyOnStartFulfillment.scala'), 'utf8');
