@@ -58,7 +58,7 @@ truthsrc tasks-v2 --root my-service --format human
 本地包后执行；包内版本当前为 `2.0.0`，同一版本号不证明内容或远端发布状态相同。
 
 ```bash
-PACKAGE="/absolute/path/to/madpolaris-truthsrc-2.0.0.tgz"
+PACKAGE="/absolute/path/to/madpolaris-truthsrc-2.1.0.tgz"
 PREFIX="$HOME/.local/truthsrc-cli"
 npm install --prefix "$PREFIX" --offline --ignore-scripts --no-audit --no-fund "$PACKAGE"
 export PATH="$PREFIX/node_modules/.bin:$PATH"
@@ -105,7 +105,7 @@ npm pack --offline --ignore-scripts --pack-destination "$PACK_DIR"
 printf '本地包目录：%s\n' "$PACK_DIR"
 ```
 
-当前包文件名是 `madpolaris-truthsrc-2.0.0.tgz`。`npm pack` 不发布 registry；
+当前包文件名是 `madpolaris-truthsrc-2.1.0.tgz`。`npm pack` 不发布 registry；
 安装失败时保留诊断，核对版本和包清单，不借用另一个已安装版本冒充本次成功。
 
 ## 开始练习

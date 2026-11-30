@@ -71,7 +71,7 @@ node metarch-truthsrc/bin/truthsrc.js --help
 
 Tip: `alias truthsrc="node $(pwd)/metarch-truthsrc/bin/truthsrc.js"` makes the
 docs read literally. Verified on Node 22.13.0 and 22.23.4. A prebuilt local
-tarball (`madpolaris-truthsrc-2.0.0.tgz`) also works offline —
+tarball (`madpolaris-truthsrc-2.1.0.tgz`) also works offline —
 [install details in README-zh](README-zh.md#install-the-local-cli).
 
 ## Start here

@@ -794,7 +794,8 @@ rules:
       join(work, 'generated-scaffold/scala/exam/spec10/application/readmodels/refund_tracking_readside/RefundTrackingReadsideProjectionHandler.scala'),
       'utf8',
     );
-    assert.match(refundHandler, /RefundTrackingView\(id = envelope\.persistenceId\)/);
+    // roadshow semantics: default-row key uses the sharding entity key, not the raw persistenceId
+    assert.match(refundHandler, /RefundTrackingView\(id = entityKey\)/);
     assert.doesNotMatch(refundHandler, /refundedAmount = envelope\.persistenceId/);
 
     const batchSchema = readFileSync(

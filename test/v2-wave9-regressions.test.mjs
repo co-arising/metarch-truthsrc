@@ -1470,7 +1470,11 @@ describe('ReadSide repository & Saga orchestration hardening', () => {
     const out = emitV1ReadsideSuite(canonical, { packageName: 'example.rshard' });
     const handler = Object.entries(out.files).find(([k]) => k.endsWith('ProjectionHandler.scala'))?.[1] ?? '';
     const repo = Object.entries(out.files).find(([k]) => k.endsWith('RepositoryImpl.scala'))?.[1] ?? '';
-    assert.match(handler, /repository\.findById\(envelope\.persistenceId\)\.flatMap/u);
+    // Roadshow fix: read-model keys use the sharding entity key (persistenceId sans
+    // "TypeKey|" prefix) so views are keyed identically to the aggregate's entityId.
+    assert.match(handler, /val entityKey = envelope\.persistenceId\.split\("\\\\\|", 2\)\.lastOption\.getOrElse\(envelope\.persistenceId\)/u);
+    assert.match(handler, /repository\.findById\(entityKey\)\.flatMap/u);
+    assert.match(handler, /order = entityKey/u);
     assert.match(repo, /corrupt ReadSide column meta/u);
     assert.match(repo, /val offset: Long =/u);
     assert.match(repo, /ON CONFLICT \("order"\)/u);

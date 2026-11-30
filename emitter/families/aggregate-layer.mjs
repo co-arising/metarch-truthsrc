@@ -177,7 +177,7 @@ import ${pkg}.domain.services.${name}Computations
 object ${name}Aggregate {
 
   val EntityKey: EntityTypeKey[Command] = EntityTypeKey(${JSON.stringify(agg.name)})
-  val tags: Vector[String] = Vector.tabulate(1)(i => s"${tagStem}-$$i")
+  val tags: Vector[String] = Vector.tabulate(1)(i => s"${tagStem}-$i")
 
   def commandHandler(hosts: ${name}Computations${authorityParam}): CommandHandler =
     behaviors.${name}Behaviors(hosts${authorityArg})
