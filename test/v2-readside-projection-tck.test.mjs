@@ -182,4 +182,17 @@ describe('v1-strict-readside generic eventFolds AST, derived @cloze hooks & TCK'
     assert.match(propagated[0].message, /OrderBatch\.ItemVoided/);
     assert.match(propagated[0].message, /same-named, same-kind event field/);
   });
+
+  it('emits value-asserting TCK cases for truth-declared examples on derived:* fields', () => {
+    const cv2 = makeSampleCanonical();
+    const labelField = cv2.structures.readModels[0].fields.find(f => f.name === 'label');
+    labelField.examples = [
+      { name: 'running batch', event: 'BatchStarted', eventFields: { remark: 'vip' }, expect: 'BATCH:running' },
+    ];
+    const specs = emitExecutableScalaReadsideProjectionTckSpecs(cv2, { packageName: 'example.demo' });
+    const code = specs[0].content;
+    assert.ok(code.includes('derived label matches truth example: running batch (BatchStarted)'));
+    assert.ok(code.includes('remark = "vip"'));
+    assert.ok(code.includes('assert(projected.get.label == ("BATCH:running")'));
+  });
 });
