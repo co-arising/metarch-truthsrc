@@ -31,11 +31,11 @@ NEVER put behavioral or v1 guard keys anywhere inside `structures/*.yaml`:
 | `valueObjects` | `array` | optional | Structured DTOs / responses (`respond <VO>`) |
 | `aggregates` | `array` | yes | Write-model domain aggregates with `stateFields`, `commands`, `events`, `ruleRefs` |
 | `sagas` | `array` | optional | Multi-aggregate sagas (`triggers`, `invokes`/`dispatches`, `stateFields`) |
-| `pipelines` | `array` | optional | Durable execution pipelines orchestrating sagas/commands (`kind: pipeline` also supported as standalone file) |
-| `readModels` | `array` | optional | **Logical** query views (CQRS Read Model) with `sourceAggregate`, `sourceEvents`, and per-field `source:` |
+| `pipelines` | `array` | optional | Durable execution pipelines (`description`, `admission`, `steps[].{id, command, invokeSaga, outcomes}`); see `contracts_and_pipelines.md` |
+| `readModels` | `array` | optional | **Logical** query views (CQRS Read Model) with `sourceAggregate`, `sourceEvents` (supports `<Agg>.<Event>`), per-field `source:`/`examples`, and `queries` |
 | `ports` | `array` | optional | Inbound application ports (`WHEN <Port>.<op>`) with `callerKind` and `authz` PEP contracts |
-| `externContracts` | `array` | optional | Declared external host predicates (`extern fn(a, b)`) with exact `params` and `ownerPort` |
-| `stories` | `array` | optional | Application stories + User Story narrative (`role`, `goal`, `soThat`, `release`, `coversUseCases`, `pins`, `responses`, `views`, `callerContract`) |
+| `externContracts` | `array` | optional | Declared external host predicates (`extern fn(a, b)`) with `params`, `ownerPort`, optional wire `protocol` (L3), and local `examples`; see `contracts_and_pipelines.md` |
+| `stories` | `array` | optional | Application stories + User Story narrative (`role`, `goal`, `soThat`, `release`, `coversUseCases`, `parameters`, `pins`, `responses`, `views`, `callerContract`) |
 | `useCases` | `array` | optional | End-to-end causal business flows (`actor`, `beneficiary`, `intent`, `prdRefs`, `readEvidence`, `steps`, `extensions`; `kind: use-cases` also supported) |
 | `journeys` | `array` | optional | Story-Mapping journeys (`persona`, `goal`, `release`, `stages: [{ name, release, channel, emotionScore, painPoints, stories, useCases, screens }]`) |
 | `eventFlow` | `object` | recommended | Stage #01 Big-Picture EventStorming timeline (`timelines: [{ id, name, events: [{ event, sequence, step, pivotal, description }] }]` + `hotspots: [{ id, question, linkedEvents, status, blocking, resolution }]`) |
@@ -67,24 +67,25 @@ Three forms are accepted by `parseFieldSpec`:
      type: String
      default: "pending"
      enum: ["pending", "succeeded", "failed"]
-     source: cmd.outcome              # Event field only: cmd.<p> | state.<s> | const:<v> | derived | context
+     source: cmd.outcome              # Event field (L1): cmd.<p> | state.<s> | const:<v>
      waiveLineage: audit-only         # Optional typed lineage waiver
    ```
 
 #### Machine-Checkable `source:` Formats
-- **On `events[*].fields[*]`**: `cmd.<paramName>`, `state.<stateField>`, `const:<literal>`, `derived`, `context`
+- **On `events[*].fields[*]`**: `cmd.<paramName>`, `state.<stateField>`, `const:<literal>`.
+  - **L1 Deterministic Gate**: `derived` and `context` are NOT propagated in the deterministic (L1) channel and fail compilation with `V2_UNPROPAGATED_EVENT_FIELD`. Pass server-enriched values (e.g. PII tokens or partner lookups) via `stories[].parameters` + command parameters (see `references/contracts_and_pipelines.md` §3).
 - **On `readModels[*].fields[*]`**:
-  - `stateField:<Agg>.<field>` (or `stateField:<field>` when `sourceAggregate` is set on the readModel)
+  - `stateField:<Agg>.<field>` (or `stateField:<field>` when `sourceAggregate` is set; every event mutating `<field>` MUST be listed in `sourceEvents` or `V2_READMODEL_UNSUBSCRIBED_FOLD_EVENT` warns)
   - `eventField:<Agg>.<Event>.<field>` (or `eventField:<Event>.<field>` when `sourceAggregate` is set)
   - `aggregateIdentity`
-  - `derived` or `derived:<reason>`
+  - `derived` or `derived:<reason>` (attach `examples:` to lock ReadSide Projection TCK — see `references/contracts_and_pipelines.md` §2.1)
   - NEVER write free prose like `"Documentation only: ..."`; the compiler fails with `V2_READMODEL_INVALID_SOURCE`.
 
 #### ReadModel Visibility, Sensitivity & Deadlines (Compliance & Temporal Guards)
 - **On `readModels[*]`**:
   - `visibleTo: [Role1, Role2]` — restricts which roles may query this view (compiler checks membership against `roles` and blocks ports whose `allowedRoles` exceed `visibleTo` with `V2_READMODEL_VISIBILITY_MISMATCH`).
   - `rowScope`: string (`"self" | "org" | "tenant" | "global"`) OR structured object `{ kind: self | org | tenant | global, matchField: <fieldName>, principalKey: id | orgId | tenantId | <attr> }` — compiler checks `matchField` against `readModel.fields` (`V2_READMODEL_UNKNOWN_ROWSCOPE_FIELD`) and generated TS/Scala controllers enforce `403 FORBIDDEN_ROW_SCOPE` at runtime when a returned view leaks another owner's row!
-  - `fields[*].sensitivity`: `public` | `internal` | `pii` | `secret` — any `public`/`anonymous` port returning a ReadModel containing `pii` or `secret` fields fails compilation with **`V2_READMODEL_SENSITIVE_PUBLIC_EXPOSURE`**!
+  - `fields[*].sensitivity`: `public` | `internal` | `pii` | `secret` | `tokenized-pii` — any `public`/`anonymous` port returning a ReadModel containing `pii` or `secret` fields fails compilation with **`V2_READMODEL_SENSITIVE_PUBLIC_EXPOSURE`**!
 - **On `aggregates[*].deadlines`** (links state deadline fields to scheduled commands):
   ```yaml
   deadlines:
@@ -101,7 +102,8 @@ Three forms are accepted by `parseFieldSpec`:
       meaning: "One exam batch governs many independent candidate attempts"
       viaField: batchId                   # Optional: validated against this aggregate's stateFields
   ```
-- **On `pipelines[*].admission`** (bounded batch fan-out): `admission: { maxItemsPerChunk: 50, maxInFlightChunks: 4 }`.
+- **On `pipelines[*]`**: declare `description`, `admission: { maxItemsPerChunk: 50, maxInFlightChunks: 4 }`, and `steps: [{ id, command | invokeSaga, outcomes }]` (see `references/contracts_and_pipelines.md` §4).
+- **Advanced schemas & multi-slice splitting**: for `externContracts[].{protocol, examples}`, `readModels[].{fields[].examples, queries, cross-agg sourceEvents}`, `stories[].parameters`, and multi-file context splitting, read `references/contracts_and_pipelines.md`.
 - **Top-level `compliance:`** (persists Phase 0 regulatory alignment & enforces `V2_COMPLIANCE_RAW_PII_IN_IMMUTABLE_EVENT` when `erasureRequired: true` and `piiStrategy != statutory-retention`):
   ```yaml
   compliance:

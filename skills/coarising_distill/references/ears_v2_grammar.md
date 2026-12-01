@@ -9,8 +9,8 @@
 | Kind | Header (EN) | Header (CN) | Required Directory | Allowed Actions |
 | :--- | :--- | :--- | :--- | :--- |
 | Domain slice | `slice <Aggregate>.<Command>` | `切片 <Aggregate>.<Command>` | `behaviors/domain/*.ears` | `reject`, `emit`, `transition`, `succeed-empty`, `keep` |
-| Application user story | `story <StoryName> layer application` | `故事 <StoryName> 层级 应用` | `behaviors/application/*.story.ears` | `reject`, `pin`, `dispatch`, `respond`, `expose`, `keep` |
-| External integration policy | `story <PolicyName> layer application` | `故事 <PolicyName> 层级 应用` | `behaviors/application/*.integration.ears` | `reject`, `pin`, `dispatch`, `respond`, `expose`, `keep` |
+| Application user story | `story <StoryName> layer application` | `故事 <StoryName> 层级 应用` | `behaviors/application/*.story.ears` | `reject`, `pin`, `dispatch`, `respond`, `expose`, `keep`, `succeed-empty` |
+| External integration policy | `story <PolicyName> layer application` | `故事 <PolicyName> 层级 应用` | `behaviors/application/*.integration.ears` | `reject`, `pin`, `dispatch`, `respond`, `expose`, `keep`, `succeed-empty` |
 
 > Never put a `story` under `behaviors/domain/` or a `slice` under `behaviors/application/`.
 > Every `<Aggregate>`, `<Command>`, `<Port>.<op>`, `<Event>`, `<ResponseVO>`, `<ReadModel>`, and `extern` referenced in `.ears` MUST already exist in `structures/*.yaml`.
@@ -49,12 +49,22 @@ rules:
                           ledger.reservedByTx'[txId] = amount
 ```
 
-Key domain syntax rules:
-- Use aggregate aliases declared in `structures/*.yaml` (e.g. `ledger.availableAmount`, `state.availableAmount`).
-- `post:` uses primed state fields (`ledger.field' = ...` or `ledger.map'[key] = ...`).
-- `SHALL transition order.status -> "confirmed" AND emit OrderConfirmed` is valid for enum state transitions.
-- Every rejection code (`with <CODE>`) should be registered in `aggregates[*].ruleRefs`.
-- Rule ordering uses **DMN First-Hit**: place guard rejections before the happy-path acceptance rule, and ensure the happy-path `WHILE` condition is the exact conjunction of all positive predicates (or Z3 will report a **gap** or **conflict**).
+### Domain Syntax & Z3 Modeling Rules
+- **Aggregate aliases**: use aliases declared in `structures/*.yaml` (always include `state` in `aliases`).
+- **Command-parameter branching**: `WHEN <Command> AND <cond>` is valid in domain slices (e.g. `WHEN RecordOutcome AND outcome == 0 SHALL emit ItemSucceeded`).
+- **Idempotent no-op (`succeed-empty`)**:
+  ```text
+  [OUTCOME_DUPLICATE] IF itemId in batch.recorded WHEN RecordOutcome THEN SHALL succeed-empty
+  ```
+- **`post:` fold discipline**:
+  - Uses primed state fields (`agg.field' = ...` or `agg.map'[key] = ...`).
+  - **Matching names**: `post:` resolves against command parameters and state fields AND requires the value to be carried by the emitted event — align command parameter names with event field names (`V2_POST_EVENT_FIELD_MISSING`).
+  - **No boolean comparisons on RHS**: `post:` does NOT accept `flag' = amount <= 0.00`; split into distinct events instead (`V2_INCONSISTENT_EVENT_FOLD` also forbids folding one event differently across two rules).
+  - `SHALL transition order.status -> "confirmed" AND emit OrderConfirmed` is valid for enum transitions.
+- **Z3 / BMC stability patterns**:
+  - **Membership maps**: use `Map[KeyId, Int] = []` storing `1` (`agg.seen'[id] = 1`) instead of `Map[KeyId, Bool]` in stateful specs to avoid SMT Bool-map encoding errors.
+  - **Counter & reachable-state axioms**: declare non-negativity/sum axioms (`ALWAYS count >= 0`, `ALWAYS a + b <= total`). When a fold resets baseline counts (`batch.itemCount' = verifiedCount`), add a conditional phase-zero axiom so witness synthesis respects post-state invariants: `ALWAYS not (batch.phase in {"new", "polled"}) or (batch.successCount + batch.failedCount == 0)`.
+- **DMN First-Hit**: place narrow guard rejections/no-ops before broad happy-path rules; merge multiple actions on the same trigger into a single rule with `AND` (`V2_FIRST_HIT_SHADOWED_RULE`).
 
 ---
 
@@ -102,16 +112,21 @@ rules:
           THEN SHALL reject request with REQUEST_CONFLICT
 ```
 
-Key application syntax rules:
+### Application Syntax & Parser Hard Rules
 - **Triggers**: `WHEN <Port>.<op>` (from `structures.ports`) OR `WHEN event <Aggregate>.<Event>` (event choreography from `structures.aggregates[*].events`).
 - **Actions**:
   - `SHALL reject request with <CODE>`
-  - `SHALL pin <Artifact> from (<arg1>, <arg2>)`
+  - `SHALL succeed-empty` (idempotent no-op / empty-batch short-circuit, e.g. `IF itemCount <= 0 WHEN BatchPort.start THEN SHALL succeed-empty`)
+  - `SHALL pin <Artifact> from (<arg1>, <arg2>)` (`from (...)` is REQUIRED)
   - `SHALL dispatch <Aggregate>.<Command>` / `SHALL NOT dispatch <Aggregate>.<Command>`
   - `SHALL respond <ResponseVO> with ack.<field> == <literal> [and ...]`
-  - `SHALL expose <read-model-name> with view.<field> == <literal> [and ...]`
-  - `SHALL keep <state>`
-- **Security axioms**: `[AX-...] ALWAYS <InputName> SHALL NOT supply <field1>, <field2>`.
+  - `SHALL expose <read-model-name> as view.<field> == <expr> [and ...]` (**MUST use `as` / `作为`**, NEVER `with`, and NEVER bare `SHALL expose <view>` without a constraint!)
+  - `SHALL keep <bool-expr>` (**MUST take a boolean predicate expression**, e.g. `SHALL keep not reservationComplete` or `SHALL keep reminder.phase == "sent"`)
+- **Parser hard constraints**:
+  - `THEN SHALL` is ONLY valid in `IF` rules; `WHILE` and bare `WHEN` rules connect directly to `SHALL` (no `THEN`).
+  - Comments use `#` ONLY (`//` is a syntax error).
+  - `extern fn(args)` MUST be declared in `where:` and called inline in rules (do NOT alias an `extern` via `foo = externFn(x)` or guard complementarity breaks).
+  - Security axioms `[AX-...] ALWAYS <InputName> SHALL NOT supply <field1>, <field2>` must only reference fields NOT declared on the inbound port (`EARS_FORBIDDEN_SUPPLY_DECLARED`).
 
 ---
 
@@ -134,25 +149,31 @@ Key application syntax rules:
 
 ---
 
-## 5. Common Pitfalls & Diagnostic Codes
+## 5. Common Pitfalls & Verified Diagnostic Codes
 
 | Code | Cause | Fix |
 | :--- | :--- | :--- |
 | `EARS_NEG_PRED_NAME` | Predicate in `where:` or `extern` starts with `not`, `non`, `un`, `invalid`, `no`, `未`, `不`, `无`, `非` | Rename positively (`validAmount`, `txReserved`) and negate at use sites (`not validAmount`) |
-| `V2_PATH_LAYER_MISMATCH` | `slice` under `application/` or `story` under `domain/` | Move file to matching directory |
-| `V2_LEGACY_GUARD_FORBIDDEN` | `@guard`/`guardExpr` placed in YAML | Move behavior into `*.ears` |
 | `EARS_UNKNOWN_ENUM_LITERAL` | String literal in `.ears` not in `enum:` / `units:` | Add the literal to `structures/*.yaml` or fix typo |
 | `EARS_UNDECLARED_EXTERN` / `EARS_EXTERN_ARITY_MISMATCH` | `extern fn(...)` missing or wrong arity in `externContracts` | Register exact name & `params` in `structures/*.yaml` |
-| `V2_FIRST_HIT_SHADOWED_RULE` | Earlier rule's condition subsumes a later rule (dead rule) | Tighten earlier rule or reorder rules |
+| `EARS_FORBIDDEN_SUPPLY_DECLARED` | `SHALL NOT supply <f>` names a field declared on the inbound port | Remove `<f>` from port parameters; move server-synthesized fields to `stories[].parameters` |
+| `V2_PATH_LAYER_MISMATCH` | `slice` under `application/` or `story` under `domain/` | Move file to matching directory |
+| `V2_LEGACY_GUARD_FORBIDDEN` | `@guard`/`guardExpr` placed in YAML | Move behavior into `*.ears` |
+| `V2_RESERVED_IDENTIFIER` | Field/param/type uses a Scala reserved keyword (e.g. `reserved`, `type`, `match`) | Rename identifier (e.g. `reservedOutcome`) |
+| `V2_DUPLICATE_DECLARATION` | Same aggregate/VO/nominalType/MV declared across multiple slice files | Keep shared declarations in one base YAML file |
+| `V2_EVENTFLOW_COORDINATE_COLLISION` | Two events share `(sequence, step)` across `structures/*.yaml` | Partition `sequence` ranges per slice across the context |
+| `V2_FIRST_HIT_SHADOWED_RULE` | Earlier rule subsumes a later rule (dead rule) | Tighten earlier guard, reorder narrow-to-broad, or merge actions with `AND` |
 | `V2_SMT_GATE_FAILED` | Z3 found a logic gap, conflict, or invariant violation | **NEVER guess** — present the A/B Clarification Card to the user and apply their choice |
 | `V2_BILINGUAL_DRIFT` | Sibling `.zh.ears` AST hash differs from `.ears` | Keep EN/ZH clauses structurally isomorphic |
 | `V2_STATE_CHANGE_WITHOUT_EVENT` | Domain rule mutates state (`transition`/`post:`) without `SHALL emit <Event>` | Add `SHALL emit <Event>` so Event Sourcing replay updates state |
-| `V2_UNPROPAGATED_EVENT_FIELD` | Deterministic (L1) event declares a field absent from command parameters and state | Add the field to command parameters, declare `source: state.<f>`/`const:<v>`, or align names |
-| `V2_EVENT_FIELD_TYPE_MISMATCH` | Event field type is incompatible with command parameter / state / constant source | Align types in `structures/*.yaml` |
-| `V2_POST_EVENT_FIELD_MISSING` | `post:` references a variable not carried by the emitted event | Add the field to the emitted event's `fields:` (or use `none` to clear `Optional[T]`) |
-| `V2_POST_EVENT_TYPE_MISMATCH` | `post:` expression evaluated against emitted event types mismatches state target | Align event field and state field types |
-| `V2_LINEAGE_UNCONSUMED_NUMERIC_FIELD` | Emitted numeric/exact event field is never folded or read (fail-closed error!) | Fold it in `post:`, consume it in a story/readModel, or add typed `waiveLineage` |
-| `V2_LINEAGE_WRITE_ONLY_STATE_FIELD` / `V2_LINEAGE_UNWRITTEN_STATE_FIELD` | State field is written-only or read-only without waiver | Read/write it or declare `waiveLineage` (`immutable-config`, `seed-only`, `audit-log`, `external-read`) |
-| `V2_LINEAGE_UNSOURCED_READMODEL_FIELD` | Logical readModel field omits machine-checkable `source:` | Add `source: stateField:...`, `eventField:...`, `aggregateIdentity`, or `derived:<reason>` |
-| `V2_AUTHZ_UNDECLARED_OPERATION` / `V2_AUTHZ_UNKNOWN_ROLE` / `V2_AUTHZ_UNKNOWN_CONTEXT_PARAM` | Port operation missing `authz` PEP contract or references undeclared role/param | Declare `authz:` (`auth-core`, `static-roles`, `external-pdp`, `public`, `internal-only`) |
+| `V2_INCONSISTENT_EVENT_FOLD` | Same event folded differently across multiple rules | Split into distinct events per state-fold outcome |
+| `V2_UNPROPAGATED_EVENT_FIELD` | L1 event field absent from command params/state (or uses `derived`/`context`) | Add to command params, use `source: state.<f>` / `const:<v>`, or route via `stories[].parameters` |
+| `V2_EVENT_FIELD_TYPE_MISMATCH` | Event field type incompatible with command/state/const source | Align types in `structures/*.yaml` |
+| `V2_POST_EVENT_FIELD_MISSING` / `V2_POST_EVENT_TYPE_MISMATCH` | `post:` references variable missing from emitted event or mismatched type | Add field to emitted event (matching command param name) and align types |
+| `V2_LINEAGE_UNCONSUMED_NUMERIC_FIELD` | Emitted numeric/exact event field never folded or read (`pin` args don't count!) | Fold in `post:`, read in readModel, or add typed `waiveLineage` (`routing-id`, `notification-only`, `redundant-param:<p>`) |
+| `V2_LINEAGE_DISPATCH_UNBOUND_PARAM` | `WHEN event X SHALL dispatch Y` where `Y` needs a param not on event `X` | Emit `pin` to effect adapter and feed host-computed param back via internal Intake Port |
+| `V2_LINEAGE_WRITE_ONLY_STATE_FIELD` / `V2_LINEAGE_UNWRITTEN_STATE_FIELD` | State field written-only or read-only without waiver | Read/write it or declare `waiveLineage` (`immutable-config`, `seed-only`, `audit-log`, `external-read`) |
+| `V2_LINEAGE_UNSOURCED_READMODEL_FIELD` | Logical readModel field omits machine-checkable `source:` | Add `stateField:...`, `eventField:...`, `aggregateIdentity`, or `derived:<reason>` |
+| `V2_READMODEL_UNSUBSCRIBED_FOLD_EVENT` | ReadModel tracks `stateField:<f>` but omits an event that folds `<f>` | Add the missing event to `readModels[*].sourceEvents` |
+| `V2_AUTHZ_UNDECLARED_OPERATION` / `V2_AUTHZ_UNKNOWN_ROLE` / `V2_AUTHZ_UNKNOWN_CONTEXT_PARAM` | Port operation missing `authz` PEP contract or references undeclared role/param | Declare `authz:` (`auth-core`, `static-roles`, `resource-policy`, `external-pdp`, `public`, `internal-only`) |
 | `V2_READSIDE_COLUMN_TYPE_CONFLICT` / `V2_READSIDE_UNKNOWN_READMODEL` | Physical `bindings/*-readside.yaml` conflicts with logical `readModels` | Align shared materialized view columns and served readModels |
