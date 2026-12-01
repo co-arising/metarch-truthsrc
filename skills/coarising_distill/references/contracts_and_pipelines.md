@@ -210,16 +210,37 @@ pipelines:
 
 ---
 
-## 5. Multi-Slice Splitting & Headless Batch Pipeline Modeling
+## 5. Vertical Feature-Slice Layout (`--truth-root`) & Agent-Friendly Granularity
 
-Large subdomains should be split vertically by aggregate family or workflow slice into multiple `structures/<slice>.yaml` and `bindings/<context>-<slice>-{effects,readside}.yaml` files under the same `context`:
+Large subdomains MUST NOT pile multiple aggregates, readModels, ports, externContracts, and pipelines into monolithic 500–1000+ line YAML files. Prefer the **Vertical Feature-Slice Layout** compiled via `truthsrc compile-v2 --truth-root truth/<context>`:
 
-### 5.1 Multi-File Hygiene Rules
-1. **No cross-file duplicate declarations (`V2_DUPLICATE_DECLARATION`)**: declare shared `nominalTypes`, `exactTypes`, `roles`, and shared `valueObjects` (e.g. `PipelineAck`) in **one** base file only; sibling slice files reference them directly.
-2. **Context-global `eventFlow` coordinates (`V2_EVENTFLOW_COORDINATE_COLLISION`)**: `(sequence, step)` pairs are unique across **all** `structures/*.yaml` files in the context — allocate non-overlapping `sequence` ranges per slice (e.g., slice 1: `0–8`, slice 2: `10–21`, slice 3: `22–44`).
-3. **Multiple `bindings/*-readside.yaml` and `bindings/*-effects.yaml`**:
-   - Readside loader automatically merges all `*readside*.yaml` files in `--bindings <dir>` (each logical `readModel` may be claimed by at most one `materializedView`: `V2_READSIDE_DUPLICATE_BINDING`).
-   - Always pass `--bindings truth/<context>/bindings` to `compile-v2` (omitting it drops `readside` bindings from `canonical-v2.json`). Note that `truthsrc.v2.json` `effectBinding` points to the primary effects file for single-file TCK/audit commands unless split bindings are merged or passed explicitly.
+```text
+truth/<context>/
+├── 00-shared/
+│   ├── context.struct.yaml           # system/context/roles/compliance/nominalTypes/exactTypes
+│   └── shared-vos.struct.yaml        # Cross-slice shared valueObjects
+└── slices/
+    ├── 01-<slice>/
+    │   ├── <agg>.agg.yaml            # 1 aggregate = 1 cohesive file (stateFields + commands + events)
+    │   ├── read-models.struct.yaml   # Slice readModels
+    │   ├── ports-stories.struct.yaml # Slice ports, stories, pipelines & eventFlow
+    │   ├── externs.struct.yaml       # Slice externContracts (HTTP/SFTP/MQ)
+    │   ├── domain/*.ears             # Domain aggregate rules (layer=domain enforced)
+    │   ├── application/*.ears        # Application stories & integrations (layer=application enforced)
+    │   ├── readside.binding.yaml     # Physical materializedViews for this slice
+    │   └── effects.binding.yaml      # Side-effect protocols for this slice
+    └── 02-<slice>/ ...
+```
+
+### 5.1 Multi-File & Agent-Friendly Hygiene Rules
+1. **Target 80–250 lines per structure YAML file**: Keep each aggregate atomic in its own file (`<agg>.agg.yaml`), while separating high-churn concerns (`externs.struct.yaml`, `read-models.struct.yaml`, `ports-stories.struct.yaml`) so an AI agent or human editing one feature reads only 1K–3K tokens with zero merge contention across slices.
+2. **No cross-file duplicate declarations (`V2_DUPLICATE_DECLARATION`)**: declare shared `nominalTypes`, `exactTypes`, `roles`, and shared `valueObjects` (e.g. `PipelineAck`) in `00-shared/` only; slice files reference them directly.
+3. **Context-global `eventFlow` coordinates (`V2_EVENTFLOW_COORDINATE_COLLISION`)**: `(sequence, step)` pairs are unique across all structure files in the context — allocate non-overlapping `sequence` ranges per slice (e.g., slice 1: `0–8`, slice 2: `10–21`, slice 3: `22–44`).
+4. **Auto-routing under `--truth-root <dir>`**:
+   - `*.ears` → recursively collected as behaviors (path-layer rules enforce `domain/` vs `application/`).
+   - `*readside*` / `*effects*` / `*testing*` YAML files → recursively collected as bindings and automatically excluded from structure loading.
+   - All other `*.yaml` / `*.yml` files → recursively collected as structures.
+   - Classic 3-directory layout (`--structures` + `--behaviors` + `--bindings`) remains 100% supported for backward compatibility.
 
 ### 5.2 Headless Batch State-Machine Pattern (Non-HTTP Workflows)
 For scheduler/worker-driven batch pipelines (no human HTTP UI):

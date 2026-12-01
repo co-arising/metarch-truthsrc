@@ -69,31 +69,30 @@ description: >-
 4. **已有行为基准（用于差分验证）**：提取原仓库对应测试（尤其是 Cucumber 场景）中的 `(InitialState, Command) -> (Accepted(Events) | Refused(Error))` 样例。
 5. **已剥离技术债清单**：明确列出被丢弃的 FSM 引擎类、过程表、ORM/框架胶水及剥离理由。
 
-### Phase 1 · 结构先行（`structures/*.yaml`）
+### Phase 1 · 结构先行（垂直切片目录 + ≤ 250 行/文件）
 
-将 `inventory.md` 的静态概念落盘到 `truth/<context>/structures/<slice>.yaml`：
-- 定义 `exactTypes`（显式声明 `scale` 与封闭 `units`）、`valueObjects`、`aggregates`、`readModels`、Inbound Ports 与 `externContracts`。
+推荐直接使用**垂直功能切片目录**（`truth/<context>/00-shared/` + `truth/<context>/slices/<nn>-<slice>/`，用 `truthsrc compile-v2 --truth-root truth/<context>` 单根编译），避免把多个聚合、读模型与外部契约堆进 600–1000 行的巨石 YAML：
+- `00-shared/`：放 `context.struct.yaml`（`roles`/`compliance`/`nominalTypes`/`exactTypes`）与 `shared-vos.struct.yaml`。
+- `slices/<nn>-<slice>/`：按职责拆为 `<agg>.agg.yaml`（1 聚合 1 文件）、`read-models.struct.yaml`、`ports-stories.struct.yaml`、`externs.struct.yaml`（单文件目标 **80–250 行**），同目录下放 `domain/*.ears`、`application/*.ears`、`readside.binding.yaml`、`effects.binding.yaml`。
 - **防踩坑检查**：
   - 避免使用 Scala 保留字作为字段或类型名（防 `V2_RESERVED_IDENTIFIER`）。
   - 聚合声明自定义 `aliases` 时，必须显式包含 `state`。
-- **暂停门禁**：将 `inventory.md` 摘要与 `structures/*.yaml` 呈现给用户确认名词与归仓边界，确认后再进入 Phase 2。
+- **暂停门禁**：将 `inventory.md` 摘要与切片结构文件呈现给用户确认名词与归仓边界，确认后再进入 Phase 2。
 
 ### Phase 2 · 行为与集成编排分层落盘
 
-按正交目录编写行为真源，保持与 `structures/*.yaml` 口径 100% 一致：
-- `behaviors/domain/*.ears`：写纯领域规则（Guard + `SHALL emit / refuse` + `post:` 状态折叠 + `axioms: ALWAYS` 不变量）。非线性计算或宿主算法显式标为 L2，绝不硬塞进 L1。
-- `behaviors/application/*.story.ears`：写用例编排、鉴权与跨端口协调。
-- `behaviors/application/*.integration.ears` 与 `bindings/*-effects.yaml`：写事件驱动 Reactive Policy（`WHEN event <SrcAgg>.<SrcEvent> SHALL dispatch <TargetAgg>.<TargetCmd>`）、外部系统回调、超时/UNKNOWN 分支与幂等契约。
+在对应切片目录下按正交子目录编写行为真源（亦兼容传统 `behaviors/{domain,application}/` 布局）：
+- `slices/<nn>-<slice>/domain/*.ears`：写纯领域规则（Guard + `SHALL emit / refuse` + `post:` 状态折叠 + `axioms: ALWAYS` 不变量）。非线性计算或宿主算法显式标为 L2，绝不硬塞进 L1。
+- `slices/<nn>-<slice>/application/*.story.ears`：写用例编排、鉴权与跨端口协调。
+- `slices/<nn>-<slice>/application/*.integration.ears` 与 `effects.binding.yaml`：写事件驱动 Reactive Policy（`WHEN event <SrcAgg>.<SrcEvent> SHALL dispatch <TargetAgg>.<TargetCmd>`）、外部系统回调、超时/UNKNOWN 分支与幂等契约。
 
 ### Phase 3 · Z3 严格编译与「源码优先」排障分流
 
-调用 MCP 工具 `v2_compile`（`strict: true`），或走 CLI 等价通道：
+调用 MCP 工具 `v2_compile`（`strict: true`），或走 CLI 等价通道（推荐 `--truth-root` 单根编译）：
 
 ```bash
 truthsrc compile-v2 \
-  --structures truth/<context>/structures \
-  --behaviors truth/<context>/behaviors \
-  --bindings truth/<context>/bindings \
+  --truth-root truth/<context> \
   --out .truthsrc/canonical-v2.json \
   --db .truthsrc/knowledge.sqlite \
   --strict-lineage \
