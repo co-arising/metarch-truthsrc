@@ -260,3 +260,32 @@ test('TCK-2 & TCK-3: scala-cqrs-play-service-v2 wires Dispatch-to-Sharding and D
     rmSync(outDir, { recursive: true, force: true });
   }
 });
+
+test('TCK-5D: ApplicationBootstrap scopes each ReadSide projection tags strictly to its subscribed sourceAggregates', () => {
+  const canonical = buildSyntheticCanonical();
+  canonical.structures.aggregates.push({
+    name: 'UnrelatedAuditLog',
+    idField: 'auditId',
+    stateFields: [{ name: 'auditId', type: 'string' }],
+    commands: [],
+    events: [{ name: 'AuditRecorded', fields: [{ name: 'auditId', type: 'string' }] }],
+  });
+  const outDir = mkdtempSync(join(tmpdir(), 'truthsrc-tck-readside-tags-'));
+  try {
+    generateScalaCqrsPlayServiceV2(canonical, {
+      outDir,
+      packageName: 'com.example.orderbilling',
+      force: true,
+    });
+    const bootstrap = readFileSync(
+      join(outDir, 'generated-scaffold/scala/com/example/orderbilling/infrastructure/bootstrap/ApplicationBootstrap.scala'),
+      'utf8',
+    );
+    const m = bootstrap.match(/initOrderSummaryReadsideProjection\([\s\S]*?\n  \)/);
+    assert.ok(m, 'ApplicationBootstrap must call initOrderSummaryReadsideProjection');
+    assert.match(m[0], /tags\s*=\s*OrderAccountAggregate\.tags,/);
+    assert.doesNotMatch(m[0], /UnrelatedAuditLogAggregate\.tags/, 'ReadSide projection must not subscribe to unrelated aggregate tags');
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});

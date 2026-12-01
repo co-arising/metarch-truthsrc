@@ -100,9 +100,17 @@ export function checkInput(input) {
     if (!Array.isArray(input.readsideProjections)) fail('readsideProjections must be an array');
     for (let i = 0; i < input.readsideProjections.length; i++) {
       const rp = checkObject(input.readsideProjections[i], 'readsideProjections[' + i + ']');
-      checkNoExtraKeys(rp, new Set(['name', 'subpackage']), 'readsideProjections[' + i + ']');
+      checkNoExtraKeys(rp, new Set(['name', 'subpackage', 'sourceAggregates']), 'readsideProjections[' + i + ']');
       if (typeof rp.name !== 'string' || !TYPE_NAME_RE.test(rp.name)) fail('readsideProjections[' + i + '].name invalid');
       if (typeof rp.subpackage !== 'string' || !PACKAGE_RE.test(rp.subpackage)) fail('readsideProjections[' + i + '].subpackage invalid');
+      if (rp.sourceAggregates !== undefined) {
+        if (!Array.isArray(rp.sourceAggregates)) fail('readsideProjections[' + i + '].sourceAggregates must be an array');
+        for (let j = 0; j < rp.sourceAggregates.length; j++) {
+          if (typeof rp.sourceAggregates[j] !== 'string' || !TYPE_NAME_RE.test(rp.sourceAggregates[j])) {
+            fail('readsideProjections[' + i + '].sourceAggregates[' + j + '] invalid');
+          }
+        }
+      }
     }
   }
   if (input.policyProjections !== undefined) {
@@ -516,8 +524,11 @@ function renderApplicationBootstrap(input) {
         : `  init${a.name}Aggregate(sharding, ${lowerFirst(a.name)}Computations)`
     ),
     ...readsideProjections.map(rp => {
-      const tagsExpr = aggregates.length
-        ? aggregates.map(a => `${a.name}Aggregate.tags`).join(' ++ ')
+      const targetAggNames = Array.isArray(rp.sourceAggregates) && rp.sourceAggregates.length > 0
+        ? rp.sourceAggregates
+        : aggregates.map(a => a.name);
+      const tagsExpr = targetAggNames.length
+        ? targetAggNames.map(name => `${name}Aggregate.tags`).join(' ++ ')
         : 'Vector.empty[String]';
       return [
         `  init${rp.name}Projection(`,
