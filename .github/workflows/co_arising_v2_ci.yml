@@ -103,14 +103,16 @@ jobs:
           java-version: 17
           cache: sbt
 
-      - name: Install Z3 & sbt
+      - name: Install Z3, Scala 2.13 & sbt
         run: |
           sudo apt-get update
           sudo apt-get install -y z3
           curl -fL https://github.com/coursier/coursier/releases/latest/download/cs-x86_64-pc-linux.gz | gzip -d > /usr/local/bin/cs
           chmod +x /usr/local/bin/cs
-          cs install sbt
+          cs install scala:2.13.14 scalac:2.13.14 sbt
           echo "$HOME/.local/share/coursier/bin" >> "$GITHUB_PATH"
+          SCALA_CP=$(cs fetch -p org.scalatest:scalatest-funsuite_2.13:3.2.19)
+          echo "COARISING_SCALA_CP=$SCALA_CP" >> "$GITHUB_ENV"
 
       - name: Run Play black-box E2E smoke test (init-v2 -> sbt stage -> live HTTP)
         run: node tools/e2e-play-smoke.mjs --require-sbt
