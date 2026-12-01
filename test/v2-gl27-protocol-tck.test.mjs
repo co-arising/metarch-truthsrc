@@ -183,12 +183,12 @@ describe('GL-27 P1/P2/P3-b: externContracts[].protocol loader, codegen & full HT
         behaviors: [],
         eventFolds: [],
       };
-      const orch = emitV1OrchestrationSuite(canonical, { packageName: 'com.yiguanjinrong.appssv' });
-      const hwCode = orch.handwrittenFiles['handwritten/scala/com/yiguanjinrong/appssv/infrastructure/connectors/PurchasePipelinePortConnectorImpl.scala'];
+      const orch = emitV1OrchestrationSuite(canonical, { packageName: 'com.example.sample' });
+      const hwCode = orch.handwrittenFiles['handwritten/scala/com/example/sample/infrastructure/connectors/PurchasePipelinePortConnectorImpl.scala'];
       assert.ok(hwCode.includes('[GL-27 protocol] transport=http urlKey=eams.server.url method=POST serviceCode=F0100019'));
       assert.ok(hwCode.includes('[GL-27 protocol] transport=sftp urlKey=ftp.host'));
 
-      const cd = emitV1BlockD(canonical, { packageName: 'com.yiguanjinrong.appssv' });
+      const cd = emitV1BlockD(canonical, { packageName: 'com.example.sample' });
       const svcConf = cd.files['conf/service.conf'];
       assert.ok(svcConf.includes('eams.server.url = ${EAMS_SERVER_URL}'), `service.conf missing bare eams.server.url:\n${svcConf}`);
       assert.ok(svcConf.includes('ftp.host = ${FTP_HOST}'), `service.conf missing bare ftp.host:\n${svcConf}`);
@@ -214,7 +214,7 @@ describe('GL-27 P1/P2/P3-b: externContracts[].protocol loader, codegen & full HT
         structures,
         behaviors: [],
       };
-      const specs = emitExecutableScalaConnectorProtocolTckSpecs(canonical, { packageName: 'com.yiguanjinrong.appssv' });
+      const specs = emitExecutableScalaConnectorProtocolTckSpecs(canonical, { packageName: 'com.example.sample' });
       assert.equal(specs.length, 1);
       const code = specs[0].content;
       // Portability & GL-24 alignment
@@ -244,7 +244,7 @@ describe('GL-27 P1/P2/P3-b: externContracts[].protocol loader, codegen & full HT
       assert.ok(!code.includes('"fs.root.dir"'), 'SFTP TCK harness must not publish fs.root.dir (forces real SSH/SFTP client protocol)');
 
       // build.sbt must put sshd-sftp in Compile scope when SFTP contracts exist
-      const blockD = emitV1BlockD(canonical, { packageName: 'com.yiguanjinrong.appssv' });
+      const blockD = emitV1BlockD(canonical, { packageName: 'com.example.sample' });
       const buildSbt = blockD.files?.['build.sbt'] ?? '';
       assert.ok(buildSbt.includes('"org.apache.sshd" % "sshd-sftp" % "2.12.1",'), 'sshd-sftp must be Compile scope for real SshClient');
       assert.ok(!buildSbt.includes('"sshd-sftp" % "2.12.1" % Test'), 'sshd-sftp must not be restricted to Test scope');
