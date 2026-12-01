@@ -9,14 +9,14 @@ on:
   schedule:
     - cron: '0 4 * * *'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
-  v2-toolchain-matrix:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-        scala_binary: ["2.13"]
-    runs-on: ${{ matrix.os }}
+  # Ring 0 + Ring 1: Fast fail-fast specification, contract, architecture & Play scaffold gate (~45s)
+  ring-0-1-spec-and-arch:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -24,6 +24,42 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+
+      - name: Install dependencies (npm ci)
+        run: npm ci
+
+      - name: Install Z3
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y z3
+
+      - name: Ring 1 — Architectural & ESLint gate
+        run: npm run lint
+
+      - name: Ring 0/1 — Single-source-of-truth contract & skill parity gate
+        run: npm run check:contracts
+
+      - name: Ring 0 — EARS 1.0 specification & Z3 gate
+        run: npm run test:ears
+
+      - name: Ring 1/2 — Proto3 wire-compatibility self-test & Play scaffold static invariants
+        run: |
+          npm run test:proto-compat
+          node tools/e2e-play-smoke.mjs --gen-only
+
+  # Ring 2: Locked black-box contracts, protocol TCKs, Wave-9 & Ring 5 regression probes (parallel)
+  ring-2-blackbox-tck:
+    needs: ring-0-1-spec-and-arch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4
@@ -31,11 +67,18 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Cache Coursier & Scala 2.13 toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/coursier
+            ~/.local/share/coursier
+          key: ${{ runner.os }}-coursier-scala-2.13.14-scalatest-3.2.19
+
       - name: Install dependencies (npm ci)
         run: npm ci
 
-      - name: Install Z3 & Coursier / Scala 2.13 (Linux)
-        if: runner.os == 'Linux'
+      - name: Install Z3 & Coursier / Scala 2.13
         run: |
           sudo apt-get update
           sudo apt-get install -y z3
@@ -46,47 +89,18 @@ jobs:
           SCALA_CP=$(cs fetch -p org.scalatest:scalatest-funsuite_2.13:3.2.19)
           echo "COARISING_SCALA_CP=$SCALA_CP" >> "$GITHUB_ENV"
 
-      - name: Install Z3 & Coursier / Scala 2.13 (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          brew install z3 scala@2.13 coursier/formulas/coursier
-          echo "/opt/homebrew/opt/scala@2.13/bin" >> "$GITHUB_PATH"
-          SCALA_CP=$(cs fetch -p org.scalatest:scalatest-funsuite_2.13:3.2.19)
-          echo "COARISING_SCALA_CP=$SCALA_CP" >> "$GITHUB_ENV"
+      - name: Ring 2 — Run co-arising 2.0 black-box, TCK & Ring 5 probe suite
+        run: npm run test:v2
 
-      - name: Tier 1 architectural + ESLint check
-        run: npm run lint
-
-      - name: Single-source-of-truth contract & skill parity gate
-        run: npm run check:contracts
-
-      - name: Run EARS 1.0 & co-arising 2.0 full suites (TS + Scala + JVM TCK + Mutation + Authz Matrix + Wave-9 Regressions + Acceptance)
-        run: |
-          npm run test:ears
-          npm run test:v2
-          npm run test:acceptance-v2
-
-      - name: Smoke test init-v2 + check-v2 --strict --mutation-gate across TS + Scala + Play scaffold
+      - name: Ring 2/3 — Starter init-v2 + check-v2 --strict --mutation-gate smoke
         run: |
           TMP_PROJ="$(mktemp -d)/ci-starter"
           node bin/truthsrc.js init-v2 "$TMP_PROJ" --target typescript,scala --package example.ci
           node bin/truthsrc.js check-v2 --root "$TMP_PROJ" --strict --mutation-gate --format human
-          node tools/e2e-play-smoke.mjs --gen-only
 
-      - name: Run Pairwise + Metamorphic Differential Fuzz & 900-step JVM Stateful Trace (Scala 2.13)
-        if: runner.os == 'Linux' && matrix.scala_binary == '2.13'
-        run: |
-          npm run test:proto-compat
-          npm run test:diff-fuzz
-          node tools/diff-fuzz-v2.mjs --only deep --scala-exec --scala-strict
-          npm run test:stateful-trace:strict
-
-      - name: Run full real scalac/JVM Pairwise + Metamorphic Differential Fuzz (nightly / manual)
-        if: runner.os == 'Linux' && matrix.scala_binary == '2.13' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-        run: npm run test:diff-fuzz:scala
-
-  e2e-play-blackbox-smoke:
-    needs: v2-toolchain-matrix
+  # Ring 3: Full Scala/Play acceptance, handwritten isolation coverage & mutation gates (parallel)
+  ring-3-acceptance-mutation:
+    needs: ring-0-1-spec-and-arch
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -95,6 +109,51 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Cache Coursier & Scala 2.13 toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/coursier
+            ~/.local/share/coursier
+          key: ${{ runner.os }}-coursier-scala-2.13.14-scalatest-3.2.19
+
+      - name: Install dependencies (npm ci)
+        run: npm ci
+
+      - name: Install Z3 & Coursier / Scala 2.13
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y z3
+          curl -fL https://github.com/coursier/coursier/releases/latest/download/cs-x86_64-pc-linux.gz | gzip -d > /usr/local/bin/cs
+          chmod +x /usr/local/bin/cs
+          cs install scala:2.13.14 scalac:2.13.14
+          echo "$HOME/.local/share/coursier/bin" >> "$GITHUB_PATH"
+          SCALA_CP=$(cs fetch -p org.scalatest:scalatest-funsuite_2.13:3.2.19)
+          echo "COARISING_SCALA_CP=$SCALA_CP" >> "$GITHUB_ENV"
+
+      - name: Ring 3 — Run full scala-cqrs-play-service-v2 acceptance & mutation suite
+        run: npm run test:acceptance-v2
+
+  # Ring 4a: Live Play JVM stage + black-box HTTP/CSRF/Authz smoke (parallel with Ring 2 & 3)
+  ring-4-play-e2e:
+    needs: ring-0-1-spec-and-arch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4
@@ -102,6 +161,17 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: sbt
+
+      - name: Cache Coursier & Scala 2.13 toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/coursier
+            ~/.local/share/coursier
+          key: ${{ runner.os }}-coursier-scala-2.13.14-scalatest-3.2.19-sbt
+
+      - name: Install dependencies (npm ci)
+        run: npm ci
 
       - name: Install Z3, Scala 2.13 & sbt
         run: |
@@ -114,11 +184,149 @@ jobs:
           SCALA_CP=$(cs fetch -p org.scalatest:scalatest-funsuite_2.13:3.2.19)
           echo "COARISING_SCALA_CP=$SCALA_CP" >> "$GITHUB_ENV"
 
-      - name: Run Play black-box E2E smoke test (init-v2 -> sbt stage -> live HTTP)
+      - name: Ring 4 — Run Play black-box E2E smoke test (init-v2 -> sbt stage -> live HTTP)
         run: node tools/e2e-play-smoke.mjs --require-sbt
 
+  # Ring 4a: Differential fuzzing & 900-step deterministic JVM stateful trace (parallel with Ring 2 & 3)
+  ring-4-fuzz-trace:
+    needs: ring-0-1-spec-and-arch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Cache Coursier & Scala 2.13 toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/coursier
+            ~/.local/share/coursier
+          key: ${{ runner.os }}-coursier-scala-2.13.14-scalatest-3.2.19
+
+      - name: Install dependencies (npm ci)
+        run: npm ci
+
+      - name: Install Z3 & Coursier / Scala 2.13
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y z3
+          curl -fL https://github.com/coursier/coursier/releases/latest/download/cs-x86_64-pc-linux.gz | gzip -d > /usr/local/bin/cs
+          chmod +x /usr/local/bin/cs
+          cs install scala:2.13.14 scalac:2.13.14
+          echo "$HOME/.local/share/coursier/bin" >> "$GITHUB_PATH"
+          SCALA_CP=$(cs fetch -p org.scalatest:scalatest-funsuite_2.13:3.2.19)
+          echo "COARISING_SCALA_CP=$SCALA_CP" >> "$GITHUB_ENV"
+
+      - name: Ring 4 — Pairwise + Metamorphic Differential Fuzz & 900-step JVM Stateful Trace
+        run: |
+          npm run test:diff-fuzz
+          node tools/diff-fuzz-v2.mjs --only deep --scala-exec --scala-strict
+          npm run test:stateful-trace:strict
+
+  # Ring 4b: Cross-platform macOS verification (main / tags / nightly / manual / cross-platform PR label)
+  ring-4-macos-matrix:
+    needs: ring-0-1-spec-and-arch
+    if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'cross-platform')
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies (npm ci)
+        run: npm ci
+
+      - name: Install Z3 & Coursier / Scala 2.13 (macOS)
+        run: |
+          brew install z3 scala@2.13 coursier/formulas/coursier
+          echo "/opt/homebrew/opt/scala@2.13/bin" >> "$GITHUB_PATH"
+          SCALA_CP=$(cs fetch -p org.scalatest:scalatest-funsuite_2.13:3.2.19)
+          echo "COARISING_SCALA_CP=$SCALA_CP" >> "$GITHUB_ENV"
+
+      - name: Run full v2 & acceptance suites on macOS
+        run: |
+          npm run test:ears
+          npm run test:v2
+          npm run test:acceptance-v2
+          TMP_PROJ="$(mktemp -d)/ci-starter"
+          node bin/truthsrc.js init-v2 "$TMP_PROJ" --target typescript,scala --package example.ci
+          node bin/truthsrc.js check-v2 --root "$TMP_PROJ" --strict --mutation-gate --format human
+          node tools/e2e-play-smoke.mjs --gen-only
+
+  # Ring 5: Nightly / manual full real scalac/JVM differential fuzzing
+  ring-5-nightly-deep-fuzz:
+    needs: ring-0-1-spec-and-arch
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Cache Coursier & Scala 2.13 toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/coursier
+            ~/.local/share/coursier
+          key: ${{ runner.os }}-coursier-scala-2.13.14-scalatest-3.2.19
+
+      - name: Install dependencies (npm ci)
+        run: npm ci
+
+      - name: Install Z3 & Coursier / Scala 2.13
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y z3
+          curl -fL https://github.com/coursier/coursier/releases/latest/download/cs-x86_64-pc-linux.gz | gzip -d > /usr/local/bin/cs
+          chmod +x /usr/local/bin/cs
+          cs install scala:2.13.14 scalac:2.13.14
+          echo "$HOME/.local/share/coursier/bin" >> "$GITHUB_PATH"
+          SCALA_CP=$(cs fetch -p org.scalatest:scalatest-funsuite_2.13:3.2.19)
+          echo "COARISING_SCALA_CP=$SCALA_CP" >> "$GITHUB_ENV"
+
+      - name: Ring 5 — Full real scalac/JVM Pairwise + Metamorphic Differential Fuzz
+        run: npm run test:diff-fuzz:scala
+
   dispatch-downstream:
-    needs: [v2-toolchain-matrix, e2e-play-blackbox-smoke]
+    needs:
+      - ring-0-1-spec-and-arch
+      - ring-2-blackbox-tck
+      - ring-3-acceptance-mutation
+      - ring-4-play-e2e
+      - ring-4-fuzz-trace
+      - ring-4-macos-matrix
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     steps:
@@ -128,6 +336,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - name: Export capabilities metadata
         id: caps
