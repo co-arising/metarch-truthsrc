@@ -43,10 +43,8 @@ jobs:
       - name: Ring 0 — EARS 1.0 specification & Z3 gate
         run: npm run test:ears
 
-      - name: Ring 1/2 — Proto3 wire-compatibility self-test & Play scaffold static invariants
-        run: |
-          npm run test:proto-compat
-          node tools/e2e-play-smoke.mjs --gen-only
+      - name: Ring 1/2 — Proto3 wire-compatibility self-test
+        run: npm run test:proto-compat
 
   # Ring 2: Locked black-box contracts, protocol TCKs, Wave-9 & Ring 5 regression probes (parallel)
   ring-2-blackbox-tck:
@@ -92,11 +90,12 @@ jobs:
       - name: Ring 2 — Run co-arising 2.0 black-box, TCK & Ring 5 probe suite
         run: npm run test:v2
 
-      - name: Ring 2/3 — Starter init-v2 + check-v2 --strict --mutation-gate smoke
+      - name: Ring 2/3 — Starter init-v2 + check-v2 --strict --mutation-gate + Play scaffold invariants
         run: |
           TMP_PROJ="$(mktemp -d)/ci-starter"
           node bin/truthsrc.js init-v2 "$TMP_PROJ" --target typescript,scala --package example.ci
           node bin/truthsrc.js check-v2 --root "$TMP_PROJ" --strict --mutation-gate --format human
+          node tools/e2e-play-smoke.mjs --gen-only
 
   # Ring 3: Full Scala/Play acceptance, handwritten isolation coverage & mutation gates (parallel)
   ring-3-acceptance-mutation:
