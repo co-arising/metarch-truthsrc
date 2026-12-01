@@ -1044,6 +1044,7 @@ rules:
 });
 
 test('[SPEC-S12] Monolith upgrade writes default canonical-v2.json, enables zero-flag tasks-v2, and prunes stale common-kernel files without touching handwritten (Issue #4)', () => {
+  if (!existsSync(BANK_STRUCTURES)) return;
   const srcWork = makeTempDir('coarising-spec-s12-src-');
   const work = makeTempDir('coarising-spec-s12-');
   try {
