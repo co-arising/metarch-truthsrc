@@ -127,6 +127,9 @@ Requires Node >=${MIN_NODE_VERSION}. Start with: truthsrc init counter-lab --for
   truthsrc atlas-v2 (--canonical <file> | --canonicals <a.json,b.json> | --v1-tree <dir> | --ingest <file.json>)
                     [--domain-map <domain-map.yaml>] --out <atlas.html> [--out-dir <diagrams-dir>] [--title <text>]
                                                            export unified offline HTML Atlas viewer covering ALL Problem-Space & Solution-Space diagrams (+ Mermaid/CSV/CML)
+  truthsrc scorecard-v2 [--root <dir>] [--canonical <file>] [--verify <file>] [--scoverage <xml>] [--junit-dir <dir>]
+                        [--out-json <file>] [--out-md <file>] [--format human|json]
+                                                           compute and gate the 4 executive quality-control KPIs (generated ratio, CI execution, aggregate axioms, handwritten coverage & mutation)
   truthsrc lsp-ears                                        LSP 3.17 stdio server for .ears (live diagnostics, go-to-definition, hover)
   truthsrc export-capabilities [--out <file>]              export single-source-of-truth capabilities.lock JSON
   truthsrc mcp                                         MCP stdio server: query verbs as tools
@@ -528,6 +531,15 @@ switch (cmd) {
     try {
       const { atlasV2Cli } = await import('../lib/v2/cli.mjs');
       console.log(JSON.stringify(atlasV2Cli(process.argv.slice(3)), null, 2));
+    } catch (error) { die(`[FAIL] ${error.message}`); }
+    break;
+  }
+  case 'scorecard-v2': {
+    try {
+      const { scorecardV2Cli, renderQualityScorecardMarkdown } = await import('../lib/v2/cli.mjs');
+      const result = scorecardV2Cli(process.argv.slice(3));
+      console.log(result.format === 'human' ? renderQualityScorecardMarkdown(result) : JSON.stringify(result, null, 2));
+      if (!result.passed) process.exitCode = 2;
     } catch (error) { die(`[FAIL] ${error.message}`); }
     break;
   }

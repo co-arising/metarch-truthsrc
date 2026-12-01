@@ -319,3 +319,168 @@ test('GL-15 + GL-16 + GL-17: pipelines[].steps[].outcomes -> Monarch 0.3.0, dead
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('GL-25: witness synthesis enforces aggregate invariants on post: folded state (not only pre-state)', () => {
+  const dir = makeTempDir('coarising-gl25-');
+  try {
+    const structDir = join(dir, 'structures');
+    const specsDir = join(dir, 'specs', 'domain');
+    mkdirSync(structDir, { recursive: true });
+    mkdirSync(specsDir, { recursive: true });
+
+    writeFileSync(join(structDir, 'model.json'), JSON.stringify({
+      system: 'probe',
+      subdomain: 'batch',
+      context: 'batch',
+      aggregates: [{
+        name: 'PayBatch',
+        idField: 'batchId',
+        aliases: ['batch', 'state'],
+        stateFields: [
+          { name: 'itemCount', type: 'Int', default: 0 },
+          { name: 'successCount', type: 'Int', default: 0 },
+        ],
+        commands: [
+          { name: 'RecordSuccess', parameters: [] },
+          { name: 'ResetBaseline', parameters: [{ name: 'verifiedCount', type: 'Int' }] },
+        ],
+        events: [
+          { name: 'ItemSucceeded', fields: [] },
+          { name: 'BaselineReset', fields: [{ name: 'verifiedCount', type: 'Int' }] },
+        ],
+      }],
+    }, null, 2));
+
+    // Slice A defines aggregate invariant successCount <= itemCount
+    writeFileSync(join(specsDir, 'record-success.ears'), [
+      'slice PayBatch.RecordSuccess',
+      '',
+      'axioms:',
+      '  [AX-PB-1] ALWAYS batch.itemCount >= 0 and batch.successCount >= 0 and batch.successCount <= batch.itemCount',
+      '',
+      'rules:',
+      '  [R-SUC-1] WHILE batch.successCount < batch.itemCount',
+      '            WHEN RecordSuccess',
+      '            SHALL emit ItemSucceeded',
+      '            post:',
+      '              batch.successCount\' = batch.successCount + 1',
+      '  [R-SUC-2] IF batch.successCount >= batch.itemCount',
+      '            WHEN RecordSuccess',
+      '            THEN SHALL succeed-empty',
+      '',
+    ].join('\n'));
+
+    // Slice B resets itemCount' = verifiedCount without local axioms or phase-zero guard.
+    // GL-25 ensures synthesized witnesses satisfy successCount <= verifiedCount (post-state invariant!).
+    writeFileSync(join(specsDir, 'reset-baseline.ears'), [
+      'slice PayBatch.ResetBaseline',
+      '',
+      'rules:',
+      '  [R-RST-1] WHILE verifiedCount > 0',
+      '            WHEN ResetBaseline',
+      '            SHALL emit BaselineReset',
+      '            post:',
+      '              batch.itemCount\' = verifiedCount',
+      '  [R-RST-2] IF verifiedCount <= 0',
+      '            WHEN ResetBaseline',
+      '            THEN SHALL succeed-empty',
+      '',
+    ].join('\n'));
+
+    const res = compileCanonicalV2({
+      structuresDir: structDir,
+      specsPath: join(dir, 'specs'),
+      outFile: join(dir, 'canonical-v2.json'),
+    });
+    assert.equal(res.passed, true, `compileCanonicalV2 failed: ${JSON.stringify(res.diagnostics)}`);
+
+    const resetBeh = res.canonical.behaviors.find(b => b.target === 'PayBatch.ResetBaseline');
+    const examples = (resetBeh.testIr.scenarios ?? []).flatMap(sc => sc.examples ?? []);
+    const ruleCase = examples.find(c => c.ruleId === 'R-RST-1');
+    assert.ok(ruleCase && ruleCase.witness, 'R-RST-1 primary witness should be synthesized');
+    for (const [label, w] of [['primary', ruleCase.witness], ['secondary', ruleCase.secondaryWitness]]) {
+      if (!w) continue;
+      const sc = w.scalars ?? {};
+      const success = Number(sc['batch.successCount'] ?? sc.successCount ?? 0);
+      const verified = Number(sc.verifiedCount ?? 0);
+      assert.ok(verified > 0, `${label}: expected verifiedCount > 0, got ${verified}`);
+      assert.ok(success <= verified, `GL-25 regression (${label}): post-state successCount (${success}) > itemCount'=${verified}`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('deadlines[].commandArgs binds typed literal arguments and rejects unknown parameters', () => {
+  const dir = makeTempDir('coarising-dlargs-');
+  try {
+    const structDir = join(dir, 'structures');
+    const specsDir = join(dir, 'specs', 'domain');
+    const outDir = join(dir, 'out');
+    mkdirSync(structDir, { recursive: true });
+    mkdirSync(specsDir, { recursive: true });
+
+    writeFileSync(join(structDir, 'model.json'), JSON.stringify({
+      system: 'demo',
+      subdomain: 'ops',
+      context: 'ops',
+      aggregates: [{
+        name: 'JobOrder',
+        idField: 'orderId',
+        aliases: ['job', 'state'],
+        stateFields: [
+          { name: 'status', type: 'String' },
+          { name: 'expiresAt', type: 'Int' },
+        ],
+        commands: [
+          { name: 'ExpireJob', parameters: [{ name: 'orderId', type: 'String' }, { name: 'reason', type: 'String' }] },
+        ],
+        events: [
+          { name: 'JobExpired', fields: [{ name: 'orderId', type: 'String' }, { name: 'reason', type: 'String' }] },
+        ],
+        deadlines: [{
+          name: 'SettlementWindow',
+          stateField: 'expiresAt',
+          triggerCommand: 'ExpireJob',
+          graceWindow: '15m',
+          commandArgs: { reason: 'settlement-window-expired' },
+        }],
+      }],
+    }, null, 2));
+
+    writeFileSync(join(specsDir, 'expire-job.ears'), [
+      'slice JobOrder.ExpireJob',
+      'rules:',
+      '  [R-EXP-1] WHILE job.status == "RUNNING"',
+      '            WHEN ExpireJob',
+      '            SHALL transition job.status -> "EXPIRED"',
+      '              AND emit JobExpired',
+      '  [R-EXP-2] IF job.status != "RUNNING"',
+      '            THEN SHALL reject request with NOT_RUNNING',
+    ].join('\n'));
+
+    const compiled = compileCanonicalV2({
+      structuresDir: structDir,
+      specsPath: join(dir, 'specs'),
+      outFile: join(dir, 'canonical-v2.json'),
+    });
+    assert.equal(compiled.passed, true, `compile failed: ${JSON.stringify(compiled.diagnostics)}`);
+    generateScalaCqrsPlayServiceV2(compiled.canonical, { outDir, packageName: 'com.example.ops' });
+    const deadlineSrc = readFileSync(join(outDir, 'generated-scaffold/scala/com/example/ops/infrastructure/bootstrap/JobOrderDeadlineScheduler.scala'), 'utf8');
+    assert.match(deadlineSrc, /JobOrderProtocol\.ExpireJob\(entityId, "settlement-window-expired", replyAdapter\)/);
+
+    // Negative check: unknown commandArgs parameter -> V2_DEADLINE_UNKNOWN_ARG
+    const badModel = JSON.parse(readFileSync(join(structDir, 'model.json'), 'utf8'));
+    badModel.aggregates[0].deadlines[0].commandArgs = { bogusParam: 'x' };
+    writeFileSync(join(structDir, 'model.json'), JSON.stringify(badModel, null, 2));
+    const badRes = compileCanonicalV2({
+      structuresDir: structDir,
+      specsPath: join(dir, 'specs'),
+      outFile: join(dir, 'canonical-bad.json'),
+    });
+    assert.equal(badRes.passed, false);
+    assert.ok(badRes.diagnostics.some(d => d.code === 'V2_DEADLINE_UNKNOWN_ARG'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
