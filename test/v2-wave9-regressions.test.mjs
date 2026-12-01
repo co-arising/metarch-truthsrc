@@ -1506,3 +1506,42 @@ describe('ReadSide repository & Saga orchestration hardening', () => {
     assert.ok(idA && idB && idA !== idB, `expected distinct cross-context serializer IDs, got ${idA} vs ${idB}`);
   });
 });
+
+describe('Ring 5 regression probe: init-v2 scala-cqrs-play-service-v2 starter infra cloze completeness', () => {
+  test('initV2Project fills starter ServerSnapshotProviderImpl and ToolGateConnectorImpl so live Play POST never 500s on CLOZE_NOT_IMPLEMENTED', async () => {
+    const { initV2Project } = await import('../lib/v2/init-v2.mjs');
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ring5-init-play-'));
+    try {
+      const res = initV2Project({
+        targetDir: tmpDir,
+        targets: ['scala-cqrs-play-service-v2'],
+        packageName: 'example.ring5',
+        initHooks: false,
+      });
+      assert.equal(res.compiled?.passed, true, 'starter init-v2 must compile cleanly');
+      const snapshotImpl = fs.readFileSync(
+        path.join(tmpDir, 'handwritten/scala/example/ring5/infrastructure/api/ServerSnapshotProviderImpl.scala'),
+        'utf8',
+      );
+      const connectorImpl = fs.readFileSync(
+        path.join(tmpDir, 'handwritten/scala/example/ring5/infrastructure/connectors/CoreToolGateConnectorImpl.scala'),
+        'utf8',
+      );
+      const storyImpl = fs.readFileSync(
+        path.join(tmpDir, 'handwritten/scala/example/ring5/application/services/QuotaIntakeImpl.scala'),
+        'utf8',
+      );
+      for (const [label, src] of [
+        ['ServerSnapshotProviderImpl', snapshotImpl],
+        ['CoreToolGateConnectorImpl', connectorImpl],
+        ['QuotaIntakeImpl', storyImpl],
+      ]) {
+        assert.doesNotMatch(src, /CLOZE_NOT_IMPLEMENTED/u, `${label} in init-v2 starter must not throw CLOZE_NOT_IMPLEMENTED`);
+      }
+      assert.match(snapshotImpl, /Future\.successful\(Map\.empty\)/u);
+      assert.match(connectorImpl, /Future\.successful\(actor\.nonEmpty\)/u);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});

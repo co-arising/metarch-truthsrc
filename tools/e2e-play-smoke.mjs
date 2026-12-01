@@ -77,6 +77,7 @@ async function main() {
   const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'truthsrc-e2e-play-'));
   const projDir = path.join(tmpBase, 'smoke-service');
   let child = null;
+  const logBuf = [];
 
   try {
     process.stdout.write(`[e2e-play] 1/4 Generating scala-cqrs-play-service-v2 project in ${projDir}\n`);
@@ -148,7 +149,6 @@ async function main() {
     const httpPort = await findFreePort();
     const arteryPort = await findFreePort();
     const baseUrl = `http://127.0.0.1:${httpPort}`;
-    const logBuf = [];
 
     process.stdout.write(`[e2e-play] 4/4 Booting staged Play service on ${baseUrl} (artery=${arteryPort})\n`);
     child = spawn(
@@ -268,6 +268,11 @@ async function main() {
     process.stdout.write(`[e2e-play] Aggregate state GET -> HTTP ${readRes.status}\n`);
 
     process.stdout.write('[e2e-play] ALL PLAY BLACK-BOX E2E SMOKE ASSERTIONS PASSED.\n');
+  } catch (err) {
+    if (logBuf.length > 0) {
+      process.stderr.write(`[e2e-play] --- Play JVM log tail (${Math.min(logBuf.length, 80)} lines) ---\n${logBuf.slice(-80).join('\n')}\n[e2e-play] --- end Play JVM log ---\n`);
+    }
+    throw err;
   } finally {
     if (child && child.exitCode === null) {
       child.kill('SIGTERM');
