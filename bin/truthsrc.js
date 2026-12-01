@@ -130,6 +130,9 @@ Requires Node >=${MIN_NODE_VERSION}. Start with: truthsrc init counter-lab --for
   truthsrc scorecard-v2 [--root <dir>] [--canonical <file>] [--verify <file>] [--scoverage <xml>] [--junit-dir <dir>]
                         [--out-json <file>] [--out-md <file>] [--format human|json]
                                                            compute and gate the 4 executive quality-control KPIs (generated ratio, CI execution, aggregate axioms, handwritten coverage & mutation)
+  truthsrc mock-externs-v2 [--root <dir>] [--canonical <file>] [--fixtures <dir>] [--validate-drift]
+                           [--host <ip>] [--port <n>] [--fault none|http-500|malformed|unknown-code]
+                                                           standalone mock externs HTTP server & independent counterparty fixture drift validator
   truthsrc lsp-ears                                        LSP 3.17 stdio server for .ears (live diagnostics, go-to-definition, hover)
   truthsrc export-capabilities [--out <file>]              export single-source-of-truth capabilities.lock JSON
   truthsrc mcp                                         MCP stdio server: query verbs as tools
@@ -540,6 +543,25 @@ switch (cmd) {
       const result = scorecardV2Cli(process.argv.slice(3));
       console.log(result.format === 'human' ? renderQualityScorecardMarkdown(result) : JSON.stringify(result, null, 2));
       if (!result.passed) process.exitCode = 2;
+    } catch (error) { die(`[FAIL] ${error.message}`); }
+    break;
+  }
+  case 'mock-externs-v2': {
+    try {
+      const { mockExternsV2Cli } = await import('../lib/v2/cli.mjs');
+      const result = await mockExternsV2Cli(process.argv.slice(3));
+      if (result.action === 'validate-drift') {
+        console.log(JSON.stringify(result, null, 2));
+        if (!result.passed) process.exitCode = 2;
+      } else {
+        console.log(JSON.stringify(result.summary, null, 2));
+        const shutdown = async () => {
+          await result.running.close();
+          process.exit(0);
+        };
+        process.once('SIGINT', shutdown);
+        process.once('SIGTERM', shutdown);
+      }
     } catch (error) { die(`[FAIL] ${error.message}`); }
     break;
   }
