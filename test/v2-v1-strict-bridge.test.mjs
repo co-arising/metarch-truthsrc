@@ -357,7 +357,7 @@ rules:
       const filled = readFileSync(clozeFile, 'utf8').replace(
         'throw new UnsupportedOperationException("CLOZE_NOT_IMPLEMENTED: submit-paper-story")',
         [
-          'val paperId = req.payload.getOrElse("paperId", "")',
+          'val paperId = req.payload.get("paperId").map(_.toString).getOrElse("")',
           '    if (!externs.paperExists(paperId)) Left(iMadzError("PAPER_NOT_FOUND", "PAPER_NOT_FOUND"))',
           '    else {',
           '      val dispatchPayload = req.payload ++ req.stateSnapshot.collect { case ("minAnswers", v) => "minAnswers" -> v }',
@@ -785,7 +785,7 @@ rules:
       readFileSync(clozeFile, 'utf8').replace(
         'throw new UnsupportedOperationException("CLOZE_NOT_IMPLEMENTED: submit-paper-story")',
         [
-          'val paperId = req.payload.getOrElse("paperId", "")',
+          'val paperId = req.payload.get("paperId").map(_.toString).getOrElse("")',
           '    if (!externs.paperExists(paperId)) Left(iMadzError("PAPER_NOT_FOUND", "PAPER_NOT_FOUND"))',
           '    else {',
           '      val dispatchPayload = req.payload ++ req.stateSnapshot.collect { case ("minAnswers", v) => "minAnswers" -> v }',
