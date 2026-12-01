@@ -81,9 +81,11 @@ Requires Node >=${MIN_NODE_VERSION}. Start with: truthsrc init counter-lab --for
   truthsrc emit-tests --in <file-or-dir> [--project <config>] [--types <file>] [--solver z3|cvc5]
                       [--out-features <dir>] [--out-scala <dir>] [--package <pkg>] [--manifest <file>]
                                                            compile TestIR to locked Gherkin & ScalaTest oracles + SHA-256 manifest
-  truthsrc compile-v2 --structures <dir> --behaviors <dir> [--out <canonical-v2.json>] [--db <knowledge.sqlite>]
-                      [--specs <dir>] [--solver z3|cvc5] [--bmc-steps <k>] [--no-gap-check] [--no-bilingual-check]
-                      [--out-ac <dir>] [--out-tables <dir>] [--lang zh|en] [--format human|json]
+  truthsrc compile-v2 (--truth-root <dir> | --structures <dir> --behaviors <dir>) [--out <canonical-v2.json>]
+                      [--db <knowledge.sqlite>] [--bindings <dir>] [--specs <dir>] [--solver z3|cvc5]
+                      [--bmc-steps <k>] [--no-gap-check] [--no-bilingual-check] [--strict-lineage]
+                      [--strict-extern-protocol] [--out-ac <dir>] [--out-tables <dir>] [--lang zh|en]
+                      [--format human|json]
                                                            co-arising 2.0 EARS-native compiler + SMT hard gate + projections (exit 2 if blocked)
   truthsrc generate-v2 --in <canonical-v2.json> --out <dir> [--target typescript,scala] [--package <pkg>]
                        [--with-scaffold] [--force-scaffold] [--overwrite-cloze]
@@ -130,6 +132,9 @@ Requires Node >=${MIN_NODE_VERSION}. Start with: truthsrc init counter-lab --for
   truthsrc scorecard-v2 [--root <dir>] [--canonical <file>] [--verify <file>] [--scoverage <xml>] [--junit-dir <dir>]
                         [--out-json <file>] [--out-md <file>] [--format human|json]
                                                            compute and gate the 4 executive quality-control KPIs (generated ratio, CI execution, aggregate axioms, handwritten coverage & mutation)
+  truthsrc mock-externs-v2 [--root <dir>] [--canonical <file>] [--fixtures <dir>] [--validate-drift]
+                           [--host <ip>] [--port <n>] [--fault none|http-500|malformed|unknown-code]
+                                                           standalone mock externs HTTP server & independent counterparty fixture drift validator
   truthsrc lsp-ears                                        LSP 3.17 stdio server for .ears (live diagnostics, go-to-definition, hover)
   truthsrc export-capabilities [--out <file>]              export single-source-of-truth capabilities.lock JSON
   truthsrc mcp                                         MCP stdio server: query verbs as tools
@@ -540,6 +545,25 @@ switch (cmd) {
       const result = scorecardV2Cli(process.argv.slice(3));
       console.log(result.format === 'human' ? renderQualityScorecardMarkdown(result) : JSON.stringify(result, null, 2));
       if (!result.passed) process.exitCode = 2;
+    } catch (error) { die(`[FAIL] ${error.message}`); }
+    break;
+  }
+  case 'mock-externs-v2': {
+    try {
+      const { mockExternsV2Cli } = await import('../lib/v2/cli.mjs');
+      const result = await mockExternsV2Cli(process.argv.slice(3));
+      if (result.action === 'validate-drift') {
+        console.log(JSON.stringify(result, null, 2));
+        if (!result.passed) process.exitCode = 2;
+      } else {
+        console.log(JSON.stringify(result.summary, null, 2));
+        const shutdown = async () => {
+          await result.running.close();
+          process.exit(0);
+        };
+        process.once('SIGINT', shutdown);
+        process.once('SIGTERM', shutdown);
+      }
     } catch (error) { die(`[FAIL] ${error.message}`); }
     break;
   }
