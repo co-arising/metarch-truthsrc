@@ -60,7 +60,7 @@ Read **`references/discovery_and_uncertainty.md`** first.
 
 ### Phase 1 — Orthogonal Write Model, Read Model, Ports & Contracts
 Read **`references/structures_and_bindings_schema.md`** (and **`references/contracts_and_pipelines.md`** whenever external protocols, derived examples, secondary queries, pipelines, or multi-slice splitting apply).
-1. Author `structures/*.yaml` (`exactTypes`, `nominalTypes`, `valueObjects`, `aggregates` with `deadlines`/`relations`, `sagas`, `pipelines[].steps`, `readModels` with `source:`/`examples`/`queries`/`visibleTo`/`rowScope`, `ports` with `authz`, `externContracts` with grounded `protocol`/`examples`, `stories` with `parameters`/`callerContract`, `useCases`, `journeys`, `eventFlow`).
+1. Author `structures/*.yaml` (`prdRequirements` linking `docs/prd.md` SHA-256 + `lineRange` per `REQ-*`, `exactTypes`, `nominalTypes`, `valueObjects`, `aggregates` with `deadlines`/`relations`, `sagas`, `pipelines[].steps`, `readModels` with `source:`/`examples`/`queries`/`visibleTo`/`rowScope`/`prdRefs`, `ports` with `authz`, `externContracts` with grounded `protocol`/`examples`, `stories` with `parameters`/`callerContract`/`prdRefs`, `useCases` with `prdRefs`, `journeys`, `eventFlow`).
 2. When splitting one `context` across multiple `structures/<slice>.yaml` files: declare shared `nominalTypes`/`valueObjects` once only (`V2_DUPLICATE_DECLARATION`) and partition `eventFlow` `(sequence, step)` ranges globally (`V2_EVENTFLOW_COORDINATE_COLLISION`).
 3. Ensure every aggregate event is placed in `eventFlow.timelines` (zero `V2_EVENTFLOW_UNPLACED_EVENT` warnings).
 
@@ -85,6 +85,7 @@ Read **`references/ears_v2_grammar.md`** before writing any `.ears` file.
      --out-signoff signoff \
      --strict-lineage \
      --strict-extern-protocol \
+     --strict-prd-coverage \
      --lang zh \
      --format human
    ```
@@ -99,8 +100,13 @@ Read **`references/ears_v2_grammar.md`** before writing any `.ears` file.
 ### Phase 3.5 — Context Mapping & Bounded Context Packaging Decision Gate
 Before code generation, confirm Monolith (`--packaging monolith`) vs. Multi-BC split (`domain-map.yaml`) with the user/architect per **`references/discovery_and_uncertainty.md` §4**.
 
-### Phase 4 — Business Signoff & Handoff to Implementation
-1. Present the read-only signoff pack (`signoff/atlas.html`, `event-matrix.md`, `use-cases.md`, `lineage.md`, `story-map.csv`, `domain-map.cml`, `ac/*.md`, `tables/*.md`) for PM / Architecture / Legal approval.
+### Phase 4 — Business Signoff Showcase & Handoff to Implementation
+1. **Present the Guided Human Signoff Pack** (do NOT just dump terminal logs — hand the user/PM these 5 concrete files to open & review in plain language):
+   - **`signoff/prd-coverage.md`**: PRD ↔ Truth bidirectional coverage %, uncovered/deferred requirements, orphan stories, and any unmapped PRD lines for 10-second human spot-check;
+   - **`signoff/use-cases.md` + `signoff/story-map.csv`**: User Stories (Role / Goal / So That), User Journeys, and Mermaid sequence diagrams;
+   - **`signoff/ac/*.md` + `signoff/tables/*.md`**: Deterministic Chinese/English Acceptance Criteria & DMN decision tables;
+   - **`signoff/atlas.html`**: Double-click offline HTML viewer with all 11 Problem/Solution-Space diagrams;
+   - **`signoff/lineage.md`**: Authz PEP matrix, field lineage, PII/compliance obligations, and layered test plan.
 2. Emit Play/Scala Onion service scaffolds, locked BDD/TCK oracles, and the derived task queue (always pass `--out .` and `--package <pkg>`, and NEVER pass `--overwrite-cloze` after slots have been filled):
    ```bash
    truthsrc generate-v2 --generator scala-cqrs-play-service-v2 --in .truthsrc/canonical-v2.json --out . --package <pkg>

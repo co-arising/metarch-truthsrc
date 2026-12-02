@@ -18,6 +18,10 @@ const TOOLS = [
       db: { type: 'string', description: 'Optional output path for knowledge.sqlite.' },
       outAc: { type: 'string', description: 'Optional directory for Style E AC projections.' },
       outTables: { type: 'string', description: 'Optional directory for Style B DMN tables.' },
+      outSignoff: { type: 'string', description: 'Optional directory for signoff docs (use-cases, prd-coverage, lineage, atlas.html).' },
+      strictLineage: { type: 'boolean', description: 'Fail on data-lineage/authz violations.' },
+      strictExternProtocol: { type: 'boolean', description: 'Require description and legacyAnchor/counterpartyDocRef on extern protocols.' },
+      strictPrdCoverage: { type: 'boolean', description: 'Fail on PRD source drift, uncovered PRD requirements, or orphan stories/useCases.' },
       lang: { type: 'string', enum: ['zh', 'en'], description: 'Language for Style E AC projections (default: zh).' },
       solver: { type: 'string', enum: ['z3', 'cvc5'], description: 'SMT solver binary (default: z3).' },
       checkGaps: { type: 'boolean', description: 'Run SMT completeness gap check (default: true).' },
@@ -32,6 +36,10 @@ const TOOLS = [
         dbFile: a.db ?? null,
         outAcDir: a.outAc ?? null,
         outTablesDir: a.outTables ?? null,
+        outSignoffDir: a.outSignoff ?? null,
+        strictLineage: Boolean(a.strictLineage),
+        strictExternProtocol: Boolean(a.strictExternProtocol),
+        strictPrdCoverage: Boolean(a.strictPrdCoverage),
         projectionLang: a.lang ?? 'zh',
         solver: a.solver ?? 'z3',
         checkGaps: a.checkGaps !== false,
@@ -160,6 +168,25 @@ const TOOLS = [
         title: a.title ?? null,
         subtitle: a.subtitle ?? null,
         chaptersFile: a.chapters ?? null,
+      });
+    }),
+
+  T('v2_locate',
+    'Deterministically locate Knowledge Node(s) and exact truth/ file + line span for any source code file:line (or forward-locate downstream code spans from a truth/ file:line). Persists truth_spans & code_spans in knowledge.sqlite.',
+    {
+      root: { type: 'string', description: 'Project root directory containing .truthsrc/knowledge.sqlite.' },
+      file: { type: 'string', description: 'Relative or absolute path to any source or truth file (supports path:line shorthand).' },
+      line: { type: 'number', description: '1-based line number (default: 1).' },
+      refreshIndex: { type: 'boolean', description: 'Rebuild truth_spans & code_spans index in SQLite before querying.' },
+    },
+    ['root', 'file'],
+    async (_g, a) => {
+      const { locateCodeLineV2 } = await import('../lib/v2/locate-v2.mjs');
+      return locateCodeLineV2({
+        rootDir: a.root,
+        file: a.file,
+        line: a.line ?? 1,
+        refreshIndex: Boolean(a.refreshIndex),
       });
     }),
 ];

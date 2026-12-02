@@ -35,7 +35,7 @@ truthsrc tasks-v2 --root my-service --format human
 ```
 
 - **Guides & Reference**: [v2 Quickstart](knowledge_base/guides/co_arising_v2_quickstart.md) · [EARS v2 Grammar](knowledge_base/reference/ears_v2_grammar_reference.md) · [Diagnostics & Error Codes](knowledge_base/reference/v2_diagnostics_error_codes.md) · [Full-Coverage Governance](knowledge_base/architecture/co_arising_v2_full_coverage_governance.md) · [v2.0.0 Release Notes](knowledge_base/releases/v2_0_0_release_notes.md)
-- **Agent & IDE Ecosystem**: [coarising-distill Skill](skills/coarising_distill/SKILL.md) (PRD → truth) · [coarising-cloze-worker Skill](skills/coarising_cloze_worker/SKILL.md) (`@cloze` TDD + blind review) · [coarising-saga-monarch Skill](skills/coarising_saga_monarch/SKILL.md) (Saga & Monarch schemas) · [AGY Parallel Workflow](workflows/coarising_cloze_pipeline.py) · [VS Code `.ears` Extension & LSP (`truthsrc lsp-ears`)](editor/ears-vscode/package.json) · `truthsrc mcp` (`v2_compile`, `v2_query_graph`, `v2_tasks`, `v2_context_pack`, `v2_verify`, `v2_view`) · `atlas-v2` / `event-matrix-v2` / 54-family `scala-cqrs-play-service:2` codegen
+- **Agent & IDE Ecosystem**: [coarising-distill Skill](skills/coarising_distill/SKILL.md) (PRD → truth) · [coarising-cloze-worker Skill](skills/coarising_cloze_worker/SKILL.md) (`@cloze` TDD + blind review) · [coarising-extern-integrate Skill](skills/coarising_extern_integrate/SKILL.md) (HTTP/SFTP/MQ outer adapters) · [coarising-saga-monarch Skill](skills/coarising_saga_monarch/SKILL.md) (Saga & Monarch schemas) · [AGY Parallel Workflow](workflows/coarising_cloze_pipeline.py) · [VS Code `.ears` Extension & LSP (`truthsrc lsp-ears`)](editor/ears-vscode/package.json) · `truthsrc mcp` (`v2_compile`, `v2_query_graph`, `v2_tasks`, `v2_context_pack`, `v2_verify`, `v2_view`, `v2_locate`) · `locate-v2` / `scorecard-v2` / `mock-externs-v2` / `atlas-v2` / `event-matrix-v2` / 60-family `scala-cqrs-play-service:2` codegen
 
 ## What it does (v1 & v2)
 
@@ -122,10 +122,9 @@ Scala project with a physically separated handwritten zone.
 - [skills/](skills/) — v1 and v2 SKILL.md packs: query discipline (the DESCRIBE
   model), extract from codebase/data, bootstrap workshop drafts, plus v2
   `coarising_distill`, `coarising_cloze_worker`, and `coarising_saga_monarch`.
-- `truthsrc mcp` exposes 26 v1 read-oriented tools (`describe`, `expand`,
-  `blast_radius`, `lineage`, `anchors`, `orphans`, `consistency_check`, etc.)
-  plus 6 v2 tools (`v2_compile`, `v2_query_graph`, `v2_tasks`, `v2_context_pack`,
-  `v2_verify`, `v2_view`).
+- `truthsrc mcp` exposes 7 pure v2 tools (`v2_compile`, `v2_query_graph`,
+  `v2_tasks`, `v2_context_pack`, `v2_verify`, `v2_view`, `v2_locate`); the 26
+  legacy v1 tools are preserved read-only on `v1-legacy-lts`.
 
 ## Repo map
 

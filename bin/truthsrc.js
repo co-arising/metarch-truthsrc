@@ -34,7 +34,8 @@ Requires Node >=${MIN_NODE_VERSION}. Start with: truthsrc init-v2 my-service --t
   truthsrc compile-v2 (--truth-root <dir> | --structures <dir> --behaviors <dir>) [--out <canonical-v2.json>]
                       [--db <knowledge.sqlite>] [--bindings <dir>] [--specs <dir>] [--solver z3|cvc5]
                       [--bmc-steps <k>] [--no-gap-check] [--no-bilingual-check] [--strict-lineage]
-                      [--strict-extern-protocol] [--out-ac <dir>] [--out-tables <dir>] [--lang zh|en]
+                      [--strict-extern-protocol] [--strict-prd-coverage] [--root <dir>]
+                      [--out-ac <dir>] [--out-tables <dir>] [--out-signoff <dir>] [--lang zh|en]
                       [--format human|json]
                                                            co-arising 2.0 EARS-native compiler + SMT hard gate + projections (exit 2 if blocked)
   truthsrc generate-v2 --in <canonical-v2.json> --out <dir> [--target typescript,scala] [--package <pkg>]
@@ -85,6 +86,9 @@ Requires Node >=${MIN_NODE_VERSION}. Start with: truthsrc init-v2 my-service --t
   truthsrc mock-externs-v2 [--root <dir>] [--canonical <file>] [--fixtures <dir>] [--validate-drift]
                            [--host <ip>] [--port <n>] [--fault none|http-500|malformed|unknown-code]
                                                            standalone mock externs HTTP server & independent counterparty fixture drift validator
+  truthsrc locate-v2 --file <path[:line]> [--line <N>] [--root <dir>] [--db <knowledge.sqlite>]
+                     [--canonical <canonical-v2.json>] [--refresh-index] [--format human|json]
+                                                           bidirectional source-line locator (any code file:line -> Knowledge Node + truth/ file:line, or truth/ -> code)
   truthsrc lsp-ears                                        LSP 3.17 stdio server for .ears (live diagnostics, go-to-definition, hover)
   truthsrc export-capabilities [--out <file>]              export single-source-of-truth capabilities.lock JSON
   truthsrc mcp                                             MCP stdio server exposing co-arising 2.0 tools over JSON-RPC 2.0
@@ -309,6 +313,14 @@ switch (cmd) {
         process.once('SIGINT', shutdown);
         process.once('SIGTERM', shutdown);
       }
+    } catch (error) { die(`[FAIL] ${error.message}`); }
+    break;
+  }
+  case 'locate-v2': {
+    try {
+      const { locateV2Cli, renderLocateV2Human } = await import('../lib/v2/cli.mjs');
+      const result = locateV2Cli(process.argv.slice(3));
+      console.log(result.format === 'human' ? renderLocateV2Human(result) : JSON.stringify(result, null, 2));
     } catch (error) { die(`[FAIL] ${error.message}`); }
     break;
   }

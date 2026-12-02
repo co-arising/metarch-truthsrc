@@ -123,6 +123,40 @@ externContracts:
 
 > **Next Step for Outer Integration**: Hand off all `externContracts[].protocol` items to **`coarising-extern-integrate`** to author independent `governance/counterparty-fixtures/*.yaml`, check 0 drift with `truthsrc mock-externs-v2 --root . --validate-drift`, run `*ConnectorProtocolTckSpec` + `OuterAdapterWiringTckSpec`, and upgrade `verification.tier`.
 
+### 1.3 `prdRequirements` & `prdRefs` (Bidirectional PRD ↔ Truth Coverage → `signoff/prd-coverage.md`)
+
+When distilling from a raw PRD (`docs/prd.md`), declare a `prdRequirements` manifest in `structures/*.yaml` and attach `prdRefs: [REQ-...]` on every `useCases[]`, `stories[]` (or `waivePrdRef: technical-prerequisite|compliance-derived`), and optional `readModels[]` / `eventFlow.hotspots[]`:
+
+```yaml
+prdRequirements:
+  sourceFile: docs/prd.md
+  sourceSha256: "<sha256-of-docs-prd-md>"   # Auto-flags V2_PRD_SOURCE_DRIFT if docs/prd.md changes
+  nonRequirementLines:                       # Optional ranges of pure background/glossary text
+    - [1, 8]
+  items:
+    - id: REQ-001
+      section: "2.1 Cash Fund Purchase"
+      summary: "Single purchase amount must be >= 100 CNY and within daily quota."
+      priority: must                         # must | should | out-of-scope
+      disposition: covered                   # covered | deferred | out-of-scope
+      lineRange: [10, 16]                    # Exact 1-based line range in docs/prd.md
+    - id: REQ-002
+      section: "3.4 Mobile Push"
+      summary: "Send app push notification after settlement."
+      priority: should
+      disposition: deferred
+      reason: "Deferred to phase 2 per PM confirmation."
+      lineRange: [40, 44]
+```
+
+**Hard Compiler Gates (`compile-v2 --strict-prd-coverage`)**:
+- `V2_PRD_SOURCE_DRIFT`: `docs/prd.md` is missing or its SHA-256 differs from `sourceSha256`.
+- `V2_PRD_LINE_RANGE_OUT_OF_BOUNDS`: `item.lineRange` falls outside `sourceFile`'s actual line count.
+- `V2_PRD_UNCOVERED_REQUIREMENT`: an item marked `disposition: covered` is referenced by 0 Truth units.
+- `V2_PRD_UNKNOWN_REF`: a `prdRefs` entry points to an undeclared `REQ-*` ID.
+- `V2_PRD_ORPHAN_TRUTH`: a `useCase` or `story` has neither `prdRefs` nor `waivePrdRef`.
+- `signoff/prd-coverage.md` also lists every **unmapped substantive PRD line** so a human reviewer can verify in 10 seconds that no half-sentence was skipped.
+
 ### 1.2 `externContracts[].examples` (Local Validation Predicates → Predicate TCK)
 
 For pure local predicates (no remote `protocol`), declare structured boundary samples to lock generated TCK assertions:

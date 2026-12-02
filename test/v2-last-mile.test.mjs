@@ -174,7 +174,7 @@ test('truthsrc mcp exposes and executes all 5 v2 tools (v2_compile, v2_query_gra
     const byId = new Map(replies.map(r => [r.id, r]));
 
     const toolNames = byId.get(2).result.tools.map(t => t.name);
-    for (const expected of ['v2_compile', 'v2_query_graph', 'v2_tasks', 'v2_context_pack', 'v2_verify', 'v2_view']) {
+    for (const expected of ['v2_compile', 'v2_query_graph', 'v2_tasks', 'v2_context_pack', 'v2_verify', 'v2_view', 'v2_locate']) {
       assert.ok(toolNames.includes(expected), `missing MCP tool ${expected}`);
     }
 

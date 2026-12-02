@@ -228,7 +228,7 @@ test('Single-source-of-truth contract gate passes and capabilities lock contains
 
   const lock = exportCapabilitiesLock(ROOT);
   assert.equal(lock.schemaVersion, 'co-arising.capabilities/v1');
-  assert.equal(lock.mcpTools.total, 6);
+  assert.equal(lock.mcpTools.total, 7);
   assert.equal(lock.runtimeDependencies, 0);
   assert.ok(lock.cliCommands.includes('export-capabilities'));
   assert.doesNotMatch(JSON.stringify(lock), /\/Users\/|\/home\//u);

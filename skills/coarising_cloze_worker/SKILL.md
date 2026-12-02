@@ -84,11 +84,20 @@ When any verification gate (`verify-v2`) or live HTTP roadshow check (`curl`, Pl
 
 ---
 
-## Final Gate & Live Run
+## Final Gate & Human-Friendly Demo Showcase
 
-Once `truthsrc tasks-v2 --root . --format json` shows `pending=0, stale=0, unverified=0, greenNeedsReview=0`, run the full `domain / application / interfaces` + Onion DIP + coverage gate, export the offline workbench, and boot the runnable HTTP service:
+Once `truthsrc tasks-v2 --root . --format json` shows `pending=0, stale=0, unverified=0, greenNeedsReview=0`, run the full verification & executive showcase pipeline, then present a **plain-language 5-Item Demo Card** so even a first-time / non-technical stakeholder can open and verify every claim without reading raw logs:
+
 ```bash
 truthsrc check-v2 --root . --strict --format human
 truthsrc view-v2 --root . --out workshop.html
-node handwritten/server.ts   # GET /health + /api/v1/<context>/...
+truthsrc scorecard-v2 --root . --format human
+truthsrc locate-v2 --root . --file <any-generated-or-handwritten-file> --line <N> --format human
 ```
+
+Always hand the user these 5 concrete visual/auditable deliverables in your final summary:
+1. **`workshop.html`** — double-click offline visual workbench (interactive knowledge graph ↔ 5-layer Onion code ↔ locked tests ↔ `verify-v2` / Mutation / DIP / Blind-Review evidence panel);
+2. **`signoff/atlas.html` & `signoff/prd-coverage.md`** — 11 interactive architecture diagrams + PRD ↔ Truth bidirectional coverage & unmapped-line spot check;
+3. **`scorecard-v2` 4-KPI Summary** — generated code ratio, 100% CI test execution, 100% aggregate axiom coverage, and handwritten Scoverage + Mutation kill rate;
+4. **Live `locate-v2` / `v2_locate` Reverse-Trace Demo** — show 1 generated rule line + 1 handwritten `@cloze` line resolving straight to Knowledge Node + exact `truth/` file & line range;
+5. **Live HTTP Smoke Proof** — `GET /health` (`200`), unauthenticated (`401`), wrong role (`403`), invalid payload (`400`), and authorized happy path (`200`), via `node handwritten/server.ts` or staged Play JVM.
