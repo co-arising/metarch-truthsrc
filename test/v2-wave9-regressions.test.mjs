@@ -1545,3 +1545,156 @@ describe('Ring 5 regression probe: init-v2 scala-cqrs-play-service-v2 starter in
     }
   });
 });
+
+describe('Ring 5 Phase-1 tunnel elimination probes (T01, T03, T04, T11, T13)', () => {
+  test('T01: scala-type-system.mjs consistently resolves ExactType, ValueObject, containers, and fallbacks', async () => {
+    const {
+      buildNominalIndex,
+      defaultScalaExpr,
+      isNominalRecord,
+      scalaTypeOf,
+      toV1TypeTree,
+      typeUsesNominal,
+    } = await import('../lib/v2/codegen/scala-type-system.mjs');
+    const canonical = {
+      structures: {
+        exactTypes: [{ name: 'Money', form: 'decimal', scale: 2 }],
+        valueObjects: [{ name: 'LineItem', fields: [{ name: 'amount', resolvedType: { kind: 'record', typeName: 'Money' } }] }],
+      },
+    };
+    const idx = buildNominalIndex(canonical);
+    const moneyRt = { kind: 'record', typeName: 'Money' };
+    const voRt = { kind: 'record', typeName: 'LineItem' };
+    const seqVoRt = { kind: 'sequence', element: voRt };
+    const unknownRt = { kind: 'record', typeName: 'UnregisteredId' };
+
+    assert.equal(isNominalRecord(moneyRt, idx), true);
+    assert.equal(isNominalRecord(unknownRt, idx), false);
+    assert.equal(typeUsesNominal(seqVoRt, idx), true);
+    assert.equal(scalaTypeOf(seqVoRt, idx), 'Vector[LineItem]');
+    assert.equal(scalaTypeOf(unknownRt, idx), 'String');
+    assert.equal(defaultScalaExpr(moneyRt, idx), 'Money.Zero');
+    assert.equal(defaultScalaExpr(voRt, idx), 'LineItem(Money.Zero)');
+    assert.deepEqual(toV1TypeTree(moneyRt, 'billing', idx), { form: 'nominal', context: 'billing', name: 'Money' });
+    assert.deepEqual(toV1TypeTree(unknownRt, 'billing', idx), { form: 'primitive', name: 'string' });
+  });
+
+  test('T03: structure-loader always includes "state" in aggregate aliases even when YAML declares custom aliases', async () => {
+    const { loadV2Structures } = await import('../lib/v2/structure-loader.mjs');
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ring5-t03-aliases-'));
+    try {
+      fs.writeFileSync(
+        path.join(tmpDir, 'wallet.yaml'),
+        [
+          'system: demo',
+          'context: billing',
+          'aggregates:',
+          '  - name: Wallet',
+          '    aliases: [bal]',
+          '    stateFields:',
+          '      - balance: Int = 0',
+          '    commands:',
+          '      - name: Credit',
+          '        parameters:',
+          '          - amount: Int',
+          '        produces: [Credited]',
+          '    events:',
+          '      - name: Credited',
+          '        fields:',
+          '          - amount: Int',
+        ].join('\n'),
+        'utf8',
+      );
+      const loaded = loadV2Structures(tmpDir);
+      assert.equal(loaded.diagnostics.filter(d => d.severity === 'error').length, 0);
+      const agg = loaded.structures.aggregates.find(a => a.name === 'Wallet');
+      assert.ok(agg, 'Wallet aggregate must be loaded');
+      assert.ok(agg.aliases.includes('state'), `expected "state" in normalized aliases, got ${JSON.stringify(agg.aliases)}`);
+      assert.ok(agg.aliases.includes('bal'), `expected custom "bal" alias preserved, got ${JSON.stringify(agg.aliases)}`);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  test('T04: scala-framework-filter.mjs distinguishes Play/Akka/Javax imports consistently', async () => {
+    const { hasSbtFrameworkImport } = await import('../lib/v2/scala-framework-filter.mjs');
+    assert.equal(hasSbtFrameworkImport('import javax.inject.Inject\nclass Foo @Inject()()'), true);
+    assert.equal(hasSbtFrameworkImport('import javax.inject.Inject\nclass Foo @Inject()()', { allowJavaxInject: true }), false);
+    assert.equal(hasSbtFrameworkImport('import play.api.mvc._\nclass Bar'), true);
+    assert.equal(hasSbtFrameworkImport('import play.api.mvc._\nclass Bar', { allowJavaxInject: true }), true);
+    assert.equal(hasSbtFrameworkImport('package demo.domain\nfinal case class Pure(x: Long)'), false);
+  });
+
+  test('T11: mergeCanonicalsForBc deduplicates identical roles/materializedViews and fails closed on conflicts', async () => {
+    const { mergeCanonicalsForBc } = await import('../generators/scala-cqrs-play-service-v2/generate.mjs');
+    const baseA = {
+      system: 'sys',
+      context: 'bc',
+      subdomain: 'subA',
+      structures: {
+        roles: [{ name: 'Customer', kind: 'human', scope: 'tenant' }],
+      },
+      readside: {
+        materializedViews: [{ name: 'PlanView', table: 'plan_view', storage: 'postgres' }],
+      },
+      behaviors: [],
+      clozeSlots: [],
+      eventFolds: [],
+    };
+    const identicalB = {
+      ...baseA,
+      subdomain: 'subB',
+    };
+    const mergedOk = mergeCanonicalsForBc([baseA, identicalB], { bcName: 'bc' });
+    assert.equal(mergedOk.mergedCanonical.structures.roles.length, 1);
+    assert.equal(mergedOk.mergedCanonical.readside.materializedViews.length, 1);
+
+    const conflictingRoleB = {
+      ...baseA,
+      subdomain: 'subB',
+      structures: {
+        roles: [{ name: 'Customer', kind: 'system', scope: 'global' }],
+      },
+    };
+    assert.throws(
+      () => mergeCanonicalsForBc([baseA, conflictingRoleB], { bcName: 'bc' }),
+      /BC_MERGE_CONFLICT: conflicting role "Customer"/u,
+    );
+
+    const conflictingViewB = {
+      ...baseA,
+      subdomain: 'subB',
+      readside: {
+        materializedViews: [{ name: 'PlanView', table: 'other_table', storage: 'postgres' }],
+      },
+    };
+    assert.throws(
+      () => mergeCanonicalsForBc([baseA, conflictingViewB], { bcName: 'bc' }),
+      /BC_MERGE_CONFLICT: conflicting materializedView "PlanView"/u,
+    );
+  });
+
+  test('T13: runV2VerifyGate reports mutationCheck skipped/failed explicitly when upstream checks fail', async () => {
+    const { initV2Project } = await import('../lib/v2/init-v2.mjs');
+    const { runV2VerifyGate } = await import('../lib/v2/verify-gate.mjs');
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ring5-t13-mut-skip-'));
+    try {
+      initV2Project({ targetDir: tmpDir, targets: ['typescript'], initHooks: false });
+      // Intentionally break locked test manifest so upstream check fails
+      const manifestPath = path.join(tmpDir, 'generated-tests/manifest.sha256.json');
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+      const firstEntry = manifest.files[0];
+      assert.ok(firstEntry?.path, 'expected at least one locked test entry in manifest');
+      fs.appendFileSync(path.join(path.dirname(manifestPath), firstEntry.path), '\n// tampered\n', 'utf8');
+
+      const res = runV2VerifyGate({ rootDir: tmpDir, targets: ['typescript'], mutationGate: true });
+      assert.equal(res.passed, false);
+      assert.equal(res.mutationCheck.enabled, true, 'mutationCheck must report enabled=true when requested');
+      assert.equal(res.mutationCheck.skipped, true, 'mutationCheck must report skipped=true on upstream fail');
+      assert.equal(res.mutationCheck.skipReason, 'UPSTREAM_CHECK_FAILED');
+      assert.equal(res.mutationCheck.passed, false, 'mutationCheck must not claim passed=true when skipped');
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});

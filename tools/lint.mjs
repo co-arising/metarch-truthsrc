@@ -186,6 +186,35 @@ for (const rel of files) {
     if (rel.startsWith('lib/v2/') && !isComment && FORBIDDEN_ORPHAN_HANDWRITTEN_APP.test(trimmed)) {
       report(rel, lineNo, 'arch/no-orphan-handwritten-app-path', 'handwrittenFiles entries must target handwritten/scala/... rather than orphan app/...');
     }
+
+    // Phase 1 T01 single-source gate: forbid duplicate Scala type/nominal index helpers outside scala-type-system.mjs.
+    if (
+      rel.startsWith('lib/v2/') &&
+      rel !== 'lib/v2/codegen/scala-type-system.mjs' &&
+      !isComment &&
+      /^function\s+(?:buildNominalIndex|defaultScalaExpr|toV1TypeTree)\s*\(/u.test(trimmed)
+    ) {
+      report(rel, lineNo, 'arch/single-source-scala-types', 'import Scala type helpers from lib/v2/codegen/scala-type-system.mjs instead of duplicating (T01)');
+    }
+
+    // Phase 1 T04 single-source gate: forbid duplicate SBT_FRAMEWORK_IMPORT_RE outside scala-framework-filter.mjs.
+    if (
+      rel.startsWith('lib/v2/') &&
+      rel !== 'lib/v2/scala-framework-filter.mjs' &&
+      !isComment &&
+      /^const\s+SBT_FRAMEWORK_IMPORT_RE/u.test(trimmed)
+    ) {
+      report(rel, lineNo, 'arch/single-source-framework-filter', 'import framework import filters from lib/v2/scala-framework-filter.mjs instead of duplicating (T04)');
+    }
+
+    // Phase 1 T11 fail-closed gate: forbid silent-drop dedupBy in BC monolith packaging.
+    if (
+      rel === 'generators/scala-cqrs-play-service-v2/generate.mjs' &&
+      !isComment &&
+      /^function\s+dedupBy\s*\(/u.test(trimmed)
+    ) {
+      report(rel, lineNo, 'arch/no-silent-bc-merge-dedup', 'mergeCanonicalsForBc must use dedupStructuralChecked so conflicting definitions fail closed (T11)');
+    }
   });
 }
 
