@@ -6,21 +6,22 @@
 
 ## 1. External Protocol Contracts & Local Predicate Examples (`externContracts[]`)
 
-> **Uncertainty Warning (L3)**: NEVER fabricate `protocol` endpoints, service codes, XML/JSON wire fields, or `outcomeMapping` codes. Populate `protocol` ONLY from authoritative API docs, legacy code anchors, or explicit human answers; otherwise omit `protocol` and log a blocking hotspot until confirmed.
+> **Uncertainty Warning (L3)**: NEVER fabricate `protocol` endpoints, service codes, XML/JSON wire fields, MQ channels/DLQs, or `outcomeMapping` codes. Populate `protocol` ONLY from authoritative API/MQ docs, legacy code anchors, or explicit human answers (see `references/discovery_and_uncertainty.md` §3.1); otherwise omit `protocol` and log a blocking hotspot until confirmed. Once counterparty specs are ready for independent fixtures, drift checking, or sandbox probing, hand off to **`coarising-extern-integrate`**.
 
 ### 1.1 `externContracts[].protocol` (HTTP / SFTP / MQ Wire Contract → Connector TCK)
 
-Drives connector `@cloze` context packs, HOCON `service.conf` key checks, and adversarial Connector Protocol TCK generation (line assertions, idempotent-duplicate tolerance, malformed/500/unknown fail-closed tests, and real SFTP stat tests):
+Drives strongly-typed `*ExternPorts`, connector `@cloze` context packs, HOCON `service.conf` key checks, `mock-externs-v2 --validate-drift`, and adversarial Connector Protocol TCK generation (HTTP/XML/JSON, embedded SFTP, and embedded zero-dependency `InMemoryMessageBroker` MQ 6-case TCK):
 
 ```yaml
 externContracts:
-  # HTTP + XML example (structured first-hit outcomeMapping)
+  # 1) HTTP + XML/JSON example (structured first-hit outcomeMapping + strict-extern-protocol metadata)
   - name: eamsPurchaseNotifyAccepted
     ownerPort: PurchasePipelinePort
     params:
       - fileName: String
       - filePath: String
     protocol:
+      description: "Notify EAMS batch gateway (F0100019) that the purchase request file is ready on SFTP."
       transport: http                       # Required: http | sftp | mq
       endpoint:
         urlKey: eams.server.url             # Required: HOCON config key ONLY ([A-Za-z0-9_.-]+); NEVER literal URL/secret!
@@ -28,7 +29,7 @@ externContracts:
         path: /api/notify                   # Optional: relative path
         serviceCode: "F0100019"             # Optional: partner transaction/service code
       wire:
-        format: xml                         # json | xml | file | text
+        format: xml                         # json | xml | file | text | avro | protobuf
         envelope: [serviceCode, channel, channelSerialNumber, transDate, transTime]
         bodyFields: [appSsvFileName, appSsvFilePath]
       outcomeMapping:                       # Ordered first-hit; MUST end with { when: { default: true }, result: unknown|false }
@@ -42,17 +43,21 @@ externContracts:
       idempotencyKey: channelSerialNumber
       timeout: 15s
       retries: { max: 3, backoff: exp }
-      legacyAnchor: "ExternalAPIConstants.java:34"
+      legacyAnchor: "ExternalAPIConstants.java:34"                # Required (or counterpartyDocRef) under --strict-extern-protocol
+      counterpartyDocRef: "counterparty-spec://eams-f0100019-v2"  # Authoritative spec ref (no literal URL/secrets)
+      verification:
+        tier: unverified                    # unverified -> simulated -> counterparty-fixture -> live-probed
 
-  # SFTP example (generates real SSH/SFTP TCK positive/negative file tests)
+  # 2) SFTP example (generates real embedded SSH/SFTP TCK positive/negative file tests)
   - name: ftpRequestFileTransferred
     ownerPort: PurchasePipelinePort
     params:
       - batchNumber: BatchNumber
     protocol:
+      description: "Upload purchase request batch file to counterparty SFTP dropbox."
       transport: sftp
       endpoint:
-        urlKey: ftp.host
+        urlKey: ftp.host                    # Host config key ONLY (port/user/key via runtime config)
       wire:
         format: file
       sftp:
@@ -60,13 +65,63 @@ externContracts:
         remotePath: "purchase/request/{batchNumber}.txt"  # Safe relative path ONLY (no leading "/" or "..")
       timeout: 30s
       retries: { max: 3, backoff: exp }
+      legacyAnchor: "SftpCommand.java:18"
+      verification:
+        tier: unverified
+
+  # 3) MQ / Event-Stream example (generates 6-case InMemoryMessageBroker MQ Protocol TCK)
+  - name: settlementEventPublished
+    ownerPort: SettlementBus
+    params:
+      - eventId: EventId
+      - accountId: String
+    protocol:
+      description: "Publish settlement clearing event to downstream MQ topic with partition-key ordering and DLQ."
+      transport: mq
+      endpoint:
+        urlKey: mq.settlement.bootstrap     # Config key ONLY (never literal kafka:// or amqp:// URL)
+      wire:
+        format: json                        # json | xml | avro | protobuf
+        envelope: [eventId, traceId]
+        bodyFields: [accountId]
+      mq:
+        channel: "settlement.events.v1"     # Logical topic/queue/stream name (never a URL)
+        channelKind: topic                  # topic | queue | stream (default: topic)
+        direction: produce                  # Required: produce | consume | request-reply
+        ordering: partition-key             # partition-key | fifo | none
+        partitionKeyField: accountId
+        delivery: at-least-once             # Required: at-least-once | at-most-once | exactly-once-outbox
+        ack: manual-after-commit            # manual-after-commit | auto | broker-confirm
+        dlq:                                # REQUIRED when direction=consume OR delivery=at-least-once
+          channel: "settlement.events.v1.dlq"
+          maxRedeliveries: 3                # Integer >= 1
+        outbox:                             # Optional transactional outbox linkage
+          tableKey: outbox.settlement
+          aggregateIdField: accountId
+        inbox:                              # Optional idempotent consumer dedup linkage
+          dedupKeyField: eventId
+          ttl: 7d
+      outcomeMapping:
+        - when: { field: ackStatus, eq: "ACKED" }
+          result: true
+        - when: { default: true }
+          result: unknown
+      idempotencyKey: eventId
+      timeout: 5s
+      retries: { max: 3, backoff: exp }
+      counterpartyDocRef: "counterparty-spec://clearing-mq-v1#settlement-events"
+      verification:
+        tier: unverified
 ```
 
-**Hard Compiler Gates**:
-- `V2_EXTERN_PROTOCOL_INVALID` / `V2_EXTERN_PROTOCOL_INVALID_TRANSPORT`: `transport` must be `http | sftp | mq`.
-- `V2_EXTERN_PROTOCOL_MISSING_URL_KEY` / `V2_EXTERN_PROTOCOL_LITERAL_ENDPOINT` / `V2_EXTERN_PROTOCOL_INVALID_URL_KEY`: `endpoint.urlKey` must be a bare HOCON key, never a literal `http://...`, `sftp://...`, or credential containing `@`.
-- `V2_EXTERN_PROTOCOL_INVALID_OUTCOME` / `V2_EXTERN_PROTOCOL_MISSING_DEFAULT`: each arm needs `when: { field, eq|in }` or `{ default: true }` + `result: true|false|unknown`, and non-empty `outcomeMapping` MUST terminate with a `{ default: true }` arm.
-- `V2_EXTERN_PROTOCOL_INVALID_SFTP_OP` / `V2_EXTERN_PROTOCOL_INVALID_SFTP_PATH`: `sftp.op` ∈ `{upload, download, exists}`; `remotePath` cannot start with `/` or contain `..`.
+**Hard Compiler Gates (`compile-v2` & `--strict-extern-protocol`)**:
+- **Transport & Endpoint**: `V2_EXTERN_PROTOCOL_INVALID` / `V2_EXTERN_PROTOCOL_INVALID_TRANSPORT` (`http | sftp | mq`); `V2_EXTERN_PROTOCOL_MISSING_URL_KEY` / `V2_EXTERN_PROTOCOL_LITERAL_ENDPOINT` / `V2_EXTERN_PROTOCOL_INVALID_URL_KEY` (bare HOCON key only — never `http://`, `sftp://`, `kafka://`, `amqp://`, or `@`).
+- **Outcome Mapping**: `V2_EXTERN_PROTOCOL_INVALID_OUTCOME` / `V2_EXTERN_PROTOCOL_MISSING_DEFAULT` (non-empty `outcomeMapping` MUST terminate with `{ when: { default: true }, result: unknown|false }`).
+- **SFTP**: `V2_EXTERN_PROTOCOL_INVALID_SFTP_OP` (`upload | download | exists`), `V2_EXTERN_PROTOCOL_INVALID_SFTP_PATH` (no leading `/` or `..`).
+- **MQ**: `V2_EXTERN_PROTOCOL_MISSING_MQ_BLOCK` (requires `mq.channel`), `V2_EXTERN_PROTOCOL_INVALID_MQ_DIRECTION`, `V2_EXTERN_PROTOCOL_INVALID_MQ_DELIVERY`, `V2_EXTERN_PROTOCOL_MISSING_MQ_DLQ` (required whenever `direction: consume` or `delivery: at-least-once`).
+- **Strict Grounding & Evidence (`--strict-extern-protocol`)**: `V2_EXTERN_PROTOCOL_DESCRIPTION_MISSING` (`protocol.description` required), `V2_EXTERN_PROTOCOL_ANCHOR_REQUIRED` (`legacyAnchor` or `counterpartyDocRef` required), `V2_EXTERN_PROTOCOL_LIVE_EVIDENCE_INVALID` (`live-probed` requires redacted non-secret `evidenceRef` + human `approvedBy`).
+
+> **Next Step for Outer Integration**: Hand off all `externContracts[].protocol` items to **`coarising-extern-integrate`** to author independent `governance/counterparty-fixtures/*.yaml`, check 0 drift with `truthsrc mock-externs-v2 --root . --validate-drift`, run `*ConnectorProtocolTckSpec` + `OuterAdapterWiringTckSpec`, and upgrade `verification.tier`.
 
 ### 1.2 `externContracts[].examples` (Local Validation Predicates → Predicate TCK)
 

@@ -21,7 +21,7 @@ Use this skill whenever the user hands you a PRD, user story doc, meeting notes,
 | :--- | :--- | :--- |
 | **`references/discovery_and_uncertainty.md`** | **Phase 0 & Phase 3.5** | **L1/L2/L3 Uncertainty Rating & Evidence-Closing Protocol**, Industry/Compliance Scan, 10-Dimension PM-Language PRD Radar, and Monolith vs. Multi-BC Packaging Gate |
 | **`references/structures_and_bindings_schema.md`** | **Phase 1 & Phase 2** | Core YAML schemas for `structures/*.yaml`, `domain-map.yaml`, `bindings/*-{effects,readside,testing}.yaml`, authz PEP contracts, compliance, and complete compiling example |
-| **`references/contracts_and_pipelines.md`** | **Phase 1 & Phase 2** (whenever external APIs, derived ReadModels, secondary queries, pipelines, or multi-slice/batch flows exist) | `externContracts[].{protocol, examples}`, `readModels[].{fields[].examples, queries, cross-agg sourceEvents}`, `stories[].parameters`, `pipelines[].steps`, multi-slice splitting, global `eventFlow` coordinates, and headless batch patterns |
+| **`references/contracts_and_pipelines.md`** | **Phase 1 & Phase 2** (whenever external APIs/SFTP/MQ, derived ReadModels, secondary queries, pipelines, or multi-slice/batch flows exist) | `externContracts[].{protocol (http/sftp/mq, description, anchor, verification), examples}`, `readModels[].{fields[].examples, queries, cross-agg sourceEvents}`, `stories[].parameters`, `pipelines[].steps`, multi-slice splitting, global `eventFlow` coordinates, and headless batch patterns |
 | **`references/ears_v2_grammar.md`** | **Phase 2 & Phase 3** | Exact EARS v2 grammar (`slice`, `story`, `expose ... as`, `succeed-empty`, `keep <boolExpr>`, `WHEN cmd AND`, `post:` rules, Z3/axiom tips) and verified diagnostic codes |
 
 Also inspect any starter files already under `truth/<context>/` (created by `truthsrc init-v2`) to align naming and paths.
@@ -30,7 +30,7 @@ Also inspect any starter files already under `truth/<context>/` (created by `tru
 
 1. **Uncertainty Grounding (Zero Fabrication on High-Uncertainty Items)**:
    - Rate every requirement cluster **L1 (Low)** / **L2 (Medium)** / **L3 (High)** per `references/discovery_and_uncertainty.md` §1.
-   - **L3 High-Uncertainty items** — external wire protocols (`externContracts[].protocol`, service codes, `outcomeMapping`, SFTP paths), derived lookup tables/copies (`readModels[].fields[].examples`), statutory compliance (`compliance`), money/`UNKNOWN` failure semantics, and authz/isolation rules — **MUST NEVER be guessed or fabricated**. Always cross-check authoritative docs/specs/code first; if absent, ask the human to supply source materials or reply directly, and hold an `eventFlow.hotspots` entry (`status: open, blocking: true`) until confirmed.
+   - **L3 High-Uncertainty items** — external wire protocols (`externContracts[].protocol` across **HTTP / SFTP / MQ**: `urlKey`, service codes, `outcomeMapping`, SFTP paths, MQ `channel`/`direction`/`delivery`/`dlq`, plus `description` & `counterpartyDocRef`/`legacyAnchor`), derived lookup tables/copies (`readModels[].fields[].examples`), statutory compliance (`compliance`), money/`UNKNOWN` failure semantics, and authz/isolation rules — **MUST NEVER be guessed or fabricated**. Always cross-check authoritative docs/specs/code first; if absent, ask the human to supply source materials or reply directly (per `references/discovery_and_uncertainty.md` §3.1), and hold an `eventFlow.hotspots` entry (`status: open, blocking: true`) — or stage with `verification: { tier: unverified }` only for confirmed fields — until confirmed. NEVER put literal URLs, IPs, broker endpoints, or secrets in `truth/` (`urlKey` must be a bare config key).
 2. **Orthogonal Separation**: Static nouns, narrative topology, logical `readModels`, and authz PEP contracts go ONLY in `structures/*.yaml` (NEVER `@guard`/`guardExpr` in YAML). Physical storage/materialization and side-effect protocols go ONLY in `bindings/*.yaml`.
 3. **Closed Vocabularies**: Every status string, currency/unit, role, and external predicate MUST be explicitly declared (`enum:`, `units:`, `roles:`, `externContracts:`). Avoid Scala reserved keywords (`V2_RESERVED_IDENTIFIER`).
 4. **Write Model vs. Read Model Discipline**:
@@ -56,7 +56,7 @@ Read **`references/discovery_and_uncertainty.md`** first.
    - Identify stable Problem-Space `subdomain`s (`core | supporting | generic`); for multi-subdomain PRDs sketch `domain-map.yaml`.
    - Sketch `eventFlow.timelines` (pivotal milestones) and record every unresolved PRD contradiction or ungrounded L3 item in `eventFlow.hotspots` (`status: open, blocking: true`).
    - Outline `roles`, `stories`, `useCases`, `journeys`, and `compliance` (regulatory/PII erasure check: if `erasureRequired: true`, enforce `tokenized-pii` instead of raw `pii` in immutable events).
-2. **Run Uncertainty Triage**: group all L2 confirmations and L3 evidence requests (spec docs / lookup tables / direct answers) into one concise plain-language checklist for the user/PM before locking Phase 1.
+2. **Run Uncertainty Triage & External Protocol Inventory**: group all L2 confirmations and L3 evidence requests (including the **HTTP / SFTP / MQ External System Protocol Collection Checklist** in `references/discovery_and_uncertainty.md` §3.1 whenever the PRD integrates with any external system) into one concise plain-language checklist for the user/PM before locking Phase 1.
 
 ### Phase 1 — Orthogonal Write Model, Read Model, Ports & Contracts
 Read **`references/structures_and_bindings_schema.md`** (and **`references/contracts_and_pipelines.md`** whenever external protocols, derived examples, secondary queries, pipelines, or multi-slice splitting apply).
@@ -74,7 +74,7 @@ Read **`references/ears_v2_grammar.md`** before writing any `.ears` file.
    - `bindings/*-testing.yaml` (`co-arising.testing-binding/v2` — layered test harnesses & `parallelTdd.workspaceMode: share`)
 
 ### Phase 3 — Full-Chain Compiler & Z3 Hard-Gate Convergence Loop
-1. Run `v2_compile` (via `truthsrc mcp`) or CLI (ALWAYS pass `--bindings` so readside bindings enter `canonical-v2.json`):
+1. Run `v2_compile` (via `truthsrc mcp`) or CLI (ALWAYS pass `--bindings` so readside bindings enter `canonical-v2.json`; add `--strict-extern-protocol` whenever `externContracts[].protocol` blocks have been grounded with counterparty docs or legacy anchors):
    ```bash
    truthsrc compile-v2 \
      --structures truth/<context>/structures \
@@ -84,6 +84,7 @@ Read **`references/ears_v2_grammar.md`** before writing any `.ears` file.
      --db .truthsrc/knowledge.sqlite \
      --out-signoff signoff \
      --strict-lineage \
+     --strict-extern-protocol \
      --lang zh \
      --format human
    ```
@@ -107,4 +108,4 @@ Before code generation, confirm Monolith (`--packaging monolith`) vs. Multi-BC s
    truthsrc tasks-v2 --root . --format human
    ```
    *(For TypeScript-only projects, use `--target typescript` with matching `emit-tests-v2 --target typescript`.)*
-3. Hand off derived Channel 4B `@cloze` slots to `coarising-cloze-worker` (or `workflows/coarising_cloze_pipeline.py`), then export the visual workbench (`truthsrc view-v2 --root . --out workshop.html`).
+3. Hand off derived Channel 4B `@cloze` slots to `coarising-cloze-worker` (or `workflows/coarising_cloze_pipeline.py`), and whenever any `externContracts[].protocol` (HTTP / SFTP / MQ) exists, hand off outer-adapter verification to **`coarising-extern-integrate`** (author independent `governance/counterparty-fixtures/*.yaml`, verify zero drift via `truthsrc mock-externs-v2 --root . --validate-drift`, run `*ConnectorProtocolTckSpec` & `OuterAdapterWiringTckSpec`, upgrade `verification.tier` from `unverified` → `counterparty-fixture` / `live-probed`, and land under `--strict-extern-protocol`). Finally export the visual workbench (`truthsrc view-v2 --root . --out workshop.html`).

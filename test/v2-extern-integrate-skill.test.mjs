@@ -134,6 +134,26 @@ describe('Issue #6: coarising_extern_integrate skill, protocol metadata & strict
     }
   });
 
+  it('keeps skills/coarising_distill synced with HTTP/SFTP/MQ extern protocol collection and coarising-extern-integrate handoff', () => {
+    const distillDir = join(REPO_ROOT, 'skills', 'coarising_distill');
+    const skillMd = readFileSync(join(distillDir, 'SKILL.md'), 'utf8');
+    const discoveryRef = readFileSync(join(distillDir, 'references', 'discovery_and_uncertainty.md'), 'utf8');
+    const contractsRef = readFileSync(join(distillDir, 'references', 'contracts_and_pipelines.md'), 'utf8');
+
+    assert.ok(skillMd.split('\n').length <= 140, `coarising_distill SKILL.md should stay concise (<= 140 lines)`);
+    assert.match(skillMd, /--strict-extern-protocol/u);
+    assert.match(skillMd, /coarising-extern-integrate/u);
+    assert.match(skillMd, /mock-externs-v2/u);
+    assert.match(discoveryRef, /3\.1 External System Protocol Collection Checklist/u);
+    assert.match(discoveryRef, /transport: mq/u);
+    assert.match(discoveryRef, /counterpartyDocRef/u);
+    assert.match(contractsRef, /transport: mq/u);
+    assert.match(contractsRef, /V2_EXTERN_PROTOCOL_MISSING_MQ_DLQ/u);
+    assert.match(contractsRef, /V2_EXTERN_PROTOCOL_DESCRIPTION_MISSING/u);
+    assert.match(contractsRef, /V2_EXTERN_PROTOCOL_ANCHOR_REQUIRED/u);
+    assert.match(contractsRef, /governance\/counterparty-fixtures/u);
+  });
+
   it('normalizes description, counterpartyDocRef, and valid live-probed verification under --strict-extern-protocol', () => {
     const extra = `      description: "Verify customer KYC approval via external KYC gateway."
       counterpartyDocRef: "counterparty-spec://kyc-v2#approve"
