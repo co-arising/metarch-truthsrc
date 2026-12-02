@@ -86,6 +86,9 @@ Requires Node >=${MIN_NODE_VERSION}. Start with: truthsrc init-v2 my-service --t
   truthsrc mock-externs-v2 [--root <dir>] [--canonical <file>] [--fixtures <dir>] [--validate-drift]
                            [--host <ip>] [--port <n>] [--fault none|http-500|malformed|unknown-code]
                                                            standalone mock externs HTTP server & independent counterparty fixture drift validator
+  truthsrc api-contracts-v2 (--canonical <file> | --root <dir>) [--out-openapi <openapi.json>] [--out-asyncapi <asyncapi.json>]
+                            [--baseline-openapi <prev.json>] [--baseline-asyncapi <prev.json>] [--format human|json]
+                                                           deterministic OpenAPI 3.1 / AsyncAPI 3.0 contract export & breaking-change compatibility gate
   truthsrc locate-v2 --file <path[:line]> [--line <N>] [--root <dir>] [--db <knowledge.sqlite>]
                      [--canonical <canonical-v2.json>] [--refresh-index] [--format human|json]
                                                            bidirectional source-line locator (any code file:line -> Knowledge Node + truth/ file:line, or truth/ -> code)
@@ -313,6 +316,15 @@ switch (cmd) {
         process.once('SIGINT', shutdown);
         process.once('SIGTERM', shutdown);
       }
+    } catch (error) { die(`[FAIL] ${error.message}`); }
+    break;
+  }
+  case 'api-contracts-v2': {
+    try {
+      const { apiContractsV2Cli, renderApiContractsV2Human } = await import('../lib/v2/cli.mjs');
+      const result = apiContractsV2Cli(process.argv.slice(3));
+      console.log(result.format === 'human' ? renderApiContractsV2Human(result) : JSON.stringify(result, null, 2));
+      if (!result.passed) process.exitCode = 2;
     } catch (error) { die(`[FAIL] ${error.message}`); }
     break;
   }
