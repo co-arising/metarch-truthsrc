@@ -54,6 +54,7 @@ describe('G6 Brownfield adopt-v2 & check-v2 --baseline debt ratchet', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'truthsrc-brownfield-'));
     try {
       createLegacyCqrsRepo(tmp);
+      fs.writeFileSync(path.join(tmp, 'build.sbt'), 'name := "legacy-billing"\nscalaVersion := "2.13.14"\n', 'utf8');
 
       // 1. Day-1 adopt-v2 scans app/, registers 3 stage-0-raw files, freezes 4 pre-existing violations
       const adopt = runCli(['adopt-v2', tmp, '--system', 'legacy-billing', '--context', 'orders', '--format', 'json']);
@@ -62,6 +63,10 @@ describe('G6 Brownfield adopt-v2 & check-v2 --baseline debt ratchet', () => {
       assert.equal(adopted.registeredFiles, 3);
       assert.equal(adopted.stage0RawCount, 3);
       assert.equal(adopted.frozenDebtCount, 4);
+      assert.deepEqual(adopted.targets, ['scala-strict']);
+      assert.equal(adopted.sbtMountHint?.length, 3);
+      const projCfg = JSON.parse(fs.readFileSync(path.join(tmp, 'truthsrc.v2.json'), 'utf8'));
+      assert.deepEqual(projCfg.targets, ['scala-strict']);
       assert.ok(fs.existsSync(path.join(tmp, 'truthsrc.v2.json')));
       assert.ok(fs.existsSync(path.join(tmp, 'governance/coverage-manifest.json')));
       assert.ok(fs.existsSync(path.join(tmp, '.truthsrc/baseline.json')));

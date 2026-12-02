@@ -1846,4 +1846,61 @@ describe('Ring 5 G1/G10 CI governance closure & PR evidence pack probes', () => 
     });
     assert.match(txt, /domainMut=100%, hwMut=95%/u);
   });
+
+  test('Ring 5 brownfield probe: Map[K, Int] numeric index comparison emits BigDecimal(getOrElse(k, 0L)) instead of Any', async () => {
+    const { scalaCodegenPlugin } = await import('../lib/v2/codegen/scala.mjs');
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wave9-map-int-'));
+    try {
+      const truthRoot = path.join(tmpDir, 'truth');
+      fs.mkdirSync(path.join(truthRoot, '00-shared'), { recursive: true });
+      fs.mkdirSync(path.join(truthRoot, 'slices/01-bal/domain'), { recursive: true });
+      fs.writeFileSync(path.join(truthRoot, '00-shared/context.struct.yaml'), [
+        'system: demo',
+        'context: bal',
+        'nominalTypes:',
+        '  - CategoryCode',
+      ].join('\n'), 'utf8');
+      fs.writeFileSync(path.join(truthRoot, 'slices/01-bal/bal.agg.yaml'), [
+        'aggregates:',
+        '  - name: Wallet',
+        '    aliases: [wallet, state]',
+        '    stateFields:',
+        '      - buckets: Map[CategoryCode, Int] = []',
+        '    commands:',
+        '      - name: SpendBucket',
+        '        parameters:',
+        '          - cat: CategoryCode',
+        '          - amt: Int',
+        '        produces: [BucketSpent]',
+        '    events:',
+        '      - name: BucketSpent',
+        '        fields:',
+        '          - cat: CategoryCode',
+        '          - amt: Int',
+      ].join('\n'), 'utf8');
+      fs.writeFileSync(path.join(truthRoot, 'slices/01-bal/domain/spend.ears'), [
+        'slice Wallet.SpendBucket',
+        'rules:',
+        '  [INSUFFICIENT] IF amt <= 0 or cat not in wallet.buckets or wallet.buckets[cat] < amt',
+        '                 WHEN SpendBucket',
+        '                 THEN SHALL reject request with INSUFFICIENT',
+        '  [SPENT]        WHILE amt > 0 and cat in wallet.buckets and wallet.buckets[cat] >= amt',
+        '                 WHEN SpendBucket',
+        '                 SHALL emit BucketSpent',
+        '                 post:',
+        '                   wallet.buckets\'[cat] = wallet.buckets[cat] - amt',
+      ].join('\n'), 'utf8');
+      const compiled = compileCanonicalV2({ truthRoot, checkGaps: true });
+      assert.equal(compiled.passed, true, JSON.stringify(compiled.diagnostics));
+      scalaCodegenPlugin.generate(compiled.canonical, { outDir: tmpDir, packageName: 'example.bal' });
+      const behaviorSrc = fs.readFileSync(
+        path.join(tmpDir, 'generated-scaffold/scala/example/bal/WalletBehavior.scala'),
+        'utf8',
+      );
+      assert.doesNotMatch(behaviorSrc, /buckets\.getOrElse\([^,]+,\s*BigDecimal\("0"\)\)/u);
+      assert.match(behaviorSrc, /BigDecimal\(state\.buckets\.getOrElse\(cmd\.cat, 0L\)\)/u);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });
