@@ -65,8 +65,12 @@ Requires Node >=${MIN_NODE_VERSION}. Start with: truthsrc init-v2 my-service --t
                                                            scaffold .claude/settings.json PreToolUse/Stop hooks & .truthsrc/hooks-policy.json
   truthsrc init-v2 <dir> [--system <id>] [--context <id>] [--target typescript,scala] [--package <pkg>] [--force]
                                                            scaffold ready-to-run co-arising 2.0 Onion 5-layer bounded-context project
+  truthsrc adopt-v2 [<dir>] [--root <dir>] [--system <id>] [--context <id>] [--roots <dir1,dir2>]
+                    [--extensions <.scala,.java,.ts>] [--baseline <file>] [--force] [--format human|json]
+                                                           onboard an existing Brownfield CQRS/ES repo (stage-0-raw manifest + initial debt baseline)
   truthsrc check-v2 [--root <dir>] [--project <truthsrc.v2.json>] [--target typescript,scala] [--strict | --no-strict]
-                    [--mutation-gate] [--handwritten-mutation-gate] [--sync] [--skip-coverage] [--scala-classpath <jars>] [--format human|json]
+                    [--mutation-gate] [--handwritten-mutation-gate] [--baseline <file>] [--update-baseline <file>] [--ratchet]
+                    [--sync] [--skip-coverage] [--scala-classpath <jars>] [--format human|json]
                                                            single-command v2 gate: compile-v2 + verify-v2 + audit-coverage-v2 (exit 2 on fail)
   truthsrc tasks-v2 [--root <dir>] [--project <truthsrc.v2.json>] [--next] [--include-done]
                     [--record-review --slot <id> --verdict PASS|FAIL [--reviewer <name>]] [--format human|json]
@@ -244,6 +248,14 @@ switch (cmd) {
     try {
       const { initV2Cli } = await import('../lib/v2/cli.mjs');
       console.log(JSON.stringify(initV2Cli(process.argv.slice(3)), null, 2));
+    } catch (error) { die(`[FAIL] ${error.message}`); }
+    break;
+  }
+  case 'adopt-v2': {
+    try {
+      const { adoptV2Cli, renderAdoptV2Human } = await import('../lib/v2/cli.mjs');
+      const result = adoptV2Cli(process.argv.slice(3));
+      console.log(result.format === 'human' ? renderAdoptV2Human(result) : JSON.stringify(result, null, 2));
     } catch (error) { die(`[FAIL] ${error.message}`); }
     break;
   }
