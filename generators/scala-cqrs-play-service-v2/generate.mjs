@@ -62,18 +62,6 @@ function writeArtifact(outDir, relPath, content, { overwrite = true } = {}) {
   };
 }
 
-function dedupBy(items, keyFn) {
-  const seen = new Set();
-  const out = [];
-  for (const item of items) {
-    const k = keyFn(item);
-    if (seen.has(k)) continue;
-    seen.add(k);
-    out.push(item);
-  }
-  return out;
-}
-
 function stableStructureSignature(item) {
   const stripMeta = v => {
     if (Array.isArray(v)) return v.map(stripMeta);
@@ -195,8 +183,10 @@ export function mergeCanonicalsForBc(canonicals, { bcName, domainMap = null } = 
   const mergedReadside = readsideCandidates.length > 0
     ? {
         ...readsideCandidates[0],
-        materializedViews: dedupBy(
-          readsideCandidates.flatMap(r => r.materializedViews ?? []),
+        materializedViews: dedupStructuralChecked(
+          canonicals,
+          c => c.readside?.materializedViews,
+          'materializedView',
           v => v.name || v.viewName || JSON.stringify(v),
         ),
       }
@@ -205,13 +195,17 @@ export function mergeCanonicalsForBc(canonicals, { bcName, domainMap = null } = 
   const mergedLineage = lineageCandidates.length > 0
     ? {
         ...lineageCandidates[0],
-        dispatches: dedupBy(
-          lineageCandidates.flatMap(l => l.dispatches ?? []),
+        dispatches: dedupStructuralChecked(
+          canonicals,
+          c => c.lineage?.dispatches,
+          'lineageDispatch',
           d => `${d.story || ''}:${d.aggregate || ''}:${d.command || ''}`,
         ),
-        authzMatrix: dedupBy(
-          lineageCandidates.flatMap(l => l.authzMatrix ?? []),
-          a => `${a.operation || a.route || ''}:${a.mode || ''}`,
+        authzMatrix: dedupStructuralChecked(
+          canonicals,
+          c => c.lineage?.authzMatrix,
+          'authzMatrixEntry',
+          a => `${a.operation || a.route || ''}`,
         ),
       }
     : null;
@@ -226,7 +220,12 @@ export function mergeCanonicalsForBc(canonicals, { bcName, domainMap = null } = 
       .update(canonicals.map(c => c.canonicalSha256 || '').join(':'))
       .digest('hex'),
     structures: {
-      roles: dedupBy(canonicals.flatMap(c => c.structures?.roles ?? []), x => (typeof x === 'string' ? x : x.name)),
+      roles: dedupStructuralChecked(
+        canonicals,
+        c => c.structures?.roles,
+        'role',
+        x => (typeof x === 'string' ? x : x.name),
+      ),
       exactTypes: dedupStructuralChecked(canonicals, c => c.structures?.exactTypes, 'exactType', x => x.name),
       valueObjects: dedupStructuralChecked(canonicals, c => c.structures?.valueObjects, 'valueObject', x => x.name),
       readModels: dedupStructuralChecked(canonicals, c => c.structures?.readModels, 'readModel', x => x.name),
