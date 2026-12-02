@@ -90,7 +90,7 @@ test('buildQualityScorecardV2 computes and gates all 4 executive KPIs', () => {
     assert.equal(sc.kpis.aggregateAxiomCoverage.totalDeadlines, 1);
     assert.equal(sc.kpis.handwrittenQuality.handwrittenStatementPct, 90);
     const md = renderQualityScorecardMarkdown(sc);
-    assert.match(md, /Executive Four-KPI Gate Summary/);
+    assert.match(md, /Executive Five-KPI Gate Summary/);
     assert.match(md, /\*\*PASS\*\*/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
