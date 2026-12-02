@@ -66,7 +66,7 @@ Requires Node >=${MIN_NODE_VERSION}. Start with: truthsrc init-v2 my-service --t
   truthsrc init-v2 <dir> [--system <id>] [--context <id>] [--target typescript,scala] [--package <pkg>] [--force]
                                                            scaffold ready-to-run co-arising 2.0 Onion 5-layer bounded-context project
   truthsrc check-v2 [--root <dir>] [--project <truthsrc.v2.json>] [--target typescript,scala] [--strict | --no-strict]
-                    [--sync] [--skip-coverage] [--scala-classpath <jars>] [--format human|json]
+                    [--mutation-gate] [--handwritten-mutation-gate] [--sync] [--skip-coverage] [--scala-classpath <jars>] [--format human|json]
                                                            single-command v2 gate: compile-v2 + verify-v2 + audit-coverage-v2 (exit 2 on fail)
   truthsrc tasks-v2 [--root <dir>] [--project <truthsrc.v2.json>] [--next] [--include-done]
                     [--record-review --slot <id> --verdict PASS|FAIL [--reviewer <name>]] [--format human|json]
@@ -81,8 +81,8 @@ Requires Node >=${MIN_NODE_VERSION}. Start with: truthsrc init-v2 my-service --t
                     [--domain-map <domain-map.yaml>] --out <atlas.html> [--out-dir <diagrams-dir>] [--title <text>]
                                                            export unified offline HTML Atlas viewer covering ALL Problem-Space & Solution-Space diagrams
   truthsrc scorecard-v2 [--root <dir>] [--canonical <file>] [--verify <file>] [--scoverage <xml>] [--junit-dir <dir>]
-                        [--allow-unverified-externs] [--out-json <file>] [--out-md <file>] [--format human|json]
-                                                           compute and gate the 5 executive quality-control & release-readiness KPIs
+                        [--drift <file>] [--require-evidence] [--allow-unverified-externs] [--out-json <file>] [--out-md <file>] [--format human|json]
+                                                           compute and gate the 5 executive quality-control & release-readiness KPIs + PR evidence pack
   truthsrc mock-externs-v2 [--root <dir>] [--canonical <file>] [--fixtures <dir>] [--validate-drift]
                            [--host <ip>] [--port <n>] [--fault none|http-500|malformed|unknown-code]
                                                            standalone mock externs HTTP server & independent counterparty fixture drift validator

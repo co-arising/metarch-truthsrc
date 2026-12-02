@@ -1747,3 +1747,103 @@ describe('Ring 5 Phase-2 single-track & T05 native zero-VO probes', () => {
     assert.equal(families.length, 15, `expected 15 active scala-play families, found ${families.length}`);
   });
 });
+
+describe('Ring 5 G1/G10 CI governance closure & PR evidence pack probes', () => {
+  test('scorecard-v2 --require-evidence fails closed when Scoverage or mutation evidence is missing and renders PR evidence with drift', async () => {
+    const { buildQualityScorecardV2, renderQualityScorecardMarkdown } = await import('../lib/v2/scorecard-v2.mjs');
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'w9-scorecard-ev-'));
+    try {
+      fs.mkdirSync(path.join(tmp, 'truth'), { recursive: true });
+      fs.mkdirSync(path.join(tmp, 'generated-scaffold/scala'), { recursive: true });
+      fs.mkdirSync(path.join(tmp, 'handwritten/scala'), { recursive: true });
+      fs.mkdirSync(path.join(tmp, '.truthsrc'), { recursive: true });
+      fs.writeFileSync(path.join(tmp, 'truth/m.yaml'), 'system: demo\n', 'utf8');
+      fs.writeFileSync(path.join(tmp, 'generated-scaffold/scala/A.scala'), 'object A {\n  val x = 1\n  val y = 2\n  val z = 3\n  val w = 4\n  val q = 5\n  val r = 6\n  val s = 7\n  val t = 8\n  val u = 9\n}\n', 'utf8');
+      fs.writeFileSync(path.join(tmp, 'handwritten/scala/H.scala'), 'object H\n', 'utf8');
+      fs.writeFileSync(path.join(tmp, '.truthsrc/canonical-v2.json'), JSON.stringify({
+        canonicalSha256: 'deadbeef1234',
+        verificationSummary: { behaviorCount: 4, deterministicCount: 3, clozeCount: 1 },
+        structures: { aggregates: [{ name: 'Acc', deadlines: [] }], stories: [], externContracts: [] },
+        behaviors: [{ layer: 'domain', target: 'Acc.Open', rules: [{ id: 'R1' }], axioms: [{ id: 'AX1', kind: 'invariant', canonicalExpr: 'a >= 0' }] }],
+      }), 'utf8');
+
+      const { scorecardV2Cli } = await import('../lib/v2/cli.mjs');
+      const missingRes = scorecardV2Cli(['--root', tmp, '--require-evidence']);
+      assert.equal(missingRes.passed, false);
+      assert.equal(missingRes.kpis.handwrittenQuality.passed, false);
+      assert.ok(missingRes.kpis.handwrittenQuality.issues.some(i => i.includes('Missing handwritten Scoverage')));
+      assert.ok(missingRes.kpis.handwrittenQuality.issues.some(i => i.includes('Missing domain mutation')));
+      assert.ok(missingRes.kpis.handwrittenQuality.issues.some(i => i.includes('Missing handwritten mutation')));
+
+      const verifyPath = path.join(tmp, '.truthsrc/v2-provenance.json');
+      fs.writeFileSync(verifyPath, JSON.stringify({
+        manifestCheck: { passed: true, verifiedFiles: 12 },
+        onionCheck: { passed: true, checkedCount: 20, violations: [] },
+        mutationCheck: {
+          enabled: true,
+          passed: true,
+          scala: { skipped: false, total: 4, killed: 4, killRate: 100 },
+          handwritten: { skipped: false, filesSampled: 1, total: 2, killed: 2, killRate: 100, survived: [] },
+        },
+      }), 'utf8');
+      const scovPath = path.join(tmp, 'scoverage.xml');
+      fs.writeFileSync(scovPath, `<scoverage statement-count="10" statements-invoked="9" statement-rate="90.00" branch-count="2" branches-invoked="2" branch-rate="100.00">
+        <packages><package name="demo"><classes>
+          <class name="demo.H" filename="handwritten/scala/H.scala" statement-count="10" statements-invoked="9" branch-count="2" branches-invoked="2"/>
+        </classes></package></packages></scoverage>`, 'utf8');
+      const driftPath = path.join(tmp, 'drift.json');
+      fs.writeFileSync(driftPath, JSON.stringify({ passed: true, matchedCount: 9, driftCount: 0 }), 'utf8');
+
+      const okRes = buildQualityScorecardV2({
+        rootDir: tmp,
+        verifyFile: verifyPath,
+        scoverageFile: scovPath,
+        driftFile: driftPath,
+        requireEvidence: true,
+      });
+      assert.equal(okRes.passed, true, JSON.stringify(okRes.kpis.handwrittenQuality.issues));
+      const md = renderQualityScorecardMarkdown(okRes);
+      assert.match(md, /## PR Governance Evidence Pack/u);
+      assert.match(md, /Counterparty Fixture Drift.*PASS.*9 matched, 0 drift/u);
+
+      fs.writeFileSync(driftPath, JSON.stringify({ passed: false, matchedCount: 8, driftCount: 1 }), 'utf8');
+      const driftFailRes = buildQualityScorecardV2({
+        rootDir: tmp,
+        verifyFile: verifyPath,
+        scoverageFile: scovPath,
+        driftFile: driftPath,
+        requireEvidence: true,
+      });
+      assert.equal(driftFailRes.passed, false);
+      assert.ok(driftFailRes.kpis.handwrittenQuality.issues.some(i => i.includes('Counterparty fixture drift')));
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  test('check-v2 renderCheckV2Human surfaces domain and handwritten mutation kill rates', async () => {
+    const { renderCheckV2Human } = await import('../lib/v2/check-v2.mjs');
+    const txt = renderCheckV2Human({
+      passed: true,
+      targets: ['scala'],
+      strict: true,
+      compile: {
+        canonicalSha256: 'abcdef0123456789',
+        verificationSummary: { behaviorCount: 10, deterministicCount: 8, clozeCount: 2 },
+      },
+      verify: {
+        manifestCheck: { verifiedFiles: 20 },
+        tsCheck: { specFiles: [] },
+        scalaCheck: { suiteClasses: ['A', 'B'] },
+        mutationCheck: {
+          enabled: true,
+          scala: { skipped: false, killRate: 100 },
+          handwritten: { skipped: false, killRate: 95 },
+        },
+      },
+      coverage: null,
+      sync: null,
+    });
+    assert.match(txt, /domainMut=100%, hwMut=95%/u);
+  });
+});
