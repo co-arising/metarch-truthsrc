@@ -95,7 +95,7 @@ truthsrc scorecard-v2 --root . --format human
 truthsrc locate-v2 --root . --file <any-generated-or-handwritten-file> --line <N> --format human
 ```
 
-Always hand the user these 5 concrete visual/auditable deliverables in your final summary:
+Always hand the user these 5 concrete visual/auditable deliverables in your final summary (in **plain language** — NEVER dump raw tokens like `openHotspots` / `unverifiedExterns` / `narrativeOnlyStories`; explicitly state which features work end-to-end right now, which deferred/unverified features will NOT work yet, and who needs to supply what before production launch):
 1. **`workshop.html`** — double-click offline visual workbench (interactive knowledge graph ↔ 5-layer Onion code ↔ locked tests ↔ `verify-v2` / Mutation / DIP / Blind-Review evidence panel);
 2. **`signoff/atlas.html` & `signoff/prd-coverage.md`** — 11 interactive architecture diagrams + PRD ↔ Truth bidirectional coverage & unmapped-line spot check;
 3. **`scorecard-v2` 4-KPI Summary** — generated code ratio, 100% CI test execution, 100% aggregate axiom coverage, and handwritten Scoverage + Mutation kill rate;

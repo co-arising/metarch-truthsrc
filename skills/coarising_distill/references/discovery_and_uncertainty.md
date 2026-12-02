@@ -29,25 +29,51 @@ Follow this exact 4-step rhythm whenever interviewing a human/PM:
    - Split compound topics! For example, do **NOT** lump PII masking, retention years, data residency, account deletion, and minor consent into one giant question — split into focused atomic choices (`1a` masking/deletion, `1b` retention/region, `1c` minor consent).
    - Show the **progress counter** (`Question 1/6`, `Question 2/6`, …).
    - **Use the host IDE's native multiple-choice tool** (`ask_question` / `AskUserQuestion`) whenever available; in plain chat, format clean `A / B / C` options so the user can reply with a single letter (`A`, `B`, or `默认`).
-3. **Every Question MUST Lead with Concrete Proposals + `(Recommended)` Default**:
+3. **Every Question MUST Lead with Concrete Proposals + `(Recommended)` Default + Explicit Consequences**:
    - State the **1-sentence context from the PRD** (what is already known);
    - State the **1-sentence business risk** (why leaving it vague hurts users or money);
-   - Offer **2–3 concrete options (`A (推荐)`, `B`, `C`)**, where each option explains its exact business consequence in plain language (zero DDD/compiler jargon).
+   - Offer **2–3 concrete options (`A (推荐)`, `B`, `C`)**, where **EACH option explicitly states BOTH its benefit AND the consequence / cost / prerequisite you accept by choosing it** — including what specifically will **NOT work yet** if you choose to defer!
 4. **Always Include a Safe Escape Hatch for External-Team Dependencies (Bucket B)**:
    - Never corner a PM into inventing RocketMQ DLQ names, partner SSO handoff formats, or statutory retention laws on the spot.
-   - Always include an explicit option such as: **`C. 先按安全默认/占位推进并记录为待补材料（hotspot），稍后由对接人/运维补充文档`**.
+   - Always include an explicit option such as: **`C. 先推迟（由外部/法务/运维后续补齐）— 后果：本轮可继续跑通核心主干，但【具体某功能，如泡漫页面免登/真实对端联调】暂不可用，且正式上线前必须由【具体角色】补交文档并过联调门禁，否则发版会被拦截`**.
    - Once answered, persist the provenance immediately in `eventFlow.hotspots` (`status: resolved` or `status: open, blocking: true`) or `compliance.obligations` (`legalSignoff: pending-counsel | approved`).
 
 #### Good vs. Bad Interview Example
 - ❌ **BAD (Essay Wall)**: *"隐私与留存：后台哪些页面可看全号？报名资料、作品、成绩附件、发送记录及备份各留多久、存在哪些地区？注销时哪些删除或匿名化、哪些必须留存？如允许未成年人报名，谁提供同意？"*
-- ✅ **GOOD (Atomic Proposal-First Multiple Choice)**:
+- ✅ **GOOD (Atomic Proposal-First Multiple Choice with Explicit Consequences)**:
   > **问题 1/6 · 账号注销与个人资料（身份证/手机号）处理**
   > - **已有依据**：报名单与成绩 Excel 需包含完整证件号与手机号。
   > - **为什么重要**：如果以后允许考生注销账号，把明文身份证写进不可变订单日志会导致后期无法合规删除。
-  > - **A（推荐）**：敏感证件号/手机号单独存保密库（业务日志只存脱敏引用）；后台默认脱敏显示，仅获授权角色导出成绩 Excel 时看全号；注销时销毁保密库映射（保留匿名化报名统计）。
-  > - **B**：按考试监管要求长期留存不可删除（需法务签字确认留存年限），后台仅导出权限可见全号。
-  > - **C**：先按方案 A 推进设计，具体留存年限与未成年人监护人同意条款记为待法务确认（`pending-counsel`）。
+  > - **A（推荐）**：敏感证件号/手机号单独存保密库（业务日志只存脱敏引用）；后台默认脱敏显示，仅获授权角色导出成绩 Excel 时看全号；注销时销毁保密库映射。**→ 后果/前提**：合规风险最低、支持注销，但需要维护一张独立的保密映射表（由系统自动生成，研发需接入密钥）。
+  > - **B**：按考试监管要求长期留存不可删除，后台仅导出权限可见全号。**→ 后果/前提**：实现更简单，但上线前**必须取得法务书面签字确认法定留存依据**，且不支持考生要求彻底删除历史报名证件号。
+  > - **C（先推迟）**：先按方案 A 推进主干，具体留存年限与未成年人监护人同意条款暂挂起。**→ 推迟后果**：本轮可先跑出可演示主干，但**隐私注销与未成年人校验功能不会在代码里生效，正式上线前必须由法务补确认，否则不能通过上线评审**。
   > *(直接回 A / B / C，或补充你的要求)*
+
+### 1.3 Plain-Language Summary & Zero-Jargon Debt Translation (Mandatory When Reporting to Humans)
+
+> **NEVER dump internal compiler/gate tokens** (`openHotspots`, `unverifiedExterns`, `narrativeOnlyStories`, `blocking=false`, `tier=unverified`, `V2_LINEAGE_*`) raw to a PM or first-time user without explaining **what it means in everyday language, which concrete features will NOT work yet, and who must do what before launch**.
+
+Always translate compiler open-debt summaries using this exact plain-language mapping:
+
+| Internal Metric (Do NOT Dump Raw) | Plain-Language Explanation to the User | Concrete Consequence & Required Action |
+| :--- | :--- | :--- |
+| **`unverifiedExterns` (> 0)** | **「外部接口尚未拿对方文档/样例核对（N 个）」** — 列出具体接口名（如支付通知、泡漫发券） | 本轮核心业务逻辑和模拟测试能正常跑通，但**真实联调时可能因字段/错误码不符报错，且上线门禁默认拦截**；需要**研发/对接人**在联调前补齐对方接口文档或脱敏样例。 |
+| **`narrativeOnlyStories` (> 0)** | **「只记了文字说明、尚未写成可执行规则的功能（N 项）」** — 列出具体业务功能名（如异常退款、泡漫补发） | **这些功能本轮不会生成任何业务代码和测试，跑起来后对应按钮/流程不会工作**；决定本轮先跳过（下一迭代补），还是现在花几分钟补成规则再生成代码。 |
+| **`openHotspots` (> 0)** | **「暂缓拍板的待定事项（N 项）」** — 列出具体业务/法务/运维事项 | 已按你的选择先绕开推进，但**对应边界场景目前仅按默认占位处理**；正式发版前需由对应负责人（法务/运维/产品）拍板补齐。 |
+
+### 1.2 Information-Gap Routing Matrix (5 Archetypes — Right Strategy for the Right Stakeholder)
+
+Different information gaps belong to different owners and require different elicitation strategies (inspired by Spec-Kit `/speckit.clarify`, BMAD specialist lenses, and contract-first SDD). Classify every missing detail into one of these **5 archetypes** before asking the user:
+
+| Gap Archetype | Typical Examples | Who Owns It | Mandatory Elicitation Strategy | Stage-Gate Impact |
+| :--- | :--- | :--- | :--- | :--- |
+| **Type 1 · Business Policy & Edge Cases** | Retry/refund rules, seat-transfer failure UX, upload caps, TOCTOU confirmation | PM / Business Owner | **Progressive 1-by-1 Proposal-First A/B/C** (`(Recommended)` + 1-sentence business trade-off; split compound questions). | Resolves into `.ears` rules + Z3 proof. |
+| **Type 2 · Legal, Privacy & Compliance** | PII masking, retention years, right-to-erasure, data residency, minor guardian consent | PM + Legal Counsel | **2-Step Jurisdiction-First Funnel**:<br>**Step 2a**: Ask **Target Operating Region(s) & User Demographics** first (`China Mainland PIPL` / `EU GDPR` / `US CCPA-COPPA` / `HK-SG` / `Multi-Region` + whether minors are allowed).<br>**Step 2b**: Auto-generate **jurisdiction-calibrated A/B/C compliance proposals** (e.g., PIPL/GDPR `pii-vault` tokenization + guardian consent vs. statutory exam-archive retention), always including **`pending-counsel` escape hatch** so MVP modeling is not blocked. | Stored in `compliance:` (`legalSignoff: pending-counsel \| approved`). |
+| **Type 3 · External Wire Protocols** | Partner HTTP/XML/JSON envelopes, return codes, idempotent duplicates, SSO handoff, SFTP paths, MQ payload schemas | **Engineers / Partner Tech** *(rarely in PRDs!)* | **Do NOT quiz the PM for wire codes.** Switch to **Technical Evidence Intake**: ask the engineer/tech-lead for *any one of*: OpenAPI/WSDL/PDF spec, legacy client source code, anonymized request/response samples, or partner contact. If unavailable now, record only confirmed business-level `params` + `verification: { tier: unverified }` and log a non-blocking follow-up for `coarising-extern-integrate`. | **Phase 1 & inner `@cloze` TDD unblocked**; **Release (`scorecard-v2`) BLOCKED** until upgraded to `counterparty-fixture` / `live-probed`. |
+| **Type 4 · Target Environment & Ops Config** | RocketMQ topic/DLQ/maxRedeliveries, SFTP hosts/keys, SMTP credentials, timeout tuning | DevOps / SRE / Partner Ops | **Strict Config-Key Separation (`urlKey` / `tableKey` only)** — NEVER ask users to paste literal URLs/secrets into `truth/`. Park concrete ops values in runtime config (`service.conf` / env vars) + non-blocking ops handoff note. | Never pollutes `truth/`; verified at deployment/UAT. |
+| **Type 5 · PRD vs. Prototype / Legacy Contradiction** | UI entry moved between PRD text and newer prototype; legacy API differs from new spec | PM / Tech Lead | **Side-by-Side Precedence Choice**: quote both sources briefly, recommend the newer authoritative artifact (`A (Recommended)` vs `B`), and persist the verdict in `eventFlow.hotspots` (`status: resolved`). | Immediately eliminates conflicting assumptions. |
+
+> **Honest Scope Discipline (Zero Narrative-Only Illusion)**: When a user approves a vertical-slice MVP ("run the core 18 `.ears` first and defer side flows"), explicitly mark deferred stories with `status: deferred` in `structures/*.yaml` and `disposition: deferred` in `prdRequirements` so `signoff/prd-coverage.md` honestly separates **Narrative Coverage** from **Z3-Verified Executable `.ears` Coverage** (zero silent `V2_LINEAGE_UNSPECIFIED_STORY` shells).
 
 ---
 

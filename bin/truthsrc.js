@@ -81,8 +81,8 @@ Requires Node >=${MIN_NODE_VERSION}. Start with: truthsrc init-v2 my-service --t
                     [--domain-map <domain-map.yaml>] --out <atlas.html> [--out-dir <diagrams-dir>] [--title <text>]
                                                            export unified offline HTML Atlas viewer covering ALL Problem-Space & Solution-Space diagrams
   truthsrc scorecard-v2 [--root <dir>] [--canonical <file>] [--verify <file>] [--scoverage <xml>] [--junit-dir <dir>]
-                        [--out-json <file>] [--out-md <file>] [--format human|json]
-                                                           compute and gate the 4 executive quality-control KPIs
+                        [--allow-unverified-externs] [--out-json <file>] [--out-md <file>] [--format human|json]
+                                                           compute and gate the 5 executive quality-control & release-readiness KPIs
   truthsrc mock-externs-v2 [--root <dir>] [--canonical <file>] [--fixtures <dir>] [--validate-drift]
                            [--host <ip>] [--port <n>] [--fault none|http-500|malformed|unknown-code]
                                                            standalone mock externs HTTP server & independent counterparty fixture drift validator

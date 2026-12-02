@@ -266,7 +266,7 @@ test('locate-v2 persists SQLite truth_spans/code_spans and traces arbitrary code
   }
 });
 
-test('coarising_distill and coarising_cloze_worker skills include PRD coverage, progressive A/B/C interview UX, and 5-item demo showcase', () => {
+test('coarising_distill and coarising_cloze_worker skills include PRD coverage, 5-archetype gap routing, jurisdiction-first legal funnel, and 5-item demo showcase', () => {
   const distillMd = readFileSync(join(REPO_ROOT, 'skills', 'coarising_distill', 'SKILL.md'), 'utf8');
   const discoveryMd = readFileSync(join(REPO_ROOT, 'skills', 'coarising_distill', 'references', 'discovery_and_uncertainty.md'), 'utf8');
   const clozeMd = readFileSync(join(REPO_ROOT, 'skills', 'coarising_cloze_worker', 'SKILL.md'), 'utf8');
@@ -274,11 +274,124 @@ test('coarising_distill and coarising_cloze_worker skills include PRD coverage, 
   assert.ok(clozeMd.split('\n').length <= 140, `coarising_cloze_worker SKILL.md must stay <= 140 lines (got ${clozeMd.split('\n').length})`);
   assert.match(distillMd, /signoff\/prd-coverage\.md/u);
   assert.match(distillMd, /--strict-prd-coverage/u);
-  assert.match(distillMd, /Progressive Multiple-Choice Interview/u);
+  assert.match(distillMd, /5-Archetype Gap Matrix/u);
+  assert.match(distillMd, /Jurisdiction-First/u);
   assert.match(distillMd, /NEVER dump a wall of open-ended/u);
   assert.match(discoveryMd, /1\.1 Progressive Proposal-First Interview Protocol/u);
-  assert.match(discoveryMd, /Ask 1 Atomic Decision at a Time/u);
+  assert.match(discoveryMd, /1\.2 Information-Gap Routing Matrix/u);
+  assert.match(discoveryMd, /1\.3 Plain-Language Summary & Zero-Jargon Debt Translation/u);
+  assert.match(discoveryMd, /2-Step Jurisdiction-First Funnel/u);
+  assert.match(discoveryMd, /Technical Evidence Intake/u);
+  assert.match(clozeMd, /plain language/u);
   assert.match(clozeMd, /workshop\.html/u);
   assert.match(clozeMd, /scorecard-v2/u);
   assert.match(clozeMd, /locate-v2/u);
+});
+
+test('Ring 5 anti-fake-green gates: dual-metric PRD coverage, V2_LINEAGE_UNSPECIFIED_STORY, openDebt, and scorecard-v2 releaseReadiness', async () => {
+  const { buildQualityScorecardV2, renderQualityScorecardMarkdown } = await import('../lib/v2/scorecard-v2.mjs');
+  const prdText = [
+    '# Exam PRD',
+    '',
+    'Candidates can deposit exam fees into their wallet.',
+    'Refunds after triple-UNKNOWN timeout are handled manually.',
+  ].join('\n') + '\n';
+
+  const fixture = buildPrdFixture({
+    prdText,
+    prdRequirementsYaml: `prdRequirements:
+  sourceFile: docs/prd.md
+  sourceSha256: "__SHA__"
+  items:
+    - id: REQ-001
+      section: "Deposit"
+      summary: "Deposit exam fee"
+      disposition: covered
+      lineRange: [3, 3]
+    - id: REQ-002
+      section: "ManualRefund"
+      summary: "Manual refund after triple UNKNOWN"
+      disposition: covered
+      lineRange: [4, 4]
+externContracts:
+  - name: gatewayNotify
+    ownerPort: WalletApi
+    params:
+      - walletId: String
+    protocol:
+      description: "Notify external payment gateway"
+      transport: http
+      endpoint:
+        urlKey: gateway.url
+      outcomeMapping:
+        - when: { field: code, eq: "0" }
+          result: true
+        - when: { default: true }
+          result: unknown
+      counterpartyDocRef: "counterparty-spec://gw-v1"
+      verification:
+        tier: unverified`,
+    storyPrdRefs: '    prdRefs: [REQ-001, REQ-002]',
+    useCasePrdRefs: '    prdRefs: [REQ-001]',
+  });
+
+  // Add a second narrative-only story mapped exclusively to REQ-002 (no dispatches, no .ears!)
+  const yamlPath = join(fixture.structsDir, 'core.yaml');
+  const updatedYaml = readFileSync(yamlPath, 'utf8')
+    .replace('    prdRefs: [REQ-001, REQ-002]', '    prdRefs: [REQ-001]')
+    + `  - name: ManualRefundStory
+    role: Customer
+    goal: Handle manual refund
+    prdRefs: [REQ-002]
+`;
+  writeFileSync(yamlPath, updatedYaml, 'utf8');
+
+  try {
+    const canPath = join(fixture.root, '.truthsrc', 'canonical-v2.json');
+    const res = compileCanonicalV2({
+      structuresDir: fixture.structsDir,
+      specsPath: fixture.behsDir,
+      outFile: canPath,
+      outSignoffDir: fixture.signoffDir,
+      projectRoot: fixture.root,
+      strictPrdCoverage: true,
+      checkBilingual: false,
+    });
+    assert.equal(res.passed, true, `Phase 1 compile should pass with honest warnings, got: ${JSON.stringify(res.diagnostics)}`);
+
+    // 1. V2_LINEAGE_UNSPECIFIED_STORY & V2_PRD_NARRATIVE_ONLY warnings surfaced loudly
+    const codes = new Set(res.diagnostics.map(d => d.code));
+    assert.ok(codes.has('V2_LINEAGE_UNSPECIFIED_STORY'), `expected V2_LINEAGE_UNSPECIFIED_STORY in ${[...codes]}`);
+    assert.ok(codes.has('V2_PRD_NARRATIVE_ONLY'), `expected V2_PRD_NARRATIVE_ONLY in ${[...codes]}`);
+
+    // 2. Dual-metric PRD coverage catches shallow narrative-only shell (100% narrative vs 50% executable!)
+    assert.equal(res.canonical.prdCoverage.forwardCoveragePct, 100);
+    assert.equal(res.canonical.prdCoverage.executableCoveragePct, 50);
+    assert.deepEqual(res.canonical.prdCoverage.narrativeOnlyIds, ['REQ-002']);
+
+    // 3. Honest openDebt surfaced on compile result & signoff/prd-coverage.md
+    assert.equal(res.openDebt.unverifiedExterns.length, 1);
+    assert.equal(res.openDebt.unverifiedExterns[0].name, 'gatewayNotify');
+    assert.ok(res.openDebt.narrativeOnlyStories.includes('ManualRefundStory'));
+
+    const covMd = readFileSync(join(fixture.signoffDir, 'prd-coverage.md'), 'utf8');
+    assert.match(covMd, /Executable Behavior Coverage/u);
+    assert.match(covMd, /1\/2 \(50%\)/u);
+    assert.match(covMd, /NARRATIVE-ONLY/u);
+    assert.match(covMd, /Honest Open-Debt & Release Readiness Ledger/u);
+
+    // 4. scorecard-v2 KPI-5 blocks release on unverifiedExterns & narrativeOnlyStories
+    const scStrict = buildQualityScorecardV2({ rootDir: fixture.root, canonicalFile: canPath });
+    assert.equal(scStrict.kpis.releaseReadiness.passed, false);
+    assert.equal(scStrict.kpis.releaseReadiness.unverifiedExterns.length, 1);
+    assert.ok(scStrict.kpis.releaseReadiness.narrativeOnlyStories.includes('ManualRefundStory'));
+    assert.match(renderQualityScorecardMarkdown(scStrict), /5\. Release Readiness/u);
+
+    // Passing allowUnverifiedExterns waives only unverified externs (narrativeOnlyStories still flags unless deferred)
+    const scDemo = buildQualityScorecardV2({ rootDir: fixture.root, canonicalFile: canPath, allowUnverifiedExterns: true });
+    assert.equal(scDemo.kpis.releaseReadiness.allowUnverifiedExterns, true);
+    assert.ok(!scDemo.kpis.releaseReadiness.issues.some(i => i.includes('tier=unverified')));
+  } finally {
+    rmSync(fixture.root, { recursive: true, force: true });
+  }
 });
