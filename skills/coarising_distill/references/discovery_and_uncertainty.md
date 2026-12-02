@@ -14,14 +14,40 @@ Before writing YAML or EARS for any PRD section, classify every truth item into 
 | **L2 — Medium** | PRD is silent or brief, but safe industry defaults exist that only require PM confirmation | Batch vs. individual granularity, deadline/auto-trigger behavior, policy version snapshot freeze, stream vs. batch refresh cadence, standard role visibility, multi-slice file split | Propose concrete plain-language options (with a recommended default) via the PM Radar below; encode after confirmation. |
 | **L3 — High** | **Zero-guesswork zone**: inventing values causes silent runtime bugs, protocol mismatch, legal violations, or financial loss | 1. **External wire protocols (HTTP / SFTP / MQ)** (`externContracts[].protocol`: `description`, bare config `urlKey` [NEVER literal URL/secret], `counterpartyDocRef`/`legacyAnchor`, HTTP service codes / XML-JSON envelopes / `outcomeMapping` + mandatory `default: unknown\|false`, SFTP `op` & relative `remotePath`, MQ `channel`/`direction`/`ordering`/`delivery`/`ack`/`dlq`/`outbox`/`inbox`, `idempotencyKey`, timeouts/retries)<br>2. **Derived rules & reference dictionaries** (`readModels[].fields[].examples`, `externContracts[].examples`: bank/error code lookup tables, user-facing error copy, rounding/pricing formulas, legacy quirks)<br>3. **Statutory compliance & privacy** (`compliance`: `erasureRequired`, `piiStrategy`, `dataResidency`, retention years, `legalSignoff`)<br>4. **Irreversible money / `UNKNOWN` & failure semantics** (manual-intervention dead-end vs. bubble-up fail, retry vs. reconcile, compensation red lines)<br>5. **Authorization & isolation boundaries** (`authz`, `rowScope`, org-tree `external-pdp`, `requiresEntitlement`, maker-checker / SoD)<br>6. **Unresolved PRD contradictions or Z3 A/B Clarification Cards** | **MUST close with grounded evidence BEFORE locking truth:**<br>1. **Search / cross-check first**: inspect workspace API specs, OpenAPI/WSDL/XML/MQ docs, reference-data seed files, legal policies, or legacy source code (attach `counterpartyDocRef` or `legacyAnchor` `file:line`).<br>2. **If no authoritative material exists**: STOP and ask the human via §3.1 below to **either supply the counterparty spec/table OR reply directly with the definite rule**.<br>3. **Until confirmed**: record an explicit `eventFlow.hotspots` item with `status: open, blocking: true` so the compiler blocks premature codegen (or stage confirmed-only fields with `verification: { tier: unverified }` and hand off to `coarising-extern-integrate` once counterparty docs arrive). **NEVER** invent fake `protocol` blocks, literal endpoints, fake error messages, or guessed `outcomeMapping` codes. |
 
-### How to Request Missing L3 Evidence from the Human
+### 1.1 Progressive Proposal-First Interview Protocol (逐题提案式选择题协议 — Mandatory UX Contract)
 
-Group all missing L3 items into one concise checklist (plain language, no compiler jargon):
-1. **State what is uncertain and why it matters** (e.g. *"The PRD mentions notifying EAMS after SFTP upload, but does not specify the service code, XML fields, or which error code means 'already notified'"*).
-2. **Offer two paths to close it**:
-   - **Provide source material** (e.g., interface spec doc, SQL seed / error dictionary, existing repo path), OR
-   - **Reply directly** with the exact answer (or explicitly defer as an open blocking hotspot until the partner confirms).
-3. **Record the provenance**: once answered, persist the decision in `eventFlow.hotspots` (`status: resolved`, `resolution: "<date + source/decision>"`) or `compliance.obligations`.
+> **NEVER dump a 6–10 row table of open-ended, multi-part essay questions on a human.** Even when 9 real blind spots exist, asking 4 sub-questions inside one cell without concrete proposals causes decision fatigue and stalls distillation.
+
+Follow this exact 4-step rhythm whenever interviewing a human/PM:
+
+1. **Start with a 1-Screen Agenda (Count & Buckets Only, No Essay Questions)**:
+   - Briefly tell the user how many items exist, split into two buckets so they know the scope:
+     - **Bucket A — Business/Product Decisions** (items the PM can decide right now by picking A/B/C);
+     - **Bucket B — External Docs / Ops Config Needed** (partner API docs, RocketMQ topic/DLQ config, legal retention tables — items that can be safely parked as `blocking hotspot` / `unverified` until the partner/ops team supplies them).
+   - Offer a fast path upfront: *"We'll go 1–2 quick multiple-choice questions at a time (or reply **'use all recommended defaults for Bucket A and park Bucket B as pending docs'** for a rapid prototype)."*
+2. **Ask 1 Atomic Decision at a Time (Max 2–3 Tightly Related Choices per Turn)**:
+   - Split compound topics! For example, do **NOT** lump PII masking, retention years, data residency, account deletion, and minor consent into one giant question — split into focused atomic choices (`1a` masking/deletion, `1b` retention/region, `1c` minor consent).
+   - Show the **progress counter** (`Question 1/6`, `Question 2/6`, …).
+   - **Use the host IDE's native multiple-choice tool** (`ask_question` / `AskUserQuestion`) whenever available; in plain chat, format clean `A / B / C` options so the user can reply with a single letter (`A`, `B`, or `默认`).
+3. **Every Question MUST Lead with Concrete Proposals + `(Recommended)` Default**:
+   - State the **1-sentence context from the PRD** (what is already known);
+   - State the **1-sentence business risk** (why leaving it vague hurts users or money);
+   - Offer **2–3 concrete options (`A (推荐)`, `B`, `C`)**, where each option explains its exact business consequence in plain language (zero DDD/compiler jargon).
+4. **Always Include a Safe Escape Hatch for External-Team Dependencies (Bucket B)**:
+   - Never corner a PM into inventing RocketMQ DLQ names, partner SSO handoff formats, or statutory retention laws on the spot.
+   - Always include an explicit option such as: **`C. 先按安全默认/占位推进并记录为待补材料（hotspot），稍后由对接人/运维补充文档`**.
+   - Once answered, persist the provenance immediately in `eventFlow.hotspots` (`status: resolved` or `status: open, blocking: true`) or `compliance.obligations` (`legalSignoff: pending-counsel | approved`).
+
+#### Good vs. Bad Interview Example
+- ❌ **BAD (Essay Wall)**: *"隐私与留存：后台哪些页面可看全号？报名资料、作品、成绩附件、发送记录及备份各留多久、存在哪些地区？注销时哪些删除或匿名化、哪些必须留存？如允许未成年人报名，谁提供同意？"*
+- ✅ **GOOD (Atomic Proposal-First Multiple Choice)**:
+  > **问题 1/6 · 账号注销与个人资料（身份证/手机号）处理**
+  > - **已有依据**：报名单与成绩 Excel 需包含完整证件号与手机号。
+  > - **为什么重要**：如果以后允许考生注销账号，把明文身份证写进不可变订单日志会导致后期无法合规删除。
+  > - **A（推荐）**：敏感证件号/手机号单独存保密库（业务日志只存脱敏引用）；后台默认脱敏显示，仅获授权角色导出成绩 Excel 时看全号；注销时销毁保密库映射（保留匿名化报名统计）。
+  > - **B**：按考试监管要求长期留存不可删除（需法务签字确认留存年限），后台仅导出权限可见全号。
+  > - **C**：先按方案 A 推进设计，具体留存年限与未成年人监护人同意条款记为待法务确认（`pending-counsel`）。
+  > *(直接回 A / B / C，或补充你的要求)*
 
 ---
 
@@ -53,7 +79,7 @@ Before authoring YAML or EARS, proactively identify **the product's industry, op
 
 ## 3. PM-Language PRD Interrogation Radar (What PRDs Almost Always Omit)
 
-Silently scan the PRD against these **10 blind-spot dimensions** (with default uncertainty ratings). Ask only about applicable items missing from the PRD, grouped into a concise numbered checklist in **plain business language** — NEVER say *"sourceAggregate"*, *"contextParams"*, *"ReadModel"*, or *"Aggregate split"*:
+Silently scan the PRD against these **10 blind-spot dimensions** (with default uncertainty ratings). Ask only about applicable items missing from the PRD using the **§1.1 Progressive Proposal-First Interview Protocol** (1–2 atomic A/B/C multiple-choice questions per turn with `(Recommended)` defaults — NEVER dump all items as an open-ended essay table and NEVER say *"sourceAggregate"*, *"contextParams"*, *"ReadModel"*, or *"Aggregate split"*):
 
 | # | Blind Spot Dimension | Uncertainty | Ask the PM / User in Plain Language | Where You Encode the Answer |
 | :--- | :--- | :---: | :--- | :--- |

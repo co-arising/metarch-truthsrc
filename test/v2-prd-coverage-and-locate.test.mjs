@@ -266,13 +266,18 @@ test('locate-v2 persists SQLite truth_spans/code_spans and traces arbitrary code
   }
 });
 
-test('coarising_distill and coarising_cloze_worker skills include PRD coverage and human-friendly 5-item demo showcase', () => {
+test('coarising_distill and coarising_cloze_worker skills include PRD coverage, progressive A/B/C interview UX, and 5-item demo showcase', () => {
   const distillMd = readFileSync(join(REPO_ROOT, 'skills', 'coarising_distill', 'SKILL.md'), 'utf8');
+  const discoveryMd = readFileSync(join(REPO_ROOT, 'skills', 'coarising_distill', 'references', 'discovery_and_uncertainty.md'), 'utf8');
   const clozeMd = readFileSync(join(REPO_ROOT, 'skills', 'coarising_cloze_worker', 'SKILL.md'), 'utf8');
   assert.ok(distillMd.split('\n').length <= 140, `coarising_distill SKILL.md must stay <= 140 lines (got ${distillMd.split('\n').length})`);
   assert.ok(clozeMd.split('\n').length <= 140, `coarising_cloze_worker SKILL.md must stay <= 140 lines (got ${clozeMd.split('\n').length})`);
   assert.match(distillMd, /signoff\/prd-coverage\.md/u);
   assert.match(distillMd, /--strict-prd-coverage/u);
+  assert.match(distillMd, /Progressive Multiple-Choice Interview/u);
+  assert.match(distillMd, /NEVER dump a wall of open-ended/u);
+  assert.match(discoveryMd, /1\.1 Progressive Proposal-First Interview Protocol/u);
+  assert.match(discoveryMd, /Ask 1 Atomic Decision at a Time/u);
   assert.match(clozeMd, /workshop\.html/u);
   assert.match(clozeMd, /scorecard-v2/u);
   assert.match(clozeMd, /locate-v2/u);

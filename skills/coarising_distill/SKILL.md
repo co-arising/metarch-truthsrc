@@ -46,7 +46,7 @@ Also inspect any starter files already under `truth/<context>/` (created by `tru
    - `behaviors/application/*.integration.ears` → `story <Name> layer application` (`WHEN event` choreography & external policies)
    - `bindings/*-{effects,readside,testing}.yaml` → Solution-space S1 effects, physical materialized views, and layered test harnesses
 7. **Never Guess Away Z3 Ambiguity**: Whenever `compile-v2` / `v2_compile` returns Z3 **A/B Clarification Cards** (`gap`, `conflict`, `invariant`, `dead-rule`), ALWAYS translate them into plain business language and wait for human adjudication.
-8. **Speak PM / User Language**: NEVER expose DDD/compiler jargon (*sourceAggregate*, *contextParams*, *ReadModel*, *Aggregate split*) when interviewing PMs or users. Name predicates positively in `where:` (`validAmount`) and negate at use sites (`not validAmount`).
+8. **Speak PM / User Language & Progressive Multiple-Choice Interview**: NEVER expose DDD/compiler jargon (*sourceAggregate*, *contextParams*, *ReadModel*, *Aggregate split*), and **NEVER dump a wall of open-ended multi-part questions in one big table**. Always walk decisions **progressively (1–2 atomic questions per turn)** with concrete **`A / B / C` proposals + a clearly marked `(Recommended)` default**, plus a clean **"Defer / Pending Partner Doc"** option for external-team dependencies (use the host IDE's interactive multiple-choice tool such as `ask_question` / `AskUserQuestion` when available; see `references/discovery_and_uncertainty.md` §1.1).
 
 ## Procedure (5-Phase 13/13 Event-Modeling Distillation Funnel)
 
@@ -56,7 +56,7 @@ Read **`references/discovery_and_uncertainty.md`** first.
    - Identify stable Problem-Space `subdomain`s (`core | supporting | generic`); for multi-subdomain PRDs sketch `domain-map.yaml`.
    - Sketch `eventFlow.timelines` (pivotal milestones) and record every unresolved PRD contradiction or ungrounded L3 item in `eventFlow.hotspots` (`status: open, blocking: true`).
    - Outline `roles`, `stories`, `useCases`, `journeys`, and `compliance` (regulatory/PII erasure check: if `erasureRequired: true`, enforce `tokenized-pii` instead of raw `pii` in immutable events).
-2. **Run Uncertainty Triage & External Protocol Inventory**: group all L2 confirmations and L3 evidence requests (including the **HTTP / SFTP / MQ External System Protocol Collection Checklist** in `references/discovery_and_uncertainty.md` §3.1 whenever the PRD integrates with any external system) into one concise plain-language checklist for the user/PM before locking Phase 1.
+2. **Run Progressive Uncertainty Interview & External Protocol Triage**: classify all L2 confirmations and L3 evidence requests (including the **HTTP / SFTP / MQ External System Protocol Collection Checklist** in `references/discovery_and_uncertainty.md` §3.1). Show a brief 1-screen agenda count first (e.g. *6 business decisions + 3 partner-doc requests*), then walk them **one-by-one (or 2 atomic multiple-choice cards per round)** with concrete `A / B / C` proposals + `(Recommended)` defaults per `references/discovery_and_uncertainty.md` §1.1 — NEVER dump a giant multi-question table all at once.
 
 ### Phase 1 — Orthogonal Write Model, Read Model, Ports & Contracts
 Read **`references/structures_and_bindings_schema.md`** (and **`references/contracts_and_pipelines.md`** whenever external protocols, derived examples, secondary queries, pipelines, or multi-slice splitting apply).
