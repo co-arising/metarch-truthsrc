@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { compileCanonicalV2 } from '../lib/v2/compiler.mjs';
 import { generateScalaCqrsPlayServiceV2 } from '../generators/scala-cqrs-play-service-v2/generate.mjs';
 import { emitV2ExecutableTests } from '../lib/v2/test-emitter/emit.mjs';
-import { renderStrictExternParamSig } from '../lib/v2/bridge/v1-strict-scala.mjs';
+import { renderStrictExternParamSig } from '../lib/v2/targets/scala-play/scala-domain.mjs';
 
 function buildFixtureProject() {
   const root = mkdtempSync(join(tmpdir(), 'truthsrc-issue5-'));

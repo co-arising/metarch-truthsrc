@@ -1,5 +1,0 @@
-kind: value-object
-name: Ratio
-seq: 1
-payload:
-  {"name":"Ratio","version":"1","dataType":"Decimal","fields":[]}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { emitV1OrchestrationSuite } from '../lib/v2/bridge/v1-strict-orchestration.mjs';
+import { emitV1OrchestrationSuite } from '../lib/v2/targets/scala-play/orchestration.mjs';
 import { emitV2ExecutableTests } from '../lib/v2/test-emitter/emit.mjs';
 import { emitExecutableScalaMonarchPersistenceTckSpecs } from '../lib/v2/test-emitter/monarch-persistence-tck.mjs';
 

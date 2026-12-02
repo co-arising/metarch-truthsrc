@@ -1,5 +1,0 @@
-kind: value-object
-name: WireDistance
-seq: 5
-payload:
-  {"name":"WireDistance","version":"1","fields":["wAmount: String","wUnit: String"]}

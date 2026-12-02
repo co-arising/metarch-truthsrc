@@ -6,14 +6,14 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compileCanonicalV2 } from '../lib/v2/compiler.mjs';
 import { getCodegenPlugin } from '../lib/v2/codegen/interface.mjs';
-import '../lib/v2/bridge/v1-strict-scala.mjs';
+import '../lib/v2/targets/scala-play/scala-domain.mjs';
 import {
   GENERATED_HEADER_CONF,
   GENERATED_HEADER_SCALA,
   GENERATOR_MANIFEST,
   generateScalaCqrsPlayServiceV2ForBc,
 } from '../generators/scala-cqrs-play-service-v2/generate.mjs';
-import { renderCleanBoolScala, simplifyBoolExpr } from '../lib/v2/bridge/ears-simplify.mjs';
+import { renderCleanBoolScala, simplifyBoolExpr } from '../lib/v2/targets/scala-play/ears-simplify.mjs';
 import { emitV2ExecutableTests } from '../lib/v2/test-emitter/emit.mjs';
 import { deriveClozeTasksV2 } from '../lib/v2/tasks-v2.mjs';
 import { buildSandwichContextPack } from '../lib/v2/context-pack.mjs';

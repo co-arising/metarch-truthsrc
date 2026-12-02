@@ -21,7 +21,7 @@ truthsrc tasks-v2 --root my-service --format human
 ```
 
 - **v2 文档与规范**：[v2 Quickstart](knowledge_base/guides/co_arising_v2_quickstart.md) · [EARS v2 双语语法参考](knowledge_base/reference/ears_v2_grammar_reference.md) · [错误码手册](knowledge_base/reference/v2_diagnostics_error_codes.md) · [全域治理规范](knowledge_base/architecture/co_arising_v2_full_coverage_governance.md) · [v2.0.0 Release Notes](knowledge_base/releases/v2_0_0_release_notes.md)
-- **Agent 与编辑器配套**：[coarising-distill Skill](skills/coarising_distill/SKILL.md)（PRD → 真源）· [coarising-cloze-worker Skill](skills/coarising_cloze_worker/SKILL.md)（隔离区 `@cloze` 填空 + 盲审）· [coarising-saga-monarch Skill](skills/coarising_saga_monarch/SKILL.md)（Saga 与 Monarch Schema）· [AGY 并行编排模板](workflows/coarising_cloze_pipeline.py) · [VS Code `.ears` 高亮与 LSP (`truthsrc lsp-ears`)](editor/ears-vscode/package.json) · `truthsrc mcp`（共 32 个 MCP 工具：26 个 v1 + 6 个 v2 含 `v2_view`）
+- **Agent 与编辑器配套**：[coarising-distill Skill](skills/coarising_distill/SKILL.md)（PRD → 真源）· [coarising-cloze-worker Skill](skills/coarising_cloze_worker/SKILL.md)（隔离区 `@cloze` 填空 + 盲审）· [coarising-saga-monarch Skill](skills/coarising_saga_monarch/SKILL.md)（Saga 与 Monarch Schema）· [AGY 并行编排模板](workflows/coarising_cloze_pipeline.py) · [VS Code `.ears` 高亮与 LSP (`truthsrc lsp-ears`)](editor/ears-vscode/package.json) · `truthsrc mcp`（共 6 个 v2 MCP 工具含 `v2_view`；旧版 v1 归档在 `v1-legacy-lts`）
 
 ```text
 真实作者文件 → 编译、校验 → 本地知识图导出的 AST → 生成代码

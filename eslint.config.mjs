@@ -72,10 +72,9 @@ export default [
     },
   },
 
-  // Tier 1: Strict Clean Code Gate on active emitter, layout, and routing modules
+  // Tier 1: Strict Clean Code Gate on active v2, ears, target families, layout, and routing modules
   {
     files: [
-      'emitter/**/*.mjs',
       'lib/ears/**/*.mjs',
       'lib/v2/**/*.mjs',
       'lib/layout/**/*.mjs',
@@ -129,10 +128,9 @@ export default [
     },
   },
 
-  // Allow console output in CLI/harness scripts under emitter/ and tools/
+  // Allow console output in CLI/harness scripts under tools/
   {
     files: [
-      'emitter/parity.mjs',
       'tools/lint.mjs',
     ],
     rules: {
