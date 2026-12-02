@@ -1,9 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { emitV1OrchestrationSuite } from '../lib/v2/bridge/v1-strict-orchestration.mjs';
+import { emitV1OrchestrationSuite } from '../lib/v2/targets/scala-play/orchestration.mjs';
 import { emitExecutableScalaConnectorProtocolTckSpecs } from '../lib/v2/test-emitter/connector-protocol-tck.mjs';
-import { emitV1ReadsideSuite } from '../lib/v2/bridge/v1-strict-readside.mjs';
-import { emitV1BlockD } from '../lib/v2/bridge/v1-strict-block-cd.mjs';
+import { emitV1ReadsideSuite } from '../lib/v2/targets/scala-play/readside.mjs';
+import { emitV1BlockD } from '../lib/v2/targets/scala-play/block-cd.mjs';
 import { loadV2Structures } from '../lib/v2/structure-loader.mjs';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

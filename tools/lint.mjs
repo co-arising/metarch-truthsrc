@@ -31,7 +31,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const SCAN_DIRS = ['emitter', 'lib', 'src', 'generators', 'tools', 'bin'];
+const SCAN_DIRS = ['lib', 'generators', 'tools', 'bin', 'mcp'];
 const IGNORE_DIRS = new Set(['node_modules', '.git', 'target', 'cache', '_deprecated']);
 
 function walkJsFiles(dir, out = []) {
@@ -74,33 +74,32 @@ const FORBIDDEN_SILENT_READSIDE_FALLBACK = /scala\.util\.Try\s*\([\s\S]*?\)\.get
 const FORBIDDEN_NOOP_DLQ_BINDING = /bind\s*\(\s*classOf\s*\[\s*PolicyDlqSink\s*\]\s*\)\.toInstance\s*\(\s*PolicyDlqSink\.Noop\s*\)/u;
 const FORBIDDEN_ORPHAN_HANDWRITTEN_APP = /handwrittenFiles\s*\[\s*['"`]app\//u;
 const ACTIVE_UNIFIED_EMITTERS = new Set([
-  'emitter/families/value-object.mjs',
-  'emitter/families/domain-entity.mjs',
-  'emitter/families/aggregate-invariant-rules.mjs',
-  'emitter/families/event-handler.mjs',
-  'emitter/families/protocol-layer.mjs',
-  'emitter/families/aggregate-layer.mjs',
-  'emitter/families/aggregate-repository.mjs',
-  'emitter/families/aggregate-bootstrap.mjs',
-  'emitter/families/external-event-bridge.mjs',
-  'emitter/families/proto-schema.mjs',
-  'emitter/families/proto-converter.mjs',
-  'emitter/families/serialization-adapter.mjs',
-  'emitter/families/service-runtime.mjs',
-  'emitter/families/project-scaffold.mjs',
-  'emitter/families/effect-face.mjs',
-  'emitter/families/pipeline-invocation-face.mjs',
+  'lib/v2/targets/scala-play/families/value-object.mjs',
+  'lib/v2/targets/scala-play/families/domain-entity.mjs',
+  'lib/v2/targets/scala-play/families/aggregate-invariant-rules.mjs',
+  'lib/v2/targets/scala-play/families/event-handler.mjs',
+  'lib/v2/targets/scala-play/families/protocol-layer.mjs',
+  'lib/v2/targets/scala-play/families/aggregate-layer.mjs',
+  'lib/v2/targets/scala-play/families/aggregate-repository.mjs',
+  'lib/v2/targets/scala-play/families/aggregate-bootstrap.mjs',
+  'lib/v2/targets/scala-play/families/external-event-bridge.mjs',
+  'lib/v2/targets/scala-play/families/proto-schema.mjs',
+  'lib/v2/targets/scala-play/families/proto-converter.mjs',
+  'lib/v2/targets/scala-play/families/serialization-adapter.mjs',
+  'lib/v2/targets/scala-play/families/service-runtime.mjs',
+  'lib/v2/targets/scala-play/families/project-scaffold.mjs',
+  'lib/v2/targets/scala-play/families/projection-apply-event.mjs',
 ]);
 
 for (const rel of files) {
   const source = fs.readFileSync(path.join(ROOT, rel), 'utf8');
   const lines = source.split('\n');
   const seenImports = new Set();
-  const isEmitterFamily = rel.startsWith('emitter/families/') && rel !== 'emitter/families/index.mjs' && rel !== 'emitter/families/project-scaffold.mjs';
+  const isEmitterFamily = rel.startsWith('lib/v2/targets/scala-play/families/') && rel !== 'lib/v2/targets/scala-play/families/project-scaffold.mjs';
   const isLayoutModule = rel.startsWith('lib/layout/') || rel === 'lib/derivation/value-object-package.mjs';
-  const isGenericCore = rel.startsWith('lib/') || rel.startsWith('bin/') || rel.startsWith('generators/scala-cqrs-play-service/');
+  const isGenericCore = rel.startsWith('lib/') || rel.startsWith('bin/') || rel.startsWith('generators/scala-cqrs-play-service-v2/');
   const isActiveUnifiedEmitter = ACTIVE_UNIFIED_EMITTERS.has(rel);
-  const isLibrary = (rel.startsWith('lib/') || rel.startsWith('emitter/families/') || rel.startsWith('generators/scala-cqrs-play-service/')) &&
+  const isLibrary = (rel.startsWith('lib/') || rel.startsWith('generators/scala-cqrs-play-service-v2/')) &&
     !rel.startsWith('lib/workshop/client.js');
 
   let inNegativesBattery = false;
@@ -142,8 +141,7 @@ for (const rel of files) {
     // Architecture rule: emitter families must not hardcode `app/` Scala path assembly.
     if (isEmitterFamily && !isComment) {
       const isGoldenMeta = trimmed.includes('test/reference/') || trimmed.includes('EMISSION_FILES') ||
-        (rel === 'emitter/families/proto-schema.mjs' && trimmed.includes("startsWith('app/protobuf/')")) ||
-        (rel === 'emitter/families/composition-invocation-host.mjs' && trimmed.startsWith("'app/example/"));
+        (rel === 'lib/v2/targets/scala-play/families/proto-schema.mjs' && trimmed.includes("startsWith('app/protobuf/')"));
       if (!isGoldenMeta && /['"`]app\//u.test(trimmed)) {
         report(rel, lineNo, 'arch/no-hardcoded-app-path', 'route Scala/Proto paths through lib/layout/layout-strategy.mjs instead of hardcoding app/');
       }
@@ -166,19 +164,19 @@ for (const rel of files) {
     }
 
     // Wave-9 fail-fast rule: forbid wildcard "*" role bypass in v2 authz templates.
-    if ((rel === 'lib/v2/bridge/v1-strict-api-auth.mjs' || rel.startsWith('generators/scala-cqrs-play-service-v2/')) &&
+    if ((rel === 'lib/v2/targets/scala-play/api-auth.mjs' || rel.startsWith('generators/scala-cqrs-play-service-v2/')) &&
         !isComment &&
         FORBIDDEN_WILDCARD_AUTHZ.test(trimmed)) {
       report(rel, lineNo, 'arch/no-wildcard-authz', 'wildcard "*" role bypass is forbidden in authz templates (fail closed)');
     }
 
     // Wave-9 fail-fast rule: forbid silent Zero/empty fallbacks on corrupt ReadSide columns.
-    if (rel === 'lib/v2/bridge/v1-strict-readside.mjs' && !isComment && FORBIDDEN_SILENT_READSIDE_FALLBACK.test(trimmed)) {
+    if (rel === 'lib/v2/targets/scala-play/readside.mjs' && !isComment && FORBIDDEN_SILENT_READSIDE_FALLBACK.test(trimmed)) {
       report(rel, lineNo, 'arch/no-silent-readside-fallback', 'corrupt ReadSide columns must throw IllegalStateException instead of silently falling back to Zero/empty');
     }
 
     // Wave-9 fail-fast rule: forbid binding PolicyDlqSink to Noop in GeneratedBindingsModule.
-    if (rel === 'lib/v2/bridge/v1-strict-block-cd.mjs' && !isComment && FORBIDDEN_NOOP_DLQ_BINDING.test(trimmed)) {
+    if (rel === 'lib/v2/targets/scala-play/block-d-bootstrap.mjs' && !isComment && FORBIDDEN_NOOP_DLQ_BINDING.test(trimmed)) {
       report(rel, lineNo, 'arch/no-noop-policy-dlq', 'PolicyDlqSink must bind to PolicyDlqBury rather than PolicyDlqSink.Noop');
     }
 
@@ -221,17 +219,17 @@ for (const rel of files) {
 // 3. Whole-file Wave-9 Play runtime wiring invariants.
 const PLAY_RUNTIME_INVARIANTS = [
   {
-    file: 'lib/v2/bridge/v1-strict-readside.mjs',
+    file: 'lib/v2/targets/scala-play/readside.mjs',
     mustContain: ['JdbcProjection.atLeastOnceAsync', 'IllegalStateException'],
     reason: 'ReadSide bridge must wire real Akka JdbcProjection and fail loudly on corrupt columns',
   },
   {
-    file: 'lib/v2/bridge/v1-strict-api-auth.mjs',
+    file: 'lib/v2/targets/scala-play/api-auth.mjs',
     mustContain: ['FORBIDDEN_PDP', 'PRINCIPAL_BINDING_MISSING', 'withRequest'],
     reason: 'API/Auth bridge must enforce fail-closed PDP, principal binding, and POST query+body merging',
   },
   {
-    file: 'lib/v2/bridge/v1-strict-block-cd.mjs',
+    file: 'lib/v2/targets/scala-play/block-d-bootstrap.mjs',
     mustContain: ['play.filters.csrf.CSRFFilter', 'play.modules.enabled', 'BootstrapModule'],
     reason: 'Play v2 generator must boot via Guice BootstrapModule and enable CSRFFilter in service.conf',
   },
@@ -245,6 +243,13 @@ for (const inv of PLAY_RUNTIME_INVARIANTS) {
     if (!content.includes(token)) {
       report(inv.file, 1, 'arch/play-runtime-wiring-invariants', `missing required runtime invariant ${JSON.stringify(token)}: ${inv.reason}`);
     }
+  }
+}
+
+// 4. Phase 2 single-track gate: forbid resurrection of archived v1 legacy directories.
+for (const retiredDir of ['emitter', 'src', 'scaffold', 'lib/v2/bridge']) {
+  if (fs.existsSync(path.join(ROOT, retiredDir))) {
+    report(retiredDir, 1, 'arch/no-v1-legacy-resurrection', `retired v1 directory "${retiredDir}/" must not be reintroduced (v1 is frozen on branch/tag v1-legacy-lts)`);
   }
 }
 

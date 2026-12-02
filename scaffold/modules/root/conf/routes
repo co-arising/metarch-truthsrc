@@ -1,2 +1,0 @@
-# Minimal routes — the generator expands this per truth tree read models
-GET     /health                 controllers.HealthController.health

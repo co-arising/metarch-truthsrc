@@ -8,7 +8,7 @@ import { compileCanonicalV2 } from '../lib/v2/compiler.mjs';
 import { scalaCodegenPlugin } from '../lib/v2/codegen/scala.mjs';
 import { typescriptCodegenPlugin } from '../lib/v2/codegen/typescript.mjs';
 import { emitV2ExecutableTests } from '../lib/v2/test-emitter/emit.mjs';
-import { emitV1OrchestrationSuite } from '../lib/v2/bridge/v1-strict-orchestration.mjs';
+import { emitV1OrchestrationSuite } from '../lib/v2/targets/scala-play/orchestration.mjs';
 import { checkContracts, exportCapabilitiesLock } from '../lib/v2/surface-registry.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -228,7 +228,7 @@ test('Single-source-of-truth contract gate passes and capabilities lock contains
 
   const lock = exportCapabilitiesLock(ROOT);
   assert.equal(lock.schemaVersion, 'co-arising.capabilities/v1');
-  assert.equal(lock.mcpTools.total, 32);
+  assert.equal(lock.mcpTools.total, 6);
   assert.equal(lock.runtimeDependencies, 0);
   assert.ok(lock.cliCommands.includes('export-capabilities'));
   assert.doesNotMatch(JSON.stringify(lock), /\/Users\/|\/home\//u);

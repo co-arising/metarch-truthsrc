@@ -1,1 +1,0 @@
-# generator: ddl-dsl

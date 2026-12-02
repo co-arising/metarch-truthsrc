@@ -12,11 +12,11 @@ import {
   generateScalaCqrsPlayServiceV2,
   mergeCanonicalsForBc,
 } from '../generators/scala-cqrs-play-service-v2/generate.mjs';
-import { emitV1ApiAuthSuite } from '../lib/v2/bridge/v1-strict-api-auth.mjs';
-import { emitV1ReadsideSuite } from '../lib/v2/bridge/v1-strict-readside.mjs';
-import { emitV1OrchestrationSuite } from '../lib/v2/bridge/v1-strict-orchestration.mjs';
-import { emitV1PolicySuite } from '../lib/v2/bridge/v1-strict-policy.mjs';
-import { emitV1BlockD } from '../lib/v2/bridge/v1-strict-block-cd.mjs';
+import { emitV1ApiAuthSuite } from '../lib/v2/targets/scala-play/api-auth.mjs';
+import { emitV1ReadsideSuite } from '../lib/v2/targets/scala-play/readside.mjs';
+import { emitV1OrchestrationSuite } from '../lib/v2/targets/scala-play/orchestration.mjs';
+import { emitV1PolicySuite } from '../lib/v2/targets/scala-play/policy.mjs';
+import { emitV1BlockD } from '../lib/v2/targets/scala-play/block-cd.mjs';
 import { loadV2Structures } from '../lib/v2/structure-loader.mjs';
 import { compileCanonicalV2 } from '../lib/v2/compiler.mjs';
 import { emitV2ExecutableTests } from '../lib/v2/test-emitter/emit.mjs';
@@ -503,8 +503,8 @@ describe('Wave-9 Batch 4: Mutation gate, contracts floor, route collisions, SMT 
   test('A4-17: checkContracts enforces minimum CLI/MCP/error-code floors', () => {
     const res = checkContracts(REPO_ROOT);
     assert.equal(res.passed, true);
-    assert.ok(res.summary.cliCommands >= 44, `cliCommands floor >= 44, got ${res.summary.cliCommands}`);
-    assert.ok(res.summary.mcpTools >= 32, `mcpTools floor >= 32, got ${res.summary.mcpTools}`);
+    assert.ok(res.summary.cliCommands >= 24, `cliCommands floor >= 24, got ${res.summary.cliCommands}`);
+    assert.ok(res.summary.mcpTools >= 6, `mcpTools floor >= 6, got ${res.summary.mcpTools}`);
     assert.ok(res.summary.errorCodes >= 159, `errorCodes floor >= 159, got ${res.summary.errorCodes}`);
   });
 
@@ -775,7 +775,7 @@ describe('Wave-9 Differential Fuzz Catch: elem in seq <-> len(seq) bridge & symb
 
 describe('Wave-9 Pairwise Fuzz Catch: @host rendering in ears-simplify without stack overflow', () => {
   test('renderCleanBoolScala renders @host(fn, args) via hosts.fn(...) instead of infinite recursion', async () => {
-    const { renderCleanBoolScala } = await import('../lib/v2/bridge/ears-simplify.mjs');
+    const { renderCleanBoolScala } = await import('../lib/v2/targets/scala-play/ears-simplify.mjs');
     const expr = {
       kind: 'compare',
       op: '>',
@@ -825,7 +825,7 @@ describe('Wave-9 Coverage Sprint: core translator branch matrix (SMT, simplify, 
   });
 
   test('simplifyBoolExpr & renderCleanBoolScala cover constant folding, negated compare/emptiness/quantifiers, and Scala types', async () => {
-    const { simplifyBoolExpr, renderCleanBoolScala, renderAssignValScala } = await import('../lib/v2/bridge/ears-simplify.mjs');
+    const { simplifyBoolExpr, renderCleanBoolScala, renderAssignValScala } = await import('../lib/v2/targets/scala-play/ears-simplify.mjs');
     const env = {
       stateAlias: 'state',
       aliases: new Set(['state']),
@@ -877,7 +877,7 @@ describe('Wave-9 Coverage Sprint: core translator branch matrix (SMT, simplify, 
 
   test('coerceTypedValue, evaluateDomainPostAssertions, and syncMissingScalaMethods cover all value types and incremental cloze sync', async () => {
     const { coerceTypedValue, evaluateDomainPostAssertions } = await import('../lib/v2/test-emitter/witness-materialize.mjs');
-    const { syncMissingScalaMethods } = await import('../lib/v2/bridge/v1-strict-scala.mjs');
+    const { syncMissingScalaMethods } = await import('../lib/v2/targets/scala-play/scala-domain.mjs');
 
     assert.equal(coerceTypedValue('true', { kind: 'bool' }), true);
     assert.equal(coerceTypedValue('false', { kind: 'bool' }), false);
@@ -936,7 +936,7 @@ describe('Wave-9 Coverage Sprint: core translator branch matrix (SMT, simplify, 
 
 describe('Wave-9 Coverage Sprint Round 3: ears-simplify 80%+, witness-materialize, v1-strict-scala sync & smt-encoder', () => {
   test('ears-simplify covers nested Option flatMap, map fallbacks, set/interval/collection in, and custom calls', async () => {
-    const { renderCleanBoolScala, renderValScala, renderAssignValScala } = await import('../lib/v2/bridge/ears-simplify.mjs');
+    const { renderCleanBoolScala, renderValScala, renderAssignValScala } = await import('../lib/v2/targets/scala-play/ears-simplify.mjs');
     const env = {
       stateAlias: 'state',
       aliases: new Set(['state']),
@@ -1027,7 +1027,7 @@ describe('Wave-9 Coverage Sprint Round 3: ears-simplify 80%+, witness-materializ
   });
 
   test('syncMissingScalaMethods injects missing method into handwritten Scala file', async () => {
-    const { syncMissingScalaMethods } = await import('../lib/v2/bridge/v1-strict-scala.mjs');
+    const { syncMissingScalaMethods } = await import('../lib/v2/targets/scala-play/scala-domain.mjs');
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wave9-sync-inject-'));
     try {
       const f = path.join(tmpDir, 'SampleImpl.scala');
@@ -1049,7 +1049,7 @@ describe('Wave-9 Coverage Sprint Round 3: ears-simplify 80%+, witness-materializ
 
 describe('Wave-9 Coverage Sprint Round 5: ears-simplify >=80% & witness-materialize authz/decimal paths', () => {
   test('ears-simplify covers Decimal/Int arith, neg, Optional arith unwrap, and negated in', async () => {
-    const { renderCleanBoolScala, renderAssignValScala } = await import('../lib/v2/bridge/ears-simplify.mjs');
+    const { renderCleanBoolScala, renderAssignValScala } = await import('../lib/v2/targets/scala-play/ears-simplify.mjs');
     const env = {
       stateAlias: 'state',
       aliases: new Set(['state']),
@@ -1237,7 +1237,7 @@ rules:
       assert.match(ax, /state\.matrix\.keys\.exists\(rowKey => .*\.keys\.exists\(colKey =>/u);
       const comp = fs.readFileSync(path.join(outDir, 'generated-scaffold/scala/example/scalaccheck/domain/services/GridComputations.scala'), 'utf8');
       assert.match(comp, /def computeFee\(arg0: Long\): BigDecimal/u);
-      const policySrc = fs.readFileSync('lib/v2/bridge/v1-strict-policy.mjs', 'utf8');
+      const policySrc = fs.readFileSync('lib/v2/targets/scala-play/policy.mjs', 'utf8');
       assert.doesNotMatch(policySrc, /\$aggType·/u);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
@@ -1637,6 +1637,12 @@ describe('Ring 5 Phase-1 tunnel elimination probes (T01, T03, T04, T11, T13)', (
       readside: {
         materializedViews: [{ name: 'PlanView', table: 'plan_view', storage: 'postgres' }],
       },
+      lineage: {
+        dispatches: [
+          { story: 'Purchase', ruleId: 'R-01', trigger: 'Port.submit', target: 'Order.Record' },
+          { story: 'Purchase', ruleId: 'R-02', trigger: 'Port.submit', target: 'Order.Settle' },
+        ],
+      },
       behaviors: [],
       clozeSlots: [],
       eventFolds: [],
@@ -1648,6 +1654,7 @@ describe('Ring 5 Phase-1 tunnel elimination probes (T01, T03, T04, T11, T13)', (
     const mergedOk = mergeCanonicalsForBc([baseA, identicalB], { bcName: 'bc' });
     assert.equal(mergedOk.mergedCanonical.structures.roles.length, 1);
     assert.equal(mergedOk.mergedCanonical.readside.materializedViews.length, 1);
+    assert.equal(mergedOk.mergedCanonical.lineage.dispatches.length, 2);
 
     const conflictingRoleB = {
       ...baseA,
@@ -1696,5 +1703,47 @@ describe('Ring 5 Phase-1 tunnel elimination probes (T01, T03, T04, T11, T13)', (
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('Ring 5 Phase-2 single-track & T05 native zero-VO probes', () => {
+  test('T05: proto-converter natively handles zero-VO bounded contexts without domain.values._ import', async () => {
+    const { family: protoConverterFamily } = await import('../lib/v2/targets/scala-play/families/proto-converter.mjs');
+    const rendered = protoConverterFamily.renderAll({
+      schemaVersion: 'truthsrc.proto-converter-input/v1',
+      packages: [{ context: 'counter', package: 'example.counter' }],
+      contexts: [{
+        context: 'counter',
+        deps: ['app/protobuf/counter.proto'],
+        valueObjects: [],
+        aggregates: [{
+          aggId: 'Counter',
+          statePoName: 'CounterStatePO',
+          eventUnionPoName: 'CounterEventPO',
+          stateSources: [{ document: 'demo/counter', pointer: '/aggregates/Counter' }],
+          stateFields: [{ name: 'count', typeInfo: { kind: 'primitive', primitive: 'int' } }],
+          events: [{
+            eventId: 'Incremented',
+            poName: 'IncrementedPO',
+            source: { document: 'demo/counter', pointer: '/aggregates/Counter/events/Incremented' },
+            fields: [{ name: 'delta', typeInfo: { kind: 'primitive', primitive: 'int' } }],
+          }],
+        }],
+      }],
+    });
+    const convFiles = Object.entries(rendered);
+    assert.ok(convFiles.length >= 3, 'expected SharedValueProtoConverters, CounterProtoConverters, DomainConverters');
+    for (const [p, content] of convFiles) {
+      assert.doesNotMatch(content, /import example\.counter\.domain\.values\._/u, `${p} must not import nonexistent domain.values._ when valueObjects is empty`);
+    }
+  });
+
+  test('Phase 2 single-track: retired v1 directories stay absent and scala-play owns all 15 active families', () => {
+    for (const retired of ['emitter', 'src', 'scaffold', 'lib/v2/bridge']) {
+      assert.equal(fs.existsSync(path.join(REPO_ROOT, retired)), false, `retired v1 directory "${retired}/" must not exist`);
+    }
+    const famDir = path.join(REPO_ROOT, 'lib/v2/targets/scala-play/families');
+    const families = fs.readdirSync(famDir).filter(f => f.endsWith('.mjs')).sort();
+    assert.equal(families.length, 15, `expected 15 active scala-play families, found ${families.length}`);
   });
 });

@@ -48,7 +48,7 @@ truthsrc tasks-v2 --root my-service --format human
 | Ask both directions | `truthsrc query-project --knowledge SetCount` · `--file <f> --line <n>` |
 | Prove lineage | `truthsrc verify-project` — re-verifies every anchor against file bytes |
 | Export a map | `truthsrc view-project --html <new-file>` — single-file, offline, read-only snapshot |
-| Agent access | `truthsrc mcp` — 32 tools (26 v1 read-oriented + 6 v2 EARS/workflow tools) over stdio JSON-RPC |
+| Agent access | `truthsrc mcp` — 6 v2 EARS/workflow tools over stdio JSON-RPC (legacy v1 tools archived on `v1-legacy-lts`) |
 
 Zero npm runtime dependencies — the toolchain is Node stdlib only
 (built-in `node:sqlite` is why the floor is **Node ≥ 22.13.0**).

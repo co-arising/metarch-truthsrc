@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { emitV1ReadsideSuite } from '../lib/v2/bridge/v1-strict-readside.mjs';
+import { emitV1ReadsideSuite } from '../lib/v2/targets/scala-play/readside.mjs';
 import { emitExecutableScalaReadsideProjectionTckSpecs } from '../lib/v2/test-emitter/readside-projection-tck.mjs';
 
 function makeSampleCanonical() {

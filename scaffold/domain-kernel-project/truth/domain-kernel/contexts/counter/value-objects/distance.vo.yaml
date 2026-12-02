@@ -1,5 +1,0 @@
-kind: value-object
-name: Distance
-seq: 2
-payload:
-  {"name":"Distance","version":"1","fields":["amount: Decimal","unit: String"]}

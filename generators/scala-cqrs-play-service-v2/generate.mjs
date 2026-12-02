@@ -12,9 +12,9 @@ import { fileURLToPath } from 'node:url';
 import { registerCodegenPlugin } from '../../lib/v2/codegen/interface.mjs';
 import { resolveRuntimeProfile } from '../../lib/runtime-profile.mjs';
 import { writeV2KnowledgeGraph } from '../../lib/v2/knowledge-db.mjs';
-import { scalaStrictCodegenPlugin, syncMissingScalaMethods } from '../../lib/v2/bridge/v1-strict-scala.mjs';
-import { emitV1BlockC, emitV1BlockD } from '../../lib/v2/bridge/v1-strict-block-cd.mjs';
-import { emitV1OrchestrationSuite } from '../../lib/v2/bridge/v1-strict-orchestration.mjs';
+import { scalaStrictCodegenPlugin, syncMissingScalaMethods } from '../../lib/v2/targets/scala-play/scala-domain.mjs';
+import { emitV1BlockC, emitV1BlockD } from '../../lib/v2/targets/scala-play/block-cd.mjs';
+import { emitV1OrchestrationSuite } from '../../lib/v2/targets/scala-play/orchestration.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 export const GENERATOR_MANIFEST = Object.freeze(
@@ -199,7 +199,7 @@ export function mergeCanonicalsForBc(canonicals, { bcName, domainMap = null } = 
           canonicals,
           c => c.lineage?.dispatches,
           'lineageDispatch',
-          d => `${d.story || ''}:${d.aggregate || ''}:${d.command || ''}`,
+          d => `${d.story || ''}:${d.ruleId || ''}:${d.trigger || ''}:${d.target || d.aggregate || ''}:${d.command || ''}`,
         ),
         authzMatrix: dedupStructuralChecked(
           canonicals,

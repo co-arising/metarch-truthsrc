@@ -7,10 +7,9 @@ import { delimiter, join } from 'node:path';
 import { compileCanonicalV2 } from '../lib/v2/compiler.mjs';
 import { getCodegenPlugin } from '../lib/v2/codegen/interface.mjs';
 import { generateScalaCqrsPlayServiceV2 } from '../generators/scala-cqrs-play-service-v2/generate.mjs';
-import { emitV1PolicySuite } from '../lib/v2/bridge/v1-strict-policy.mjs';
+import { emitV1PolicySuite } from '../lib/v2/targets/scala-play/policy.mjs';
 import { checkBehavioralTestability, detectScalaToolchain } from '../lib/v2/verify-gate.mjs';
 import { prepareStandaloneKernelFiles } from '../lib/v2/mutation-gate.mjs';
-import { generatePolicyExec } from '../generators/policy-dsl/policyexec.mjs';
 
 const SBT_FRAMEWORK_IMPORT_RE = /^\s*import\s+(?:akka\.|play\.|javax\.inject\.|com\.google\.inject\.|com\.google\.protobuf\.|scalapb\.|scalikejdbc\.|[^\s]+\.(?:application\.aggregates|application\.process\.[^\s]+SagaModule|infrastructure\.\{?proto|infrastructure\.persistence\.converters|infrastructure\.bootstrap|infrastructure\.readside|infrastructure\.api)\b|[^\s]+\.(?:common\.(?:application|serialization|auth)|infra\.saga)\.)/mu;
 
@@ -152,47 +151,27 @@ rules:
 `, 'utf8');
 }
 
-test('v1 policyexec PolicyMachine inspects Left(iMadzError) from Future.traverse instead of discarding it', () => {
-  const canonicalV1 = {
-    sessions: [
-      {
-        scopes: [
-          {
-            notes: [
-              {
-                type: 'policy',
-                name: 'StartWork',
-                info: {
-                  executionSide: true,
-                  invokes: [{ command: 'DoWork', aggregate: 'Target' }],
-                  triggers: [{ event: 'WorkRequested', aggregate: 'Source' }],
-                  entityIdField: 'targetId',
-                  dispose: { permanentOn: ['PERM_ERR'], message: 'failed {code}' },
-                },
-              },
-            ],
-          },
-        ],
-      },
-    ],
-    aggregates: [
-      {
-        name: 'Source',
-        events: [{ name: 'WorkRequested', fields: [] }],
-      },
-      {
-        name: 'Target',
-        commands: [{ name: 'DoWork', parameters: [{ name: 'targetId', dataType: 'Id' }] }],
-      },
-    ],
-  };
-
-  const files = generatePolicyExec(canonicalV1);
-  const machine = files.find(f => f.path.endsWith('/PolicyMachine.scala'));
-  assert.ok(machine, 'PolicyMachine.scala should be emitted');
-  assert.match(machine.content, /val verdicts = results\.collect \{ case Left\(err\) => dispose\(e, err\) \}/u);
-  assert.match(machine.content, /Future\s*\.traverse\(permanents\)\(p => bury\(envelope, s"\$aggType·\$\{p\.what\}"\)\)/u);
-  assert.match(machine.content, /case Some\(FailureVerdict\.Retryable\(err\)\) =>/u);
+test('v2 PolicyMachine inspects Left(iMadzError) from Future.traverse instead of discarding it', () => {
+  const dir = makeTempDir('truthsrc-v2-policy-machine-');
+  try {
+    writeReactivePolicyFixture(dir);
+    const compiled = compileCanonicalV2({
+      structuresDir: join(dir, 'structures'),
+      specsPath: join(dir, 'behaviors'),
+      outFile: join(dir, '.truthsrc/canonical-v2.json'),
+      dbFile: join(dir, '.truthsrc/knowledge.sqlite'),
+    });
+    assert.equal(compiled.passed, true, JSON.stringify(compiled.diagnostics, null, 2));
+    const suite = emitV1PolicySuite(compiled.canonical, { packageName: 'example.pol.v2' });
+    const machinePath = Object.keys(suite.files).find(p => p.endsWith('/PolicyMachine.scala'));
+    assert.ok(machinePath, 'PolicyMachine.scala should be emitted');
+    const content = suite.files[machinePath];
+    assert.match(content, /val verdicts = results\.collect \{ case Left\(err\) => dispose\(e, err\) \}/u);
+    assert.match(content, /Future\s*\.traverse\(permanents\)/u);
+    assert.match(content, /case r: FailureVerdict\.Retryable =>/u);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('v2 scala-cqrs-play-service:2 wires reactive Event => Command policies through PolicyMachine & ApplicationBootstrap', () => {
