@@ -1,0 +1,184 @@
+package __PACKAGE__.infrastructure.persistence
+
+import com.fasterxml.jackson.databind.{DeserializationFeature, ObjectMapper}
+import com.fasterxml.jackson.module.scala.DefaultScalaModule
+import com.google.inject.Injector
+import com.zaxxer.hikari.{HikariConfig, HikariDataSource}
+import java.sql.{Connection, PreparedStatement, ResultSet}
+import javax.inject.{Inject, Singleton}
+import play.api.Configuration
+import play.api.inject.ApplicationLifecycle
+import scala.concurrent.Future
+import scala.util.Using
+import __PACKAGE__.application.connectors.AggregateCommandRefusedException
+import __PACKAGE__.domain.entities._
+import __PACKAGE__.domain.invariants._
+import __PACKAGE__.domain.invariants.params._
+import __PACKAGE__.domain.services._
+
+object PgSession {
+  private val active = new ThreadLocal[PgSession]
+  def current: PgSession = Option(active.get()).getOrElse(throw new IllegalStateException("No active PostgreSQL transaction"))
+  private[persistence] def within[A](session: PgSession)(work: => A): A = {
+    require(active.get() == null, "Nested PostgreSQL connection")
+    active.set(session)
+    try work finally active.remove()
+  }
+}
+
+/** Single-writer PostgreSQL transactional authority (pooled via HikariCP, isolated on blocking JDBC dispatcher).
+  * IMPORTANT: execute handler callbacks synchronously inside `transaction` on `jdbcExecutor` so `PgSession.current`
+  * stays bound to the active JDBC transaction thread. */
+@Singleton
+final class PgAuthority @Inject()(
+  settings: Configuration,
+  hosts: Injector,
+  system: akka.actor.ActorSystem,
+  lifecycle: ApplicationLifecycle
+) {
+  val jdbcExecutor: scala.concurrent.ExecutionContext = system.dispatchers.lookup("__CTX_CONFIG__.postgres-dispatcher")
+
+  private lazy val dataSource: HikariDataSource = {
+    val config = settings.underlying
+    val url = config.getString("__CTX_CONFIG__.postgres.url")
+    require(url.startsWith("jdbc:postgresql:"), "Expected PostgreSQL JDBC URL")
+    val hc = new HikariConfig()
+    hc.setJdbcUrl(url)
+    hc.setUsername(config.getString("__CTX_CONFIG__.postgres.user"))
+    hc.setPassword(config.getString("__CTX_CONFIG__.postgres.password"))
+    val maxPool = if (config.hasPath("__CTX_CONFIG__.postgres.maxPoolSize")) config.getInt("__CTX_CONFIG__.postgres.maxPoolSize") else 16
+    hc.setMaximumPoolSize(math.max(2, maxPool))
+    hc.setConnectionTimeout(5000L)
+    hc.setPoolName("__CTX_SLUG__-pg-authority")
+    val ds = new HikariDataSource(hc)
+    lifecycle.addStopHook(() => Future.successful(ds.close()))
+    ds
+  }
+
+  private def connect(): Connection = dataSource.getConnection()
+
+  // Independent autocommit connection for durable external-effect intent pinning that must survive business rollback.
+  def independent[A](work: PgSession => A): A =
+    Using.resource(connect()) { connection =>
+      connection.setAutoCommit(true)
+      work(new PgSession(connection, hosts))
+    }
+
+  def transaction[E, A](work: PgSession => Either[E, A]): Either[E, A] = {
+    Using.resource(connect()) { conn =>
+      val prevAutoCommit = conn.getAutoCommit
+      conn.setAutoCommit(false)
+      Using.resource(conn.createStatement()) { st =>
+        st.execute("SET LOCAL lock_timeout = '15s'")
+        st.execute("SET LOCAL statement_timeout = '30s'")
+      }
+      val session = new PgSession(conn, hosts)
+      var committing = false
+      try {
+        val result = PgSession.within(session)(work(session))
+        if (result.isRight) {
+          committing = true
+          conn.commit()
+        } else {
+          conn.rollback()
+          session.confirmRollback()
+        }
+        result
+      } catch {
+        case error: Throwable =>
+          try {
+            conn.rollback()
+            if (!committing) session.confirmRollback()
+          } catch { case rollbackError: Throwable => error.addSuppressed(rollbackError) }
+          throw error
+      } finally {
+        try conn.setAutoCommit(prevAutoCommit)
+        catch { case _: Throwable => () }
+      }
+    }
+  }
+}
+
+final class PgSession(val connection: Connection, hosts: Injector) {
+  private var afterRollback: List[() => Unit] = Nil
+  def onConfirmedRollback(work: => Unit): Unit = { afterRollback ::= (() => work) }
+  private[persistence] def confirmRollback(): Unit = afterRollback.foreach(_())
+  private val json = PgSessionCodec.json
+  type Fields = Map[String, Any]
+
+  // Synchronously await a bounded provider Future on the dedicated JDBC dispatcher without leaking PgSession across threads.
+  def receive[A](result: scala.concurrent.Future[A], bound: scala.concurrent.duration.FiniteDuration): A =
+    scala.concurrent.Await.result(result, bound)
+
+  private def bind(st: PreparedStatement, args: Seq[Any]): Unit =
+    args.zipWithIndex.foreach { case (v, i) => st.setObject(i + 1, v.asInstanceOf[AnyRef]) }
+
+  def update(sql: String, args: Any*): Int = Using.resource(connection.prepareStatement(sql)) { st =>
+    bind(st, args)
+    st.executeUpdate()
+  }
+
+  def rows[A](sql: String, args: Any*)(read: ResultSet => A): Vector[A] =
+    Using.resource(connection.prepareStatement(sql)) { st =>
+      bind(st, args)
+      Using.resource(st.executeQuery()) { rs =>
+        val result = Vector.newBuilder[A]
+        while (rs.next()) result += read(rs)
+        result.result()
+      }
+    }
+
+  def lock(key: String): Unit = rows("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", key)(_ => ())
+  def nowMs: Long = rows("SELECT floor(extract(epoch from clock_timestamp()) * 1000)::bigint")(_.getLong(1)).head
+  def encoded(value: Any): String = json.writeValueAsString(value)
+
+  private def id(payload: Fields, key: String): String =
+    payload.get(key).collect { case value: String if value.trim.nonEmpty => value }
+      .getOrElse(throw new IllegalArgumentException("Missing aggregate ID " + key))
+
+  private def params[P](payload: Fields, cls: Class[P], keys: Set[String]): P =
+    json.readValue(encoded(payload.filter { case (k, _) => keys(k) }), cls)
+
+  def stateJson(kind: String, key: String): Option[String] =
+    rows("SELECT state::text FROM __CTX_SLUG___stream WHERE kind=? AND entity_id=?", kind, key)(_.getString(1)).headOption
+
+  private def load[S](kind: String, key: String, empty: => S, cls: Class[S]): S = {
+    lock("stream/" + kind + "/" + key)
+    stateJson(kind, key).map(json.readValue(_, cls)).getOrElse(empty)
+  }
+
+  private def append(kind: String, key: String, events: Seq[Any], next: Any): Unit = {
+    if (events.nonEmpty) {
+      val version = rows(
+        "INSERT INTO __CTX_SLUG___stream(kind,entity_id,version,state) VALUES (?,?,?,?::jsonb) " +
+          "ON CONFLICT(kind,entity_id) DO UPDATE SET version=__CTX_SLUG___stream.version+EXCLUDED.version,state=EXCLUDED.state,updated_at=now() RETURNING version",
+        kind, key, events.size, encoded(next)
+      )(_.getLong(1)).head
+      events.zipWithIndex.foreach { case (event, i) =>
+        val name = event.getClass.getSimpleName.stripSuffix("$")
+        val seq = version - events.size + i + 1
+        val body = encoded(event)
+        update("INSERT INTO __CTX_SLUG___event(kind,entity_id,seq,event_type,payload) VALUES (?,?,?,?,?::jsonb)", kind, key, seq, name, body)
+        update("INSERT INTO __CTX_SLUG___outbox(kind,entity_id,seq,event_type,payload) VALUES (?,?,?,?,?::jsonb)", kind, key, seq, name, body)
+      }
+    }
+  }
+
+  def pin(artifact: String, inputs: Fields): Unit = {
+    val body = encoded(inputs)
+    update("INSERT INTO __CTX_SLUG___pin(artifact,inputs) VALUES (?,?::jsonb) ON CONFLICT DO NOTHING", artifact, body)
+  }
+
+  def dispatch(target: String, payload: Fields): Unit = {
+    target match {
+__COMMANDS__
+      case _ => throw new IllegalArgumentException("Unknown aggregate command " + target)
+    }
+  }
+}
+
+private object PgSessionCodec {
+  val json = new ObjectMapper().registerModule(DefaultScalaModule)
+    .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+    .enable(DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES)
+}

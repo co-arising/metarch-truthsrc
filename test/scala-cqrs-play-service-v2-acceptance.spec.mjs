@@ -3408,3 +3408,205 @@ rules:
     rmSync(work, { recursive: true, force: true });
   }
 });
+
+test('[SPEC-S32] writeAuthority=postgres-outbox + outboxTopic emits context-parameterized PgAuthority (HikariCP), SQL migration, RocketMqOutbox, and PgSession Play wiring', () => {
+  const work = makeTempDir('coarising-spec-s32-');
+  try {
+    mkdirSync(join(work, 'truth/structures'), { recursive: true });
+    mkdirSync(join(work, 'truth/behaviors/domain'), { recursive: true });
+    mkdirSync(join(work, 'truth/behaviors/application'), { recursive: true });
+    writeFileSync(join(work, 'truth/structures/model.yaml'), `
+system: spec32
+subdomain: ledger
+writeAuthority: postgres-outbox
+outboxTopic: LEDGER_EVENTS_V2
+roles:
+  - name: Operator
+    kind: human
+aggregates:
+  - name: Entry
+    idField: entryId
+    stateFields:
+      - name: entryId
+        type: String
+      - name: status
+        type: String
+        default: "Draft"
+    commands:
+      - name: Post
+        parameters:
+          - name: entryId
+            type: String
+        produces: [EntryPosted]
+    events:
+      - name: EntryPosted
+        fields:
+          - name: entryId
+            type: String
+ports:
+  - name: LedgerPort
+    direction: inbound
+    operations:
+      - name: postEntry
+        method: POST
+        path: /api/v1/ledger/post
+        authz:
+          mode: auth-core
+          scope: global
+          allowedRoles: [Operator]
+        parameters:
+          - name: entryId
+            type: String
+        returns: Bool
+stories:
+  - name: PostEntry
+    entryPort: LedgerPort
+    entryOperation: postEntry
+`, 'utf8');
+    writeFileSync(join(work, 'truth/behaviors/domain/entry.ears'), `slice Entry.Post
+rules:
+  [EMPTY_ID] IF entryId == "" THEN SHALL reject request with EMPTY_ID
+  [POST_OK]  WHILE entryId != ""
+             WHEN Post
+             SHALL transition state.status -> "Posted"
+               AND emit EntryPosted
+`, 'utf8');
+    writeFileSync(join(work, 'truth/behaviors/application/post.story.ears'), `story PostEntry
+rules:
+  [MISSING] IF entryId == "" WHEN LedgerPort.postEntry THEN SHALL reject request with EMPTY_ID
+  [DISPATCH] IF entryId != "" WHEN LedgerPort.postEntry THEN SHALL dispatch Entry.Post
+`, 'utf8');
+
+    const comp = compileCanonicalV2({
+      structuresDir: join(work, 'truth/structures'),
+      specsPath: join(work, 'truth/behaviors'),
+      outFile: join(work, '.truthsrc/canonical-v2.json'),
+      dbFile: join(work, '.truthsrc/knowledge.sqlite'),
+    });
+    assert.equal(comp.passed, true, `SPEC-S32 compile failed: ${JSON.stringify(comp.diagnostics)}`);
+    assert.equal(comp.canonical.structures.writeAuthority, 'postgres-outbox');
+    assert.equal(comp.canonical.structures.outboxTopic, 'LEDGER_EVENTS_V2');
+
+    getCodegenPlugin('scala-cqrs-play-service-v2').generate(comp.canonical, { outDir: work, packageName: 'example.spec32' });
+
+    const pgAuth = readFileSync(join(work, 'generated-scaffold/scala/example/spec32/infrastructure/persistence/PgAuthority.scala'), 'utf8');
+    assert.match(pgAuth, /import com\.zaxxer\.hikari\.\{HikariConfig, HikariDataSource\}/u);
+    assert.match(pgAuth, /lifecycle: ApplicationLifecycle/u);
+    assert.match(pgAuth, /ledger\.postgres-dispatcher/u);
+    assert.match(pgAuth, /ledger_stream/u);
+    assert.match(pgAuth, /ledger_event/u);
+    assert.match(pgAuth, /ledger_pin/u);
+    assert.match(pgAuth, /ledger_outbox/u);
+    assert.doesNotMatch(pgAuth, /exam_stream|exam_event|exam_outbox|exam\.postgres-dispatcher/u);
+
+    const migrationSql = readFileSync(join(work, 'generated-scaffold/conf/evolutions/postgres/001_ledger_authority.sql'), 'utf8');
+    assert.match(migrationSql, /CREATE TABLE IF NOT EXISTS ledger_stream/u);
+    assert.match(migrationSql, /CREATE TABLE IF NOT EXISTS ledger_event/u);
+    assert.match(migrationSql, /CREATE TABLE IF NOT EXISTS ledger_pin/u);
+    assert.match(migrationSql, /CREATE TABLE IF NOT EXISTS ledger_outbox/u);
+    assert.match(migrationSql, /ledger_claim_outbox/u);
+    assert.match(migrationSql, /FOR UPDATE SKIP LOCKED/u);
+    assert.match(migrationSql, /ledger_ack_outbox/u);
+
+    const refConf = readFileSync(join(work, 'generated-scaffold/conf/reference.conf'), 'utf8');
+    assert.match(refConf, /ledger\.postgres-dispatcher/u);
+
+    const outbox = readFileSync(join(work, 'generated-scaffold/scala/example/spec32/infrastructure/persistence/RocketMqOutbox.scala'), 'utf8');
+    assert.match(outbox, /val topic = "LEDGER_EVENTS_V2"/u);
+    assert.match(outbox, /LEDGER_POSTGRES_URL/u);
+    assert.match(outbox, /LEDGER_ROCKETMQ_ENDPOINTS/u);
+    assert.match(outbox, /ledger_claim_outbox/u);
+    assert.match(outbox, /ledger_ack_outbox/u);
+    assert.match(outbox, /ReusableConnection/u);
+    assert.match(outbox, /setMaxAttempts\(1\)/u);
+    assert.doesNotMatch(outbox, /EXAM_POSTGRES|exam_claim_outbox/u);
+
+    const connectors = readFileSync(join(work, 'generated-scaffold/scala/example/spec32/infrastructure/connectors/ConnectorBackedOutboundConnectors.scala'), 'utf8');
+    assert.match(connectors, /example\.spec32\.infrastructure\.persistence\.PgSession\.current/u);
+    assert.doesNotMatch(connectors, /AggregateCommandDispatcher/u);
+
+    const bindings = readFileSync(join(work, 'generated-scaffold/scala/example/spec32/modules/GeneratedBindingsModule.scala'), 'utf8');
+    assert.match(bindings, /bind\(classOf\[OutboundConnectorsPort\]\)\.to\(classOf\[ConnectorBackedOutboundConnectors\]\)/u);
+
+    const playCtrl = readFileSync(join(work, 'generated-scaffold/scala/controllers/PostEntryPlayController.scala'), 'utf8');
+    assert.match(playCtrl, /snapshots\.within\[JsObject\]/u);
+    assert.equal(existsSync(join(work, 'generated-scaffold/scala/controllers/AggregateStateApiController.scala')), false);
+
+    const snapshotImpl = readFileSync(join(work, 'handwritten/scala/example/spec32/infrastructure/api/ServerSnapshotProviderImpl.scala'), 'utf8');
+    assert.match(snapshotImpl, /db: PgAuthority/u);
+    assert.match(snapshotImpl, /override def within\[A\]/u);
+
+    const buildSbt = readFileSync(join(work, 'generated-scaffold/build.sbt'), 'utf8');
+    assert.match(buildSbt, /"org\.postgresql" % "postgresql"/u);
+    assert.match(buildSbt, /"org\.apache\.rocketmq" % "rocketmq-client-java"/u);
+
+    const appConf = readFileSync(join(work, 'generated-scaffold/conf/application.conf'), 'utf8');
+    assert.match(appConf, /play\.filters\.enabled \+= "play\.filters\.csrf\.CSRFFilter"/u);
+    assert.match(appConf, /play\.modules\.disabled \+= "play\.api\.db\.DBModule"/u);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test('[SPEC-S33] writeAuthority & outboxTopic validation enforces allowed values and pairing while keeping akka-cluster-sharding default clean', () => {
+  const work = makeTempDir('coarising-spec-s33-');
+  try {
+    mkdirSync(join(work, 'truth/structures'), { recursive: true });
+    mkdirSync(join(work, 'truth/behaviors'), { recursive: true });
+    const baseModel = (extra) => `
+system: spec33
+subdomain: billing
+${extra}
+aggregates:
+  - name: Invoice
+    idField: invoiceId
+    stateFields:
+      - name: invoiceId
+        type: String
+    commands:
+      - name: Issue
+        parameters:
+          - name: invoiceId
+            type: String
+        produces: [Issued]
+    events:
+      - name: Issued
+        fields:
+          - name: invoiceId
+            type: String
+`;
+    writeFileSync(join(work, 'truth/behaviors/invoice.ears'), `slice Invoice.Issue
+rules:
+  [EMPTY] IF invoiceId == "" THEN SHALL reject request with EMPTY
+  [OK]    WHILE invoiceId != "" WHEN Issue SHALL emit Issued
+`, 'utf8');
+
+    // 1. Unknown writeAuthority
+    writeFileSync(join(work, 'truth/structures/model.yaml'), baseModel('writeAuthority: sqlite-magic'), 'utf8');
+    const badAuth = compileCanonicalV2({ structuresDir: join(work, 'truth/structures'), specsPath: join(work, 'truth/behaviors') });
+    assert.equal(badAuth.passed, false);
+    assert.ok(badAuth.diagnostics.some(d => d.code === 'V2_WRITE_AUTHORITY'));
+
+    // 2. outboxTopic without writeAuthority=postgres-outbox
+    writeFileSync(join(work, 'truth/structures/model.yaml'), baseModel('outboxTopic: BILLING_EVENTS'), 'utf8');
+    const orphanOutbox = compileCanonicalV2({ structuresDir: join(work, 'truth/structures'), specsPath: join(work, 'truth/behaviors') });
+    assert.equal(orphanOutbox.passed, false);
+    assert.ok(orphanOutbox.diagnostics.some(d => d.code === 'V2_OUTBOX_AUTHORITY'));
+
+    // 3. Invalid outboxTopic (broker URI instead of logical topic)
+    writeFileSync(join(work, 'truth/structures/model.yaml'), baseModel('writeAuthority: postgres-outbox\noutboxTopic: rocketmq://10.0.0.1:8081/topic'), 'utf8');
+    const badTopic = compileCanonicalV2({ structuresDir: join(work, 'truth/structures'), specsPath: join(work, 'truth/behaviors') });
+    assert.equal(badTopic.passed, false);
+    assert.ok(badTopic.diagnostics.some(d => d.code === 'V2_OUTBOX_TOPIC'));
+
+    // 4. Explicit default writeAuthority: akka-cluster-sharding stays omitted in canonical & skips PgAuthority
+    writeFileSync(join(work, 'truth/structures/model.yaml'), baseModel('writeAuthority: akka-cluster-sharding'), 'utf8');
+    const defaultAuth = compileCanonicalV2({ structuresDir: join(work, 'truth/structures'), specsPath: join(work, 'truth/behaviors') });
+    assert.equal(defaultAuth.passed, true, JSON.stringify(defaultAuth.diagnostics));
+    assert.equal(defaultAuth.canonical.structures.writeAuthority, undefined);
+    getCodegenPlugin('scala-cqrs-play-service-v2').generate(defaultAuth.canonical, { outDir: work, packageName: 'example.spec33' });
+    assert.equal(existsSync(join(work, 'generated-scaffold/scala/example/spec33/infrastructure/persistence/PgAuthority.scala')), false);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});

@@ -174,3 +174,6 @@ Before presenting the Phase 1 Signoff Pack to the user, verify these two archite
    truthsrc generate-v2 --generator scala-cqrs-play-service-v2 --in .truthsrc/canonical-v2.json --out . --package <pkg>
    truthsrc emit-tests-v2 --target scala-cqrs-play-service-v2 --in .truthsrc/canonical-v2.json --out . --package <pkg>
    ```
+4. **Write Authority Option (Akka Cluster Sharding vs. PostgreSQL Single-Writer Outbox)**:
+   - Default (`writeAuthority: akka-cluster-sharding` or omitted): emits Akka Cluster Sharding + Cassandra/Mongo Event Sourcing + Akka Projection ReadSide.
+   - Optional (`writeAuthority: postgres-outbox`, with optional `outboxTopic: <LOGICAL_TOPIC>` in `structures/*.yaml`): reuses the exact same `scala-cqrs-play-service-v2` generator, domain/application/API/Authz/Typed-Extern layers, and replaces only the persistence/dispatch wiring with a HikariCP-backed `PgAuthority`, auto-generated SQL migration (`conf/evolutions/postgres/001_<ctx>_authority.sql`), `conf/reference.conf` blocking JDBC dispatcher, `PgSession` transaction-scoped dispatch, and an optional Claim-Check `RocketMqOutbox` relay. Use this when teams operate a single PostgreSQL database and want zero Akka cluster / MongoDB / Cassandra operational overhead.

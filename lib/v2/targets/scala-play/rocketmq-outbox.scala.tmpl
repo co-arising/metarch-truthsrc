@@ -1,0 +1,143 @@
+package __PACKAGE__.infrastructure.persistence
+
+import java.sql.{Connection, DriverManager}
+import java.time.Duration
+import java.util.{Properties, UUID}
+import org.apache.rocketmq.client.apis.{ClientConfiguration, ClientServiceProvider, StaticSessionCredentialsProvider}
+import org.apache.rocketmq.client.apis.producer.Producer
+import play.api.libs.json.Json
+import scala.util.Using
+import scala.util.control.NonFatal
+
+/** Standalone outbox relay entrypoint for RocketMQ.
+  * Publishes a Claim-Check reference envelope (never raw PII event payloads) with lease-based at-least-once delivery.
+  * Downstream consumers must deduplicate on `eventId`. */
+object RocketMqOutbox {
+  val topic = "__TOPIC__"
+
+  private final case class Claimed(
+    id: UUID,
+    token: UUID,
+    eventType: String,
+    aggregateType: String,
+    aggregateId: String,
+    version: Long
+  ) {
+    def envelope: Array[Byte] = Json.toBytes(Json.obj(
+      "schemaVersion" -> 2,
+      "eventId" -> id.toString,
+      "eventType" -> eventType,
+      "aggregateType" -> aggregateType,
+      "aggregateId" -> aggregateId,
+      "aggregateVersion" -> version
+    ))
+  }
+
+  private def required(name: String): String = sys.env.get(name).filter(_.nonEmpty)
+    .getOrElse(throw new IllegalArgumentException("Missing " + name))
+
+  private def openConnection(): Connection = {
+    val url = required("__CTX_ENV___POSTGRES_URL")
+    require(url.startsWith("jdbc:postgresql:"), "Expected PostgreSQL JDBC URL")
+    val properties = new Properties()
+    properties.setProperty("user", required("__CTX_ENV___POSTGRES_USER"))
+    properties.setProperty("password", required("__CTX_ENV___POSTGRES_PASSWORD"))
+    properties.setProperty("connectTimeout", "5")
+    properties.setProperty("socketTimeout", "15")
+    DriverManager.getConnection(url, properties)
+  }
+
+  private final class ReusableConnection extends AutoCloseable {
+    private var conn: Connection = null
+    def get(): Connection = {
+      if (conn == null || conn.isClosed || !conn.isValid(2)) {
+        close()
+        conn = openConnection()
+      }
+      conn
+    }
+    def reset(): Unit = close()
+    override def close(): Unit = {
+      if (conn != null) {
+        try conn.close() catch { case _: Throwable => () }
+        conn = null
+      }
+    }
+  }
+
+  private def claim(db: Connection): Option[Claimed] =
+    Using.resource(db.prepareStatement("SELECT message_id,lease_token,event_type,kind,entity_id,seq FROM __CTX_SLUG___claim_outbox(30)")) { st =>
+      Using.resource(st.executeQuery()) { rs =>
+        if (rs.next()) Some(Claimed(
+          rs.getObject(1, classOf[UUID]),
+          rs.getObject(2, classOf[UUID]),
+          rs.getString(3),
+          rs.getString(4),
+          rs.getString(5),
+          rs.getLong(6)
+        )) else None
+      }
+    }
+
+  private def acknowledge(db: Connection, row: Claimed, receipt: String): Unit =
+    Using.resource(db.prepareStatement("SELECT __CTX_SLUG___ack_outbox(?,?,?)")) { st =>
+      st.setObject(1, row.id)
+      st.setObject(2, row.token)
+      st.setString(3, receipt)
+      Using.resource(st.executeQuery()) { rs =>
+        require(rs.next() && rs.getBoolean(1), "Outbox lease no longer belongs to this worker")
+      }
+    }
+
+  private def publishOne(dbHolder: ReusableConnection, provider: ClientServiceProvider, producer: Producer): Boolean = {
+    val db = dbHolder.get()
+    claim(db).exists { row =>
+      val message = provider.newMessageBuilder()
+        .setTopic(topic)
+        .setKeys(row.id.toString)
+        .setTag(row.eventType)
+        .setBody(row.envelope)
+        .build()
+      val receipt = Option(producer.send(message))
+        .flatMap(r => Option(r.getMessageId))
+        .map(_.toString)
+        .filter(_.trim.nonEmpty)
+        .getOrElse(throw new IllegalStateException("Missing broker receipt"))
+      acknowledge(db, row, receipt)
+      true
+    }
+  }
+
+  def main(args: Array[String]): Unit = {
+    require(args.isEmpty || args.toList == List("--once"), "Usage: RocketMqOutbox [--once]")
+    val provider = ClientServiceProvider.loadService()
+    val config = ClientConfiguration.newBuilder()
+      .setEndpoints(required("__CTX_ENV___ROCKETMQ_ENDPOINTS"))
+      .enableSsl(sys.env.get("__CTX_ENV___ROCKETMQ_TLS").forall(_.toBoolean))
+      .setRequestTimeout(Duration.ofSeconds(5))
+      .setMaxStartupAttempts(2)
+    (sys.env.get("__CTX_ENV___ROCKETMQ_USER"), sys.env.get("__CTX_ENV___ROCKETMQ_PASSWORD")) match {
+      case (Some(user), Some(password)) if user.nonEmpty && password.nonEmpty =>
+        config.setCredentialProvider(new StaticSessionCredentialsProvider(user, password))
+      case (None, None) => ()
+      case _ => throw new IllegalArgumentException("Incomplete RocketMQ credentials")
+    }
+    sys.env.get("__CTX_ENV___ROCKETMQ_NAMESPACE").filter(_.nonEmpty).foreach(config.setNamespace)
+    Using.resource(new ReusableConnection()) { dbHolder =>
+      Using.resource(provider.newProducerBuilder().setClientConfiguration(config.build())
+          .setTopics(topic).setMaxAttempts(1).build()) { producer =>
+        if (args.nonEmpty) publishOne(dbHolder, provider, producer)
+        else while (!Thread.currentThread().isInterrupted) {
+          try {
+            if (!publishOne(dbHolder, provider, producer)) Thread.sleep(500)
+          } catch {
+            case NonFatal(error) =>
+              dbHolder.reset()
+              System.err.println("Outbox publish or acknowledgment failed: " + error.getClass.getSimpleName)
+              Thread.sleep(1000)
+          }
+        }
+      }
+    }
+  }
+}

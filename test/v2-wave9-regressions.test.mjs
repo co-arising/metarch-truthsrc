@@ -2403,4 +2403,168 @@ rules:
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  test('writeAuthority=postgres-outbox coexists with typed ExternOutcome[T] and propagates cleanly in BC merge', async () => {
+    const { compileCanonicalV2 } = await import('../lib/v2/compiler.mjs');
+    const { generateScalaCqrsPlayServiceV2, mergeCanonicalsForBc } = await import('../generators/scala-cqrs-play-service-v2/generate.mjs');
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'w9-pg-extern-'));
+    try {
+      const sDir = path.join(tmpDir, 'structures');
+      const dDir = path.join(tmpDir, 'behaviors/domain');
+      const aDir = path.join(tmpDir, 'behaviors/application');
+      fs.mkdirSync(sDir, { recursive: true });
+      fs.mkdirSync(dDir, { recursive: true });
+      fs.mkdirSync(aDir, { recursive: true });
+
+      fs.writeFileSync(path.join(sDir, 'model.yaml'), `
+system: pgext
+subdomain: settlement
+writeAuthority: postgres-outbox
+outboxTopic: SETTLEMENT_EVENTS
+roles:
+  - name: Operator
+    kind: human
+valueObjects:
+  - name: PaymentQueryRes
+    fields:
+      - name: tradeStatus
+        type: String
+      - name: paidCents
+        type: Int
+aggregates:
+  - name: Payout
+    idField: payoutId
+    stateFields:
+      - name: payoutId
+        type: String
+      - name: status
+        type: String
+        default: "Pending"
+      - name: settledCents
+        type: Int
+        default: 0
+    commands:
+      - name: ConfirmPaid
+        parameters:
+          - name: payoutId
+            type: String
+          - name: paidCents
+            type: Int
+        produces: [PayoutSettled]
+    events:
+      - name: PayoutSettled
+        fields:
+          - name: payoutId
+            type: String
+          - name: paidCents
+            type: Int
+ports:
+  - name: PayoutPort
+    direction: inbound
+    operations:
+      - name: confirm
+        method: POST
+        path: /api/v1/settlement/confirm
+        authz:
+          mode: auth-core
+          scope: global
+          allowedRoles: [Operator]
+        parameters:
+          - name: payoutId
+            type: String
+        returns: Bool
+  - name: PaymentGatewayPort
+    operations: []
+externContracts:
+  - name: queryPayment
+    ownerPort: PaymentGatewayPort
+    params:
+      - name: payoutId
+        type: String
+    returns: PaymentQueryRes
+    protocol:
+      description: "Query payment settlement status"
+      counterpartyDocRef: "counterparty-spec://pay-v1"
+      transport: http
+      endpoint:
+        urlKey: "pay.query.url"
+      method: POST
+      path: "/v1/pay/query"
+      wire:
+        format: json
+        bodyFields: [payout_id]
+        responseFields: [trade_status, paid_cents]
+      outcomeMapping:
+        - when: { field: code, eq: "0" }
+          result: ok
+        - when: { field: code, eq: "NOT_FOUND" }
+          result: rejected
+        - when: { default: true }
+          result: unknown
+stories:
+  - name: ConfirmPayout
+    entryPort: PayoutPort
+    entryOperation: confirm
+`);
+      fs.writeFileSync(path.join(dDir, 'payout.ears'), `
+slice Payout.ConfirmPaid
+rules:
+  [BAD_AMT] IF paidCents <= 0 THEN SHALL reject request with BAD_AMT
+  [OK]      WHILE paidCents > 0
+            WHEN ConfirmPaid
+            SHALL transition state.status -> "Settled"
+              AND emit PayoutSettled
+            post:
+              state.payoutId' = payoutId
+              state.settledCents' = paidCents
+`);
+      fs.writeFileSync(path.join(aDir, 'confirm.story.ears'), `
+story ConfirmPayout
+where:
+  extern queryPayment(payoutId): PaymentQueryRes
+rules:
+  [UNKNOWN] IF queryPayment(payoutId).outcome == "unknown" WHEN PayoutPort.confirm THEN SHALL reject request with PAY_UNKNOWN
+  [REJECT]  IF queryPayment(payoutId).outcome == "rejected" WHEN PayoutPort.confirm THEN SHALL reject request with PAY_REJECTED
+  [OK]      IF queryPayment(payoutId).outcome == "ok" and queryPayment(payoutId).paidCents > 0
+            WHEN PayoutPort.confirm
+            THEN SHALL dispatch Payout.ConfirmPaid
+  [ZERO]    IF queryPayment(payoutId).outcome == "ok" and queryPayment(payoutId).paidCents <= 0
+            WHEN PayoutPort.confirm
+            THEN SHALL reject request with ZERO_PAID
+`);
+
+      const comp = compileCanonicalV2({
+        structuresDir: sDir,
+        specsPath: path.join(tmpDir, 'behaviors'),
+        solver: 'z3',
+        checkGaps: true,
+        checkBilingual: false,
+      });
+      assert.equal(comp.passed, true, JSON.stringify(comp.diagnostics));
+
+      const genOut = path.join(tmpDir, 'gen');
+      generateScalaCqrsPlayServiceV2(comp.canonical, { outDir: genOut, packageName: 'example.pgext' });
+
+      const connectors = fs.readFileSync(path.join(genOut, 'generated-scaffold/scala/example/pgext/infrastructure/connectors/ConnectorBackedOutboundConnectors.scala'), 'utf8');
+      assert.match(connectors, /ExternOutcome\[(?:example\.pgext\.domain\.values\.)?PaymentQueryRes\]/u, 'must preserve typed ExternOutcome[T] under postgres-outbox');
+      assert.match(connectors, /PgSession\.current/u, 'must route dispatch through PgSession.current');
+      assert.doesNotMatch(connectors, /AggregateCommandDispatcher/u);
+
+      // BC merge preserves writeAuthority + outboxTopic and rejects mixed authorities
+      const { mergedCanonical } = mergeCanonicalsForBc([comp.canonical], { bcName: 'core', domainMap: null });
+      assert.equal(mergedCanonical.structures.writeAuthority, 'postgres-outbox');
+      assert.equal(mergedCanonical.structures.outboxTopic, 'SETTLEMENT_EVENTS');
+
+      const conflicting = structuredClone(comp.canonical);
+      conflicting.context = 'other';
+      conflicting.subdomain = 'other';
+      conflicting.structures.writeAuthority = 'akka-cluster-sharding';
+      assert.throws(
+        () => mergeCanonicalsForBc([comp.canonical, conflicting], { bcName: 'core', domainMap: null }),
+        /BC_MERGE_CONFLICT:.*writeAuthority/u,
+      );
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });

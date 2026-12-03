@@ -210,6 +210,17 @@ export function mergeCanonicalsForBc(canonicals, { bcName, domainMap = null } = 
       }
     : null;
 
+  const writeAuthorities = [...new Set(canonicals.map(c => c.structures?.writeAuthority).filter(Boolean))];
+  if (writeAuthorities.length > 1) {
+    throw new Error(`BC_MERGE_CONFLICT: bounded context "${context}" cannot mix writeAuthority values: ${writeAuthorities.join(', ')}`);
+  }
+  const outboxTopics = [...new Set(canonicals.map(c => c.structures?.outboxTopic).filter(Boolean))];
+  if (outboxTopics.length > 1) {
+    throw new Error(`BC_MERGE_CONFLICT: bounded context "${context}" cannot mix outboxTopic values: ${outboxTopics.join(', ')}`);
+  }
+  const mergedWriteAuthority = writeAuthorities[0] || null;
+  const mergedOutboxTopic = outboxTopics[0] || null;
+
   const merged = {
     schemaVersion: first.schemaVersion || 'co-arising.canonical/v2',
     system,
@@ -220,6 +231,8 @@ export function mergeCanonicalsForBc(canonicals, { bcName, domainMap = null } = 
       .update(canonicals.map(c => c.canonicalSha256 || '').join(':'))
       .digest('hex'),
     structures: {
+      ...(mergedWriteAuthority ? { writeAuthority: mergedWriteAuthority } : {}),
+      ...(mergedOutboxTopic ? { outboxTopic: mergedOutboxTopic } : {}),
       roles: dedupStructuralChecked(
         canonicals,
         c => c.structures?.roles,
