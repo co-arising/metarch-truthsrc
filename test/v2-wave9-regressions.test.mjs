@@ -1953,4 +1953,70 @@ describe('Ring 5 G1/G10 CI governance closure & PR evidence pack probes', () => 
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  test('Ring-5: ConnectorBackedOutboundConnectors is emitted for zero-extern CQRS services and propagates aggregate idField', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ring5-zero-extern-bridge-'));
+    try {
+      const canonical = makeBaseCanonical({
+        structures: {
+          roles: [{ name: 'Owner', kind: 'human' }],
+          exactTypes: [],
+          valueObjects: [],
+          externContracts: [],
+          aggregates: [
+            {
+              name: 'TodoItem',
+              idField: 'todoId',
+              aliases: ['todo', 'state'],
+              stateFields: [{ name: 'status', type: 'String', default: 'Pending', resolvedType: { kind: 'string' } }],
+              commands: [{ name: 'StartTodo', parameters: [], produces: ['TodoStarted'] }],
+              events: [{ name: 'TodoStarted', fields: [] }],
+            },
+          ],
+          ports: [
+            {
+              name: 'TodoPortal',
+              operations: [
+                { name: 'startTodo', parameters: [{ name: 'todoId', type: 'String', resolvedType: { kind: 'string' } }], returns: 'String' },
+              ],
+            },
+          ],
+          stories: [{ name: 'ManageTodo', role: 'Owner', responses: [], views: [] }],
+          readModels: [],
+        },
+        behaviors: [
+          {
+            id: 'story:ManageTodo',
+            target: 'ManageTodo',
+            layer: 'application',
+            kind: 'story',
+            command: 'TodoPortal.startTodo',
+            externs: [],
+            rules: [
+              {
+                id: 'US-1',
+                command: 'TodoPortal.startTodo',
+                triggerKind: 'command',
+                actions: [{ kind: 'dispatch', target: 'TodoItem.StartTodo' }],
+              },
+            ],
+          },
+        ],
+      });
+      generateScalaCqrsPlayServiceV2(canonical, { outDir: tmpDir, packageName: 'example.zeroext' });
+      const connDir = path.join(tmpDir, 'generated-scaffold/scala/example/zeroext/infrastructure/connectors');
+      const bridgePath = path.join(connDir, 'ConnectorBackedOutboundConnectors.scala');
+      const dispPath = path.join(connDir, 'AggregateCommandDispatcher.scala');
+      assert.equal(fs.existsSync(bridgePath), true, 'ConnectorBackedOutboundConnectors.scala must be emitted even with 0 externContracts');
+      assert.equal(fs.existsSync(path.join(connDir, 'WireClock.scala')), false, 'WireClock.scala should not be emitted when distinctPorts is empty');
+      const bridgeSrc = fs.readFileSync(bridgePath, 'utf8');
+      assert.match(bridgeSrc, /dispatcher:\s*AggregateCommandDispatcher/u);
+      assert.match(bridgeSrc, /dispatcher\.dispatch\(target,\s*payload\)/u);
+      assert.doesNotMatch(bridgeSrc, /import scala\.concurrent\.Await/u);
+      const dispSrc = fs.readFileSync(dispPath, 'utf8');
+      assert.match(dispSrc, /resolveEntityId\(payload,\s*"todoId"\)/u, 'AggregateCommandDispatcher must propagate agg.idField');
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });
