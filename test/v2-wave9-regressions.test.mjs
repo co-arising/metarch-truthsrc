@@ -1903,4 +1903,54 @@ describe('Ring 5 G1/G10 CI governance closure & PR evidence pack probes', () => 
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  test('Ring-5: proto-converter & scala-strict-scalatest omit domain.values._ import when all valueObjects route to non-domain packages', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wave9-proto-vo-'));
+    try {
+      const canonical = makeBaseCanonical({
+        structures: {
+          exactTypes: [],
+          aggregates: [
+            {
+              name: 'TodoItem',
+              identity: 'todoId',
+              aliases: ['todo', 'state'],
+              stateFields: [{ name: 'status', type: 'String', default: 'Pending', resolvedType: { kind: 'string' } }],
+              commands: [{ name: 'StartTodo', parameters: [], produces: ['TodoStarted'] }],
+              events: [{ name: 'TodoStarted', fields: [] }],
+            },
+          ],
+          valueObjects: [
+            {
+              name: 'TodoOperationResult',
+              fields: [
+                { name: 'todoId', type: 'String', resolvedType: { kind: 'string' } },
+                { name: 'status', type: 'String', resolvedType: { kind: 'string' } },
+              ],
+            },
+          ],
+          ports: [
+            {
+              name: 'TodoPortal',
+              operations: [
+                { name: 'startTodo', parameters: [{ name: 'todoId', type: 'String', resolvedType: { kind: 'string' } }], returns: 'TodoOperationResult' },
+              ],
+            },
+          ],
+          stories: [{ name: 'ManageTodo', role: 'Executor', responses: ['TodoOperationResult'], views: [] }],
+          readModels: [],
+        },
+        behaviors: [],
+      });
+      generateScalaCqrsPlayServiceV2(canonical, { outDir: tmpDir, packageName: 'example.todov2' });
+      const convDir = path.join(tmpDir, 'generated-scaffold/scala/example/todov2/infrastructure/persistence/converters');
+      for (const f of fs.readdirSync(convDir).filter(n => n.endsWith('.scala'))) {
+        const src = fs.readFileSync(path.join(convDir, f), 'utf8');
+        assert.doesNotMatch(src, /import\s+example\.todov2\.domain\.values\._/u, `${f} must not import nonexistent domain.values._`);
+        assert.match(src, /import\s+example\.todov2\.application\.process\.protocol\.TodoOperationMessages\._/u, `${f} must import real routed package`);
+      }
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });
