@@ -131,7 +131,10 @@ Whenever the PRD mentions calling, uploading to, or exchanging events with any e
    - **Typed parameters (`params`)**, **`idempotencyKey`**, **`timeout`**, **`retries`** (`max`, `backoff`), and initial **`verification: { tier: unverified }`** (upgraded later by `coarising-extern-integrate`).
 2. **If `transport: http` (REST / JSON / XML / SOAP)**:
    - HTTP `method`, relative `path` or partner `serviceCode`, `wire.format` (`json | xml | text`), `wire.envelope` & `wire.bodyFields`.
-   - Ordered first-hit `outcomeMapping`: primary success code (`result: true`), **idempotent-duplicate code** (`result: true, semantics: idempotent-duplicate`), explicit business rejection codes (`result: false`), and **mandatory fail-closed terminator** `{ when: { default: true }, result: unknown | false }`.
+   - **Data-Returning RPCs vs. Boolean Predicates**:
+     - If the external call only gates success/failure (e.g. notification/upload confirmation), leave `returns: Bool` (default) and use `outcomeMapping` `result: true | false | unknown`.
+     - If the business story **needs returned payload fields** (e.g. payment status, actual paid amount, refund receipt, short-lived SSO token), declare a `valueObject` (e.g. `AlipayTradeQueryResult`), set `externContracts[].returns: <ValueObject>`, list the wire response keys in `wire.responseFields`, and use `outcomeMapping` `result: ok | rejected | unknown`. In `.story.ears`, reference `extCall(args).outcome == "ok" | "rejected" | "unknown"` and `extCall(args).<field>` — the compiler verifies completeness in Z3, traces `extern:<name>.<field>` in lineage (`@FROM_EXTERN`), and generates `ExternOutcome[T]` ports & typed TCKs automatically.
+   - Ordered first-hit `outcomeMapping`: primary success code (`result: true | ok`), **idempotent-duplicate code** (`result: true | ok, semantics: idempotent-duplicate`), explicit business rejection codes (`result: false | rejected`), and **mandatory fail-closed terminator** `{ when: { default: true }, result: unknown | false }`.
 3. **If `transport: sftp` (Batch File Exchange)**:
    - `sftp.op` (`upload | download | exists`), safe relative `sftp.remotePath` template (no leading `/` or `..`), file format (`wire.format: file`), delimiter/encoding/empty-file convention.
 4. **If `transport: mq` (Kafka / RabbitMQ / RocketMQ / Event Stream)**:
@@ -142,6 +145,12 @@ Whenever the PRD mentions calling, uploading to, or exchanging events with any e
 5. **Two-Stage Handoff (`coarising-distill` → `coarising-extern-integrate`)**:
    - **During PRD distillation (`coarising-distill`)**: capture confirmed protocol contracts in `truth/<ctx>/structures/*.yaml` with `verification: { tier: unverified }`, or log open blocking `hotspots` where counterparty specs are missing.
    - **After counterparty specs arrive (`coarising-extern-integrate`)**: author independent `governance/counterparty-fixtures/*.yaml`, verify 0 drift via `truthsrc mock-externs-v2 --root . --validate-drift`, run `*ConnectorProtocolTckSpec` + `OuterAdapterWiringTckSpec`, upgrade `verification.tier` (`simulated` → `counterparty-fixture` → optional redacted `live-probed`), and land with `compile-v2 --strict-extern-protocol`.
+
+### 3.2 Pre-Signoff Architecture & Anti-Fake-Green Self-Audit
+
+Before presenting the Phase 1 Signoff Pack to the user, verify these two architectural guardrails (the compiler also emits warnings for them):
+1. **No Stateless AuthN Events in Event Sourced Aggregates (`V2_DDD_AUTHN_EVENT_IN_AGGREGATE`)**: ordinary user/candidate login or JWT issuance belongs at the inbound auth boundary, NOT appended to an aggregate's event stream on every login. Only emit a domain event when business state genuinely changes (e.g. first-time `RegistrationAccountRegistered`).
+2. **No Blanket / Inflated Lineage Waivers (`V2_LINEAGE_BLANKET_WAIVER`, `V2_LINEAGE_WAIVER_INFLATION`)**: inspect `signoff/lineage.md` §2 before signoff. Never silence `--strict-lineage` by putting an event-level `waiveLineage: notification-only` or bulk `external-read` waivers over fields that actually feed read models, reconciliation views, or downstream commands. Wire the real consumer or typed extern instead.
 
 ---
 

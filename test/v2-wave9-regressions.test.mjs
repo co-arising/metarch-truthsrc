@@ -2019,4 +2019,388 @@ describe('Ring 5 G1/G10 CI governance closure & PR evidence pack probes', () => 
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  test('Ring-5: Typed externContracts (ExternOutcome[T]) end-to-end compile, Z3 completeness, lineage @FROM_EXTERN, Scala codegen, TCK & fixture drift', async () => {
+    const { validateCounterpartyFixtureDrift } = await import('../lib/v2/mock-externs-v2.mjs');
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ring5-typed-extern-'));
+    try {
+      const sDir = path.join(tmpDir, 'structures');
+      const dDir = path.join(tmpDir, 'behaviors', 'domain');
+      const aDir = path.join(tmpDir, 'behaviors', 'application');
+      fs.mkdirSync(sDir, { recursive: true });
+      fs.mkdirSync(dDir, { recursive: true });
+      fs.mkdirSync(aDir, { recursive: true });
+
+      fs.writeFileSync(path.join(sDir, 'payment.yaml'), `
+system: examdemo
+context: payment
+roles:
+  - name: ExamSystem
+    kind: scheduler
+valueObjects:
+  - name: AlipayTradeQueryResult
+    fields:
+      - name: tradeStatus
+        type: String
+        enum: [PAID, CLOSED, NOT_FOUND]
+      - paidAmountFen: Int
+      - channelTradeNo: String
+aggregates:
+  - name: ChannelPaymentOrder
+    idField: outTradeNo
+    aliases: [order, state]
+    stateFields:
+      - name: status
+        type: String
+        enum: [PENDING, PAID, CLOSED]
+        default: PENDING
+      - paidAmountFen: Int = 0
+      - channelTradeNo: String = ""
+    commands:
+      - name: RecordPaid
+        parameters:
+          - outTradeNo: String
+          - paidAmountFen: Int
+          - channelTradeNo: String
+        produces: [ChannelPaymentSucceeded]
+      - name: MarkClosed
+        parameters:
+          - outTradeNo: String
+        produces: [ChannelPaymentClosed]
+    events:
+      - name: ChannelPaymentSucceeded
+        fields:
+          - outTradeNo: String
+          - paidAmountFen: Int
+          - channelTradeNo: String
+      - name: ChannelPaymentClosed
+        fields:
+          - outTradeNo: String
+ports:
+  - name: PaymentReconcilePort
+    operations:
+      - name: reconcileOrder
+        parameters:
+          - outTradeNo: String
+        returns: String
+        authz:
+          mode: internal-only
+          allowedRoles: [ExamSystem]
+  - name: AlipayGatewayPort
+    operations: []
+externContracts:
+  - name: queryAlipayTrade
+    ownerPort: AlipayGatewayPort
+    params:
+      - outTradeNo: String
+    returns: AlipayTradeQueryResult
+    protocol:
+      description: "Query Alipay order status, paid amount, and channel trade number"
+      counterpartyDocRef: "counterparty-spec://alipay-trade-query-v1"
+      transport: http
+      endpoint:
+        urlKey: alipay.gateway.url
+        method: POST
+      wire:
+        format: json
+        bodyFields: [out_trade_no]
+        responseFields: [trade_status, total_amount, trade_no]
+      outcomeMapping:
+        - when: { field: code, eq: "10000" }
+          result: ok
+        - when: { field: sub_code, eq: "ACQ.TRADE_NOT_EXIST" }
+          result: rejected
+        - when: { default: true }
+          result: unknown
+      timeout: 3s
+      retries: { max: 2, backoff: exp }
+      verification:
+        tier: unverified
+stories:
+  - name: ReconcilePayment
+    role: ExamSystem
+    entryPort: PaymentReconcilePort
+    entryOperation: reconcileOrder
+    dispatches: [ChannelPaymentOrder.RecordPaid, ChannelPaymentOrder.MarkClosed]
+readModels:
+  - name: PaymentLedgerView
+    sourceAggregate: ChannelPaymentOrder
+    sourceEvents: [ChannelPaymentSucceeded, ChannelPaymentClosed]
+    fields:
+      - name: outTradeNo
+        type: String
+        source: eventField:ChannelPaymentSucceeded.outTradeNo
+      - name: paidAmountFen
+        type: Int
+        source: stateField:ChannelPaymentOrder.paidAmountFen
+      - name: channelTradeNo
+        type: String
+        source: stateField:ChannelPaymentOrder.channelTradeNo
+      - name: status
+        type: String
+        source: stateField:ChannelPaymentOrder.status
+`);
+      fs.writeFileSync(path.join(dDir, 'record-paid.ears'), `
+slice ChannelPaymentOrder.RecordPaid
+rules:
+  [RP-1] IF order.status != "PENDING" or paidAmountFen <= 0 THEN SHALL reject request with INVALID_PAYMENT
+  [RP-2] WHILE order.status == "PENDING" and paidAmountFen > 0
+         WHEN RecordPaid SHALL emit ChannelPaymentSucceeded
+         post:
+           order.status' = "PAID"
+           order.paidAmountFen' = paidAmountFen
+           order.channelTradeNo' = channelTradeNo
+`);
+      fs.writeFileSync(path.join(dDir, 'mark-closed.ears'), `
+slice ChannelPaymentOrder.MarkClosed
+rules:
+  [MC-1] IF order.status != "PENDING" THEN SHALL reject request with ALREADY_FINALIZED
+  [MC-2] WHILE order.status == "PENDING"
+         WHEN MarkClosed SHALL emit ChannelPaymentClosed
+         post:
+           order.status' = "CLOSED"
+`);
+      fs.writeFileSync(path.join(aDir, 'reconcile-payment.story.ears'), `
+story ReconcilePayment
+where:
+  extern queryAlipayTrade(outTradeNo): AlipayTradeQueryResult as "Alipay trade query"
+rules:
+  [REC-PAID]     IF queryAlipayTrade(outTradeNo).outcome == "ok" and queryAlipayTrade(outTradeNo).tradeStatus == "PAID" and queryAlipayTrade(outTradeNo).paidAmountFen > 0
+                 WHEN PaymentReconcilePort.reconcileOrder
+                 THEN SHALL dispatch ChannelPaymentOrder.RecordPaid
+  [REC-PAID-0]   IF queryAlipayTrade(outTradeNo).outcome == "ok" and queryAlipayTrade(outTradeNo).tradeStatus == "PAID" and queryAlipayTrade(outTradeNo).paidAmountFen <= 0
+                 WHEN PaymentReconcilePort.reconcileOrder
+                 THEN SHALL reject request with INVALID_PAID_AMOUNT
+  [REC-CLOSED]   IF queryAlipayTrade(outTradeNo).outcome == "ok" and queryAlipayTrade(outTradeNo).tradeStatus in {"CLOSED", "NOT_FOUND"}
+                 WHEN PaymentReconcilePort.reconcileOrder
+                 THEN SHALL dispatch ChannelPaymentOrder.MarkClosed
+  [REC-REJECTED] IF queryAlipayTrade(outTradeNo).outcome == "rejected"
+                 WHEN PaymentReconcilePort.reconcileOrder
+                 THEN SHALL dispatch ChannelPaymentOrder.MarkClosed
+  [REC-UNKNOWN]  IF queryAlipayTrade(outTradeNo).outcome == "unknown"
+                 WHEN PaymentReconcilePort.reconcileOrder
+                 THEN SHALL reject request with PAYMENT_STATUS_UNKNOWN
+`);
+
+      const res = compileCanonicalV2({
+        structuresDir: sDir,
+        specsPath: path.join(tmpDir, 'behaviors'),
+        solver: 'z3',
+        checkGaps: true,
+        checkBilingual: false,
+        strictLineage: true,
+        strictExternProtocol: true,
+      });
+      assert.equal(res.passed, true, `typed extern compile must pass Z3 & strictLineage: ${JSON.stringify(res.diagnostics)}`);
+      assert.equal(res.clarificationCards.length, 0, 'closed outcome+enum domains must produce 0 spurious gap cards');
+
+      // Lineage binds paidAmountFen & channelTradeNo from typed extern output without unbound param errors
+      const recPaidDisp = res.canonical.lineage.dispatches.find(d => d.ruleId === 'REC-PAID');
+      assert.ok(recPaidDisp, 'REC-PAID dispatch lineage must exist');
+      const paidBind = recPaidDisp.bindings.find(b => b.param === 'paidAmountFen');
+      const tradeBind = recPaidDisp.bindings.find(b => b.param === 'channelTradeNo');
+      assert.equal(paidBind?.source, '@FROM_EXTERN');
+      assert.equal(paidBind?.extern, 'queryAlipayTrade.paidAmountFen');
+      assert.equal(tradeBind?.source, '@FROM_EXTERN');
+      assert.equal(tradeBind?.extern, 'queryAlipayTrade.channelTradeNo');
+
+      // Generate Scala service & locked tests
+      const outDir = path.join(tmpDir, 'out');
+      generateScalaCqrsPlayServiceV2(res.canonical, { outDir, packageName: 'example.typedext' });
+      emitV2ExecutableTests(res.canonical, { outDir, targets: ['scala-cqrs-play-service-v2'], packageName: 'example.typedext' });
+
+      const outcomeFile = path.join(outDir, 'generated-scaffold/scala/example/typedext/application/toolgates/ExternOutcome.scala');
+      assert.equal(fs.existsSync(outcomeFile), true, 'ExternOutcome.scala must be emitted when typed externs exist');
+
+      const connPortSrc = fs.readFileSync(path.join(outDir, 'generated-scaffold/scala/example/typedext/application/toolgates/AlipayGatewayPortConnectorPort.scala'), 'utf8');
+      assert.match(connPortSrc, /def queryAlipayTrade\(outTradeNo: String\): Future\[ExternOutcome\[AlipayTradeQueryResult\]\]/u);
+
+      const storyPortSrc = fs.readFileSync(path.join(outDir, 'generated-scaffold/scala/example/typedext/application/services/ReconcilePaymentPort.scala'), 'utf8');
+      assert.match(storyPortSrc, /import example\.typedext\.application\.toolgates\.ExternOutcome/u);
+      assert.match(storyPortSrc, /def queryAlipayTrade\(outTradeNo: String\): ExternOutcome\[example\.typedext\.application\.process\.protocol\.AlipayTradeQueryMessages\.AlipayTradeQueryResult\]/u);
+
+      const bridgeSrc = fs.readFileSync(path.join(outDir, 'generated-scaffold/scala/example/typedext/infrastructure/connectors/ConnectorBackedOutboundConnectors.scala'), 'utf8');
+      assert.match(bridgeSrc, /override def queryAlipayTrade\(outTradeNo: String\): ExternOutcome\[example\.typedext\.application\.process\.protocol\.AlipayTradeQueryMessages\.AlipayTradeQueryResult\] = Try\(Await\.result\(alipayGatewayPortConnector\.queryAlipayTrade\(outTradeNo\), externTimeout\)\)\.getOrElse\(ExternOutcome\.Unknown\(/u);
+
+      const storySpecSrc = fs.readFileSync(path.join(outDir, 'generated-tests/scala/example/typedext/application/services/ReconcilePaymentEarsSpec.scala'), 'utf8');
+      assert.match(storySpecSrc, /ExternOutcome\.Ok\(example\.typedext\.application\.process\.protocol\.AlipayTradeQueryMessages\.AlipayTradeQueryResult\("PAID"/u);
+      assert.match(storySpecSrc, /ExternOutcome\.Rejected\(/u);
+      assert.match(storySpecSrc, /ExternOutcome\.Unknown\(/u);
+
+      const tckSrc = fs.readFileSync(path.join(outDir, 'generated-tests/scala/example/typedext/infrastructure/connectors/AlipayGatewayPortConnectorProtocolTckSpec.scala'), 'utf8');
+      assert.match(tckSrc, /assert\(res\.isOk/u);
+      assert.match(tckSrc, /outcome\.toOption\.exists\(!_\.isOk\)/u);
+      assert.match(tckSrc, /trade_status/u);
+
+      const outerSrc = fs.readFileSync(path.join(outDir, 'generated-tests/scala/example/typedext/infrastructure/connectors/OuterAdapterWiringTckSpec.scala'), 'utf8');
+      assert.match(outerSrc, /assert\(ok\.isOk/u);
+      assert.match(outerSrc, /assert\(!ok\.isOk/u);
+
+      // Drift check: accept outcome='ok' with responseFields, and flag missing responseField
+      const goodDrift = validateCounterpartyFixtureDrift(res.canonical, {
+        endpoints: [
+          {
+            extern: 'queryAlipayTrade',
+            transport: 'http',
+            urlKey: 'alipay.gateway.url',
+            responses: [
+              { name: 'paid', codeField: 'code', codeValue: '10000', outcome: 'ok', body: { code: '10000', trade_status: 'PAID', total_amount: '100.00', trade_no: 'T001' } },
+              { name: 'not-found', codeField: 'sub_code', codeValue: 'ACQ.TRADE_NOT_EXIST', outcome: 'rejected' },
+            ],
+          },
+        ],
+      });
+      assert.equal(goodDrift.passed, true, JSON.stringify(goodDrift.drifts));
+
+      const missingFieldDrift = validateCounterpartyFixtureDrift(res.canonical, {
+        endpoints: [
+          {
+            extern: 'queryAlipayTrade',
+            transport: 'http',
+            urlKey: 'alipay.gateway.url',
+            responses: [
+              { name: 'missing-amount', codeField: 'code', codeValue: '10000', outcome: 'ok', body: { code: '10000', trade_status: 'PAID', trade_no: 'T001' } },
+            ],
+          },
+        ],
+      });
+      assert.equal(missingFieldDrift.passed, false);
+      assert.ok(missingFieldDrift.drifts.some(d => d.code === 'MOCK_FIXTURE_RESPONSE_FIELD_MISSING' && d.field === 'total_amount'));
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  test('Ring-5: Phase 1 fail-fast gates catch Bool responseFields drop, bare typed extern guard, unknown extern field, AuthN login event, and blanket/inflated waivers', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ring5-phase1-gates-'));
+    try {
+      const sDir = path.join(tmpDir, 'structures');
+      const dDir = path.join(tmpDir, 'behaviors', 'domain');
+      const aDir = path.join(tmpDir, 'behaviors', 'application');
+      const signoffDir = path.join(tmpDir, 'signoff');
+      fs.mkdirSync(sDir, { recursive: true });
+      fs.mkdirSync(dDir, { recursive: true });
+      fs.mkdirSync(aDir, { recursive: true });
+
+      // Part A: Typed extern misused as bare Bool + unknown projected field
+      fs.writeFileSync(path.join(sDir, 'bad.yaml'), `
+system: gateprobe
+context: core
+valueObjects:
+  - name: TokenRes
+    fields:
+      - token: String
+aggregates:
+  - name: Account
+    aliases: [acc, state]
+    stateFields:
+      - active: Bool = true
+    commands:
+      - name: Login
+        parameters:
+          - accountId: String
+        produces: [CandidateLoggedIntoPlatform]
+    events:
+      - name: CandidateLoggedIntoPlatform
+        waiveLineage:
+          reason: notification-only
+          note: "blanket test"
+        fields:
+          - accountId: String
+          - name: f1
+            type: String
+            source: const:"v1"
+          - name: f2
+            type: String
+            source: const:"v2"
+          - name: f3
+            type: String
+            source: const:"v3"
+ports:
+  - name: AuthPort
+    operations:
+      - name: exchange
+        parameters:
+          - accountId: String
+        returns: String
+externContracts:
+  - name: issueToken
+    ownerPort: AuthPort
+    params: [accountId: String]
+    returns: TokenRes
+  - name: legacyBoolWithResponse
+    ownerPort: AuthPort
+    params: [accountId: String]
+    returns: Bool
+    protocol:
+      transport: http
+      endpoint: { urlKey: legacy.url, method: POST }
+      wire:
+        format: json
+        bodyFields: [account_id]
+        responseFields: [short_token]
+      outcomeMapping:
+        - when: { field: code, eq: "0" }
+          result: true
+        - when: { default: true }
+          result: unknown
+stories:
+  - name: ExchangeToken
+    entryPort: AuthPort
+    entryOperation: exchange
+`);
+      fs.writeFileSync(path.join(dDir, 'login.ears'), `
+slice Account.Login
+rules:
+  [L-1] IF acc.active == false THEN SHALL reject request with INACTIVE
+  [L-2] WHILE acc.active == true
+        WHEN Login SHALL emit CandidateLoggedIntoPlatform
+`);
+      fs.writeFileSync(path.join(aDir, 'exchange.story.ears'), `
+story ExchangeToken
+where:
+  extern issueToken(accountId): TokenRes
+rules:
+  [EX-1] IF issueToken(accountId) WHEN AuthPort.exchange THEN SHALL reject request with BAD_USE
+  [EX-2] IF issueToken(accountId).missingField == "x" WHEN AuthPort.exchange THEN SHALL reject request with BAD_FIELD
+`);
+
+      const badRes = compileCanonicalV2({
+        structuresDir: sDir,
+        specsPath: path.join(tmpDir, 'behaviors'),
+        solver: 'z3',
+        checkGaps: false,
+        checkBilingual: false,
+      });
+      assert.equal(badRes.passed, false);
+      assert.ok(badRes.diagnostics.some(d => d.code === 'V2_EXTERN_RESPONSE_PAYLOAD_DROPPED'), 'must warn when Bool extern declares wire.responseFields');
+      assert.ok(badRes.diagnostics.some(d => d.code === 'EARS_TYPED_EXTERN_AS_BOOL'), 'must reject bare typed extern used as Bool');
+      assert.ok(badRes.diagnostics.some(d => d.code === 'EARS_UNKNOWN_EXTERN_FIELD'), 'must reject unknown projected field on typed extern');
+
+      // Part B: Valid story so lineage runs -> check V2_DDD_AUTHN_EVENT_IN_AGGREGATE & V2_LINEAGE_BLANKET_WAIVER
+      fs.writeFileSync(path.join(aDir, 'exchange.story.ears'), `
+story ExchangeToken
+where:
+  extern issueToken(accountId): TokenRes
+rules:
+  [EX-1] IF issueToken(accountId).outcome == "ok" WHEN AuthPort.exchange THEN SHALL dispatch Account.Login
+  [EX-2] IF issueToken(accountId).outcome != "ok" WHEN AuthPort.exchange THEN SHALL reject request with TOKEN_FAIL
+`);
+      const okRes = compileCanonicalV2({
+        structuresDir: sDir,
+        specsPath: path.join(tmpDir, 'behaviors'),
+        outSignoffDir: signoffDir,
+        solver: 'z3',
+        checkGaps: true,
+        checkBilingual: false,
+      });
+      assert.equal(okRes.passed, true, JSON.stringify(okRes.diagnostics));
+      assert.ok(okRes.diagnostics.some(d => d.code === 'V2_DDD_AUTHN_EVENT_IN_AGGREGATE'), 'must flag CandidateLoggedIntoPlatform as stateless AuthN event smell');
+      assert.ok(okRes.diagnostics.some(d => d.code === 'V2_LINEAGE_BLANKET_WAIVER'), 'must flag blanket event-level waiveLineage hiding >= 3 unconsumed fields');
+      const lineageMd = fs.readFileSync(path.join(signoffDir, 'lineage.md'), 'utf8');
+      assert.match(lineageMd, /\*\*Total Waivers\*\*:\s*4\s*\(`notification-only`=4\)/u);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });
