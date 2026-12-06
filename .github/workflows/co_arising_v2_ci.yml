@@ -144,6 +144,62 @@ jobs:
       - name: Ring 3 — Run full scala-cqrs-play-service-v2 acceptance & mutation suite
         run: npm run test:acceptance-v2
 
+  # Ring 3b: Compiler-self AST JS mutation gate (PR diff blocking / main ratchet / nightly exhaustive)
+  ring-3-js-mutation:
+    needs: ring-0-1-spec-and-arch
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Cache Coursier & Scala 2.13 toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/coursier
+            ~/.local/share/coursier
+          key: ${{ runner.os }}-coursier-scala-2.13.14-scalatest-3.2.19
+
+      - name: Install dependencies (npm ci)
+        run: npm ci
+
+      - name: Install Z3 & Coursier / Scala 2.13
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y z3
+          curl -fL https://github.com/coursier/coursier/releases/latest/download/cs-x86_64-pc-linux.gz | gzip -d > /usr/local/bin/cs
+          chmod +x /usr/local/bin/cs
+          cs install scala:2.13.14 scalac:2.13.14
+          echo "$HOME/.local/share/coursier/bin" >> "$GITHUB_PATH"
+          SCALA_CP=$(cs fetch -p org.scalatest:scalatest-funsuite_2.13:3.2.19)
+          echo "COARISING_SCALA_CP=$SCALA_CP" >> "$GITHUB_ENV"
+
+      - name: Ring 3 — PR incremental JS mutation gate (changed lines >= 80% kill rate)
+        if: github.event_name == 'pull_request'
+        run: node tools/js-mutation-gate.mjs --diff "origin/${{ github.base_ref }}" --workers 4
+
+      - name: Ring 3 — Tier 1 core JS mutation baseline ratchet
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: npm run mutate -- --workers 4
+
+      - name: Ring 5 — Nightly exhaustive Tier 1 JS mutation audit
+        if: github.event_name == 'schedule'
+        run: npm run mutate:full -- --workers 4
+
   # Ring 4a: Live Play JVM stage + black-box HTTP/CSRF/Authz smoke (parallel with Ring 2 & 3)
   ring-4-play-e2e:
     needs: ring-0-1-spec-and-arch
@@ -326,6 +382,7 @@ jobs:
       - ring-0-1-spec-and-arch
       - ring-2-blackbox-tck
       - ring-3-acceptance-mutation
+      - ring-3-js-mutation
       - ring-4-play-e2e
       - ring-4-fuzz-trace
       - ring-4-macos-matrix

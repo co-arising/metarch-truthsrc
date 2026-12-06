@@ -81,6 +81,11 @@ export default [
       'lib/derivation/value-object-package.mjs',
       'tools/lint.mjs',
       'tools/crap-gate.mjs',
+      'tools/js-mutation-ast.mjs',
+      'tools/js-mutation-gate.mjs',
+      'tools/js-mutation-hooks.mjs',
+      'tools/js-mutation-register.mjs',
+      'tools/js-mutation-bail-reporter.mjs',
       'eslint.config.mjs',
     ],
     rules: {
@@ -134,6 +139,7 @@ export default [
     files: [
       'tools/lint.mjs',
       'tools/crap-gate.mjs',
+      'tools/js-mutation-gate.mjs',
     ],
     rules: {
       'no-console': 'off',

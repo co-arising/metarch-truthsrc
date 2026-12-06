@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "scope": "tier1-core",
+  "capturedAt": "2026-12-06",
+  "thresholds": {
+    "minDiffKillRatePct": 80,
+    "baselineTolerancePct": 0
+  },
+  "summary": {
+    "files": 5,
+    "total": 260,
+    "killed": 234,
+    "survived": 25,
+    "noCoverage": 1,
+    "killRatePct": 90
+  },
+  "files": {
+    "lib/ears/smt-encoder.mjs": {
+      "total": 60,
+      "killed": 53,
+      "survived": 7,
+      "noCoverage": 0,
+      "killRatePct": 88.33
+    },
+    "lib/v2/first-hit-witness.mjs": {
+      "total": 60,
+      "killed": 48,
+      "survived": 11,
+      "noCoverage": 1,
+      "killRatePct": 80
+    },
+    "lib/v2/structure-loader.mjs": {
+      "total": 60,
+      "killed": 56,
+      "survived": 4,
+      "noCoverage": 0,
+      "killRatePct": 93.33
+    },
+    "lib/v2/codegen/onion-routes.mjs": {
+      "total": 60,
+      "killed": 59,
+      "survived": 1,
+      "noCoverage": 0,
+      "killRatePct": 98.33
+    },
+    "lib/v2/targets/scala-play/endpoint-authz-spec.mjs": {
+      "total": 20,
+      "killed": 18,
+      "survived": 2,
+      "noCoverage": 0,
+      "killRatePct": 90
+    }
+  }
+}

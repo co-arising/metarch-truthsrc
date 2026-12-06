@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Automatic pre-push local gate for @madpolaris/truthsrc (Rings 1 + 3 diff mutation).
+# Activate once with: npm run hooks:install
+set -euo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+
+BASE_REF="${TRUTHSRC_DIFF_BASE:-origin/main}"
+if ! git rev-parse --verify "$BASE_REF" >/dev/null 2>&1; then
+  BASE_REF="HEAD~1"
+fi
+
+echo "[pre-push] Running Ring 1 lint + complexity ratchet..."
+npm run lint
+npm run crap:complexity
+
+echo "[pre-push] Running Ring 3 incremental JS mutation gate against $BASE_REF..."
+node tools/js-mutation-gate.mjs --diff "$BASE_REF"
