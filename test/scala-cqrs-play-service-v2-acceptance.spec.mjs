@@ -20,6 +20,7 @@ import {
   mergeCanonicalsForBc,
 } from '../generators/scala-cqrs-play-service-v2/generate.mjs';
 import { emitV2ExecutableTests } from '../lib/v2/test-emitter/emit.mjs';
+import { deriveStoryHttpRoutes } from '../lib/v2/codegen/onion-routes.mjs';
 import {
   checkOnionDipBoundaries,
   detectScalaToolchain,
@@ -68,12 +69,53 @@ function compileBankFixture(workDir) {
   return { compiled, canonicalPath, dbPath };
 }
 
-test('[SPEC-S1] 60-Family Superset Manifest & Generated Header Provenance', () => {
+test('[SPEC-S1] Family Manifest (59 active families over 60 numbered slots, one declared retirement, one opt-in family) & Generated Header Provenance', () => {
   assert.equal(GENERATOR_MANIFEST.schemaVersion, 'truthsrc.product-generator/v2');
   assert.equal(GENERATOR_MANIFEST.name, 'scala-cqrs-play-service');
   assert.equal(GENERATOR_MANIFEST.version, '2');
-  assert.equal(GENERATOR_MANIFEST.artifactFamilyCoverage.totalUnifiedFamilies, 60);
-  assert.equal(GENERATOR_MANIFEST.artifactFamilyCoverage.supersetOfV1, true);
+  const coverage = GENERATOR_MANIFEST.artifactFamilyCoverage;
+  assert.equal(coverage.numberedFamilySlots, 60);
+  // #34 (aggregate-state-controller) is opt-in through truth stateApi and counts as an active family; only #50 is retired.
+  assert.equal(coverage.totalUnifiedFamilies, 59);
+  assert.equal(coverage.v1TraditionalMbt + coverage.v1Extended + coverage.v1CuratedUnified + coverage.v2CoArisingExtensions, coverage.totalUnifiedFamilies);
+  // The single-HTTP-adapter convergence retired #50: the superset claim is false by explicit declaration, never by
+  // accident — every numbered slot is either owned by a producer or declared retired with a reason.
+  assert.equal(coverage.supersetOfV1, false);
+  assert.deepEqual(coverage.retiredFamilies, ['50']);
+  assert.deepEqual(coverage.optInFamilies, ['34']);
+  const ownedFamilyNumbers = GENERATOR_MANIFEST.producers.flatMap(p => p.familyNumbers);
+  for (let slot = 1; slot <= coverage.numberedFamilySlots; slot += 1) {
+    assert.ok(
+      ownedFamilyNumbers.includes(slot) || coverage.retiredFamilies.includes(String(slot)),
+      `family slot #${slot} must be owned by a producer or declared retired`,
+    );
+  }
+  for (const retired of coverage.retiredFamilies) {
+    assert.equal(ownedFamilyNumbers.includes(Number(retired)), false, `retired family #${retired} must not be owned by any producer`);
+  }
+  // An opt-in family is the opposite of a retired one: owned by a producer, generated only when truth asks for it.
+  for (const optIn of coverage.optInFamilies) {
+    assert.equal(ownedFamilyNumbers.includes(Number(optIn)), true, `opt-in family #${optIn} must be owned by a producer`);
+    assert.equal(coverage.retiredFamilies.includes(optIn), false, `opt-in family #${optIn} must not be declared retired`);
+  }
+  const retiredByProducer = GENERATOR_MANIFEST.producers.flatMap(p => Object.keys(p.retiredLegacyFamilies ?? {}));
+  assert.deepEqual([...retiredByProducer].sort(), [...coverage.retiredFamilies].sort(), 'every retired family must carry a rationale on its owning producer');
+  const optInByProducer = GENERATOR_MANIFEST.producers.flatMap(p => Object.keys(p.optInLegacyFamilies ?? {}));
+  assert.deepEqual([...optInByProducer].sort(), [...coverage.optInFamilies].sort(), 'every opt-in family must carry a rationale on its owning producer');
+  const httpProducer = GENERATOR_MANIFEST.producers.find(p => p.id === 'play-api-auth-dsl');
+  assert.ok(httpProducer, 'play-api-auth-dsl producer must be declared');
+  assert.deepEqual(httpProducer.familyNumbers, [34, 35, 36, 37]);
+  assert.ok(httpProducer.optInLegacyFamilies['34'], 'legacy family #34 (aggregate-state-controller) must declare itself opt-in (truth stateApi)');
+  assert.equal(httpProducer.retiredLegacyFamilies?.['34'], undefined, 'family #34 is opt-in, not retired');
+  assert.ok(httpProducer.emitterFamilies.includes('aggregate-state-controller'), 'the GetState API follows the single HTTP adapter chain (Endpoint DSL gate -> framework-free core)');
+  const authzProducer = GENERATOR_MANIFEST.producers.find(p => p.id === 'authz-pep-dsl');
+  assert.ok(authzProducer, 'authz-pep-dsl producer must be declared');
+  assert.deepEqual(authzProducer.familyNumbers, [49]);
+  assert.ok(authzProducer.retiredLegacyFamilies['50'], 'family #50 (onion-bootstrap) must declare its retirement');
+  for (const kind of ['interfaces-web-bridge', 'bootstrap-module']) {
+    assert.equal(GENERATOR_MANIFEST.artifactKinds.includes(kind), false, `retired artifact kind must not be advertised: ${kind}`);
+  }
+  assert.equal(GENERATOR_MANIFEST.artifactKinds.includes('aggregate-state-controller'), true, 'the opt-in GetState API must be advertised as an artifact kind');
 
   const policyProducer = GENERATOR_MANIFEST.producers.find(p => p.id === 'policy-projection-dsl');
   assert.ok(policyProducer, 'policy-projection-dsl producer must be declared');
@@ -300,16 +342,35 @@ test('[SPEC-S5] 6-Chain Glue Audit (GLUE-1..GLUE-6) & Complete Guice DI Closure 
 
     const pkgBase = join(work, 'generated-scaffold/scala/example/bankwealth/v2');
 
-    // GLUE-1: Every controller route in conf/routes resolves to an existing controller file & method
+    // GLUE-1: conf/routes is the single HTTP adapter. /health -> HealthController; every business route is a story route
+    // (1:1 with deriveStoryHttpRoutes) resolving to an existing Play action that hands over to the story core's dispatch case.
     const routesConf = readFileSync(join(work, 'generated-scaffold/conf/routes'), 'utf8');
-    const ctrlMatches = [...routesConf.matchAll(/controllers\.([A-Za-z0-9_]+)\.([A-Za-z0-9_]+)\(/gu)];
-    assert.ok(ctrlMatches.length >= 6, `expected >= 6 controller routes, got ${ctrlMatches.length}`);
-    for (const [, ctrlClass, methodName] of ctrlMatches) {
-      const ctrlFile = join(work, `generated-scaffold/scala/controllers/${ctrlClass}.scala`);
-      assert.equal(existsSync(ctrlFile), true, `GLUE-1 broken: route references missing ${ctrlClass}.scala`);
+    assert.match(routesConf, /GET\s+\/health\s+controllers\.HealthController\.health\(\)/u, 'GLUE-1 broken: /health must be served by the Play adapter');
+    assert.doesNotMatch(routesConf, /AggregateStateApiController|PlayHttpBridge/u, 'GLUE-1 broken: routes must only reference the Play adapter');
+    assert.doesNotMatch(routesConf, /\/aggregates\//u, 'GLUE-1: no GetState route unless truth opts in (stateApi) — this fixture declares none');
+    const routeLines = routesConf.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#') && !/^GET\s+\/health\b/u.test(l));
+    const storyRoutes = deriveStoryHttpRoutes(enriched);
+    assert.ok(storyRoutes.length >= 3, `expected >= 3 story routes, got ${storyRoutes.length}`);
+    assert.equal(routeLines.length, storyRoutes.length, `GLUE-1 broken: expected exactly ${storyRoutes.length} story routes, got ${routeLines.length}`);
+    for (const line of routeLines) {
+      const m = /^(GET|POST|PUT|PATCH|DELETE)\s+(\S+)\s+controllers\.([A-Za-z0-9_]+)PlayController\.([A-Za-z0-9_]+)\(\)$/u.exec(line);
+      assert.ok(m, `GLUE-1 broken: business route must target a Play controller action: "${line}"`);
+      const [, method, routePath, story, methodName] = m;
+      assert.ok(
+        storyRoutes.some(r => r.method === method && r.path === routePath && r.storyPascal === story),
+        `GLUE-1 broken: ${method} ${routePath} is not a story route`,
+      );
+      const ctrlFile = join(work, `generated-scaffold/scala/controllers/${story}PlayController.scala`);
+      assert.equal(existsSync(ctrlFile), true, `GLUE-1 broken: route references missing ${story}PlayController.scala`);
       const ctrlSrc = readFileSync(ctrlFile, 'utf8');
-      assert.match(ctrlSrc, new RegExp(`def\\s+${methodName}\\b`, 'u'), `GLUE-1 broken: ${ctrlClass} missing method ${methodName}`);
-      assert.match(ctrlSrc, /Endpoint/, `GLUE-1 broken: ${ctrlClass} must use auth-core Endpoint`);
+      assert.match(ctrlSrc, new RegExp(`def\\s+${methodName}\\b`, 'u'), `GLUE-1 broken: ${story}PlayController missing method ${methodName}`);
+      assert.match(ctrlSrc, /Endpoint/, `GLUE-1 broken: ${story}PlayController must use auth-core Endpoint`);
+      // A route only counts as wired when its action reaches the operation the story core dispatches.
+      const handover = new RegExp(`def\\s+${methodName}\\(\\)[\\s\\S]*?serve\\("([A-Za-z0-9_.]+)", rawPayload, (?:Some\\(ctx\\)|None)\\)`, 'u').exec(ctrlSrc);
+      assert.ok(handover, `GLUE-1 broken: ${story}PlayController.${methodName} must hand over to the story HTTP core`);
+      const coreSrc = readFileSync(join(pkgBase, `interfaces/http/${story}Controller.scala`), 'utf8');
+      assert.ok(coreSrc.includes(`case "${handover[1]}" =>`), `GLUE-1 broken: ${story}Controller must dispatch ${handover[1]}`);
+      assert.ok(storyRoutes.some(r => r.operation === handover[1]), `GLUE-1 broken: ${story}PlayController.${methodName} hands over non-story operation ${handover[1]}`);
     }
 
     // GLUE-2: Every aggregate's Behaviors.scala command rule references exist in <Agg>Rules.scala & mounted in ApplicationBootstrap
@@ -350,16 +411,26 @@ test('[SPEC-S5] 6-Chain Glue Audit (GLUE-1..GLUE-6) & Complete Guice DI Closure 
     assert.match(genBindings, /bind\(classOf\[CashFundPurchaseEffectFace\.Port\]\)\.to\(classOf\[CashFundPurchaseEffectPortImpl\]\)/);
     assert.match(genBindings, /bind\(classOf\[CashFundPurchaseHandler\]\)\.toInstance\(CashFundPurchaseImpl\)/);
     assert.match(genBindings, /bind\(classOf\[SagaCoordinatorBootstrap\]\)\.asEagerSingleton\(\)/);
-    assert.match(genBindings, /def provideHttpRouter\(/);
+    // Single HTTP adapter: the only DI roots are BootstrapModule -> HandwrittenBindingsModule -> GeneratedBindingsModule;
+    // no onion router (the retired second HTTP entry) is provided any more.
+    assert.doesNotMatch(genBindings, /HttpRouter/u, 'GeneratedBindingsModule must not provide an onion router');
     assert.match(genBindings, /def provideCashFundPurchaseExternPorts\(/);
     assert.match(genBindings, /def provideCashFundPurchaseEffectsPort\(/);
 
-    // Multi-aggregate safe AggregateStateApiController & self-contained Play AuthEndpointDsl
-    const aggStateCtrl = readFileSync(join(work, 'generated-scaffold/scala/controllers/AggregateStateApiController.scala'), 'utf8');
-    assert.match(aggStateCtrl, /FundOrderProtocol\.GetState\(replyTo\)/);
-    assert.match(aggStateCtrl, /FundOrderEntity\.State/);
-    assert.match(aggStateCtrl, /writesFundOrderState/);
-    assert.doesNotMatch(aggStateCtrl, /net\.imadz\.common\.auth|net\.imadz\.metarch/);
+    // Single HTTP adapter: the self-contained Play AuthEndpointDsl is the only authn/authz gate. The GetState API is opt-in
+    // (truth stateApi): this fixture declares none, so neither its Play shell nor its framework-free core may exist.
+    assert.equal(existsSync(join(work, 'generated-scaffold/scala/controllers/AggregateStatePlayController.scala')), false, 'the GetState API shell must not be generated unless truth opts in (stateApi)');
+    assert.equal(existsSync(join(pkgBase, 'interfaces/http/AggregateStateController.scala')), false, 'the GetState API core must not be generated unless truth opts in (stateApi)');
+    const glueRoutes = readFileSync(join(work, 'generated-scaffold/conf/routes'), 'utf8');
+    assert.match(glueRoutes, /GET\s+\/health\s+controllers\.HealthController\.health\(\)/u, 'GET /health must be served by the Play adapter');
+    assert.doesNotMatch(glueRoutes, /AggregateStateApiController|PlayHttpBridge|\/aggregates\//u, 'routes must only reference the Play adapter; no GetState route unless truth opts in (stateApi)');
+    const authDsl = readFileSync(join(pkgBase, 'infrastructure/api/AuthEndpointDsl.scala'), 'utf8');
+    assert.match(authDsl, /EndpointAuthz\.decide\(/u, 'Endpoint DSL must apply the shared pure EndpointAuthz.decide gate');
+    const playControllers = readdirSync(join(work, 'generated-scaffold/scala/controllers'))
+      .filter(f => f.endsWith('.scala'))
+      .map(f => readFileSync(join(work, 'generated-scaffold/scala/controllers', f), 'utf8'))
+      .join('\n');
+    assert.doesNotMatch(`${authDsl}\n${playControllers}`, /net\.imadz\.common\.auth|net\.imadz\.metarch/);
     assert.equal(existsSync(join(pkgBase, 'infrastructure/api/AuthEndpointDsl.scala')), true);
     assert.equal(existsSync(join(work, 'generated-scaffold/conf/dev.conf')), true);
 
@@ -963,9 +1034,15 @@ rules:
 
     const playCtrl = readFileSync(join(work, 'generated-scaffold/scala/controllers/GradePaperStoryPlayController.scala'), 'utf8');
     assert.match(playCtrl, /snapshots: ServerSnapshotProvider/);
-    assert.match(playCtrl, /snapshots\.load\("GradePort\.confirm", rawPayload, principal\)/);
+    // The Play shell loads the server-trusted snapshot through the single provider and hands the caller over as request principal.
+    assert.match(playCtrl, /snapshots\.load\(operation, rawPayload, ctx\.map\(PrincipalBinding\.toRequestPrincipal\)\)/);
+    assert.match(playCtrl, /core\.handle\(operation, rawPayload, snap, ctx\)/);
     assert.match(playCtrl, /Set\("stateSnapshot", "batchId", "confirmedAt"\)/);
-    assert.match(playCtrl, /\("operatorId", "principal\.id"\)/);
+    // bindPrincipal is applied by the shared fail-closed binder before any snapshot is loaded.
+    assert.match(playCtrl, /PrincipalBinding\.bind\(ctx, Seq\(\("operatorId", "principal\.id"\)\), sanitized\)/);
+    assert.match(playCtrl, /case Right\(rawPayload\) => serve\("GradePort\.confirm", rawPayload, Some\(ctx\)\)/);
+    const endpointAuthzS11 = readFileSync(join(work, 'generated-scaffold/scala/exam/spec11/application/authz/EndpointAuthz.scala'), 'utf8');
+    assert.match(endpointAuthzS11, /case None\s+=>\s+Left\(EndpointDenial\(403, "PRINCIPAL_BINDING_MISSING"/, 'a missing binding source must be a 403, never an implicit value');
 
     const gbModule = readFileSync(join(work, 'generated-scaffold/scala/exam/spec11/modules/GeneratedBindingsModule.scala'), 'utf8');
     assert.match(gbModule, /bind\(classOf\[ServerSnapshotProvider\]\)\.to\(classOf\[ServerSnapshotProviderImpl\]\)/);
@@ -1333,10 +1410,15 @@ rules:
     getCodegenPlugin('scala-cqrs-play-service-v2').generate(comp.canonical, { outDir: work, packageName: 'example.spec15' });
     emitV2ExecutableTests(comp.canonical, { outDir: work, targets: ['scala-cqrs-play-service-v2'], packageName: 'example.spec15' });
 
+    // Rejection status mapping and the ownership denial moved out of the Play shell into the story HTTP core; the JSON
+    // null bridge moved into the shared HttpContract. The Play controller itself only delegates.
     const playCtrl = readFileSync(join(work, 'generated-scaffold/scala/controllers/CatalogStoryPlayController.scala'), 'utf8');
-    assert.match(playCtrl, /HttpStatusMapper\.statusForRejection\(err\.code\)/);
-    assert.match(playCtrl, /FORBIDDEN_RESOURCE/);
-    assert.match(playCtrl, /case JsNull\s*=>\s*null/);
+    assert.match(playCtrl, /new CatalogStoryController\(handler, externs, effects/u, 'PlayController must delegate to the story HTTP core');
+    const storyCoreS15 = readFileSync(join(work, 'generated-scaffold/scala/example/spec15/interfaces/http/CatalogStoryController.scala'), 'utf8');
+    assert.match(storyCoreS15, /HttpStatusMapper\.statusForRejection\(err\.code\)/);
+    assert.match(storyCoreS15, /FORBIDDEN_RESOURCE/);
+    const httpContractS15 = readFileSync(join(work, 'generated-scaffold/scala/controllers/HttpContract.scala'), 'utf8');
+    assert.match(httpContractS15, /case JsNull\s*=>\s*null/);
 
     const implPath = join(work, 'handwritten/scala/example/spec15/application/services/CatalogStoryImpl.scala');
     writeFileSync(implPath, readFileSync(implPath, 'utf8').replace(
@@ -2446,10 +2528,11 @@ rules:
     assert.match(sharedConv, /def encodeOptStringBoxPO\(value: Option\[String\]\): pb\.OptStringBoxPO/);
     assert.match(sharedConv, /def encodeOptTagVOBoxPO\(value: Option\[TagVO\]\): pb\.OptTagVOBoxPO/);
 
-    const playCtrl = readFileSync(join(work, 'generated-scaffold/scala/controllers/PublishDocStoryPlayController.scala'), 'utf8');
-    assert.match(playCtrl, /"entitlements" -> ctx\.entitlements/);
-    assert.match(playCtrl, /"attributes" -> ctx\.attributes/);
-    assert.match(playCtrl, /def lookupAttr\(ctx: AuthContext, key: String\)/);
+    // The request principal handed to handlers is built once in the shared EndpointAuthz contract, not per controller.
+    const endpointAuthzS25 = readFileSync(join(work, 'generated-scaffold/scala/example/spec25/application/authz/EndpointAuthz.scala'), 'utf8');
+    assert.match(endpointAuthzS25, /"entitlements" -> ctx\.entitlements/);
+    assert.match(endpointAuthzS25, /"attributes" -> ctx\.attributes/);
+    assert.match(endpointAuthzS25, /def lookupAttr\(ctx: AuthContext, key: String\)/);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
@@ -3123,16 +3206,18 @@ rules:
       packageName: 'example.spec30v1',
     });
 
-    // Verify PlayController emits typed queryString coercion
+    // Verify PlayController coerces the typed queryString through the shared JSON bridge
     const playCtrl = readFileSync(join(work, 'generated-scaffold/scala/controllers/ListCatalogStoryPlayController.scala'), 'utf8');
-    assert.match(playCtrl, /coerceQueryValue\(k, v\.head, queryTypes\)/);
+    assert.match(playCtrl, /ApiJson\.queryPayload\(req\.queryString, queryTypes\)/);
     assert.match(playCtrl, /"page" -> "int"/);
     assert.match(playCtrl, /"onlyActive" -> "bool"/);
     assert.match(playCtrl, /"minPrice" -> "decimal"/);
 
-    // Verify Scala InterfacesHttpSpec uses query=Map[String, String] for GET routes
+    // Verify the strict InterfacesHttpSpec drives the same story core as the Play controller and coerces GET query params
+    // through the same QueryParamCoercer (there is no second router to exercise any more)
     const scalaHttpSpec = readFileSync(join(work, 'generated-tests/scala/example/spec30v1/interfaces/http/InterfacesHttpSpec.scala'), 'utf8');
-    assert.match(scalaHttpSpec, /HttpRequest\(method = "GET", path = "\/api\/v1\/catalog\/catalog-query-port\/list-products", query = Map\[String, String\]/);
+    assert.match(scalaHttpSpec, /QueryParamCoercer\.coerce\(Map\[String, String\]\(/);
+    assert.match(scalaHttpSpec, /core\.handle\("CatalogQueryPort\.listProducts", rawPayload/u);
 
     // Implement strict-type-checking TS & Scala @cloze handlers
     const tsClozePath = join(work, 'handwritten/list-catalog-story.cloze.ts');
@@ -3530,7 +3615,9 @@ rules:
 
     const playCtrl = readFileSync(join(work, 'generated-scaffold/scala/controllers/PostEntryPlayController.scala'), 'utf8');
     assert.match(playCtrl, /snapshots\.within\[JsObject\]/u);
-    assert.equal(existsSync(join(work, 'generated-scaffold/scala/controllers/AggregateStateApiController.scala')), false);
+    // stateApi is rejected at compile time under writeAuthority=postgres-outbox, so the GetState API can never be opted in here.
+    assert.equal(existsSync(join(work, 'generated-scaffold/scala/controllers/AggregateStatePlayController.scala')), false);
+    assert.equal(existsSync(join(work, 'generated-scaffold/scala/example/spec32/interfaces/http/AggregateStateController.scala')), false);
 
     const snapshotImpl = readFileSync(join(work, 'handwritten/scala/example/spec32/infrastructure/api/ServerSnapshotProviderImpl.scala'), 'utf8');
     assert.match(snapshotImpl, /db: PgAuthority/u);

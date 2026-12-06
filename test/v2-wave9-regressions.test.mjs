@@ -8,10 +8,8 @@ import path from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import {
-  generateScalaCqrsPlayServiceV2,
-  mergeCanonicalsForBc,
-} from '../generators/scala-cqrs-play-service-v2/generate.mjs';
+import { generateScalaCqrsPlayServiceV2, mergeCanonicalsForBc } from '../generators/scala-cqrs-play-service-v2/generate.mjs';
+import { buildOpenApiV2 } from '../lib/v2/api-contracts-v2.mjs';
 import { emitV1ApiAuthSuite } from '../lib/v2/targets/scala-play/api-auth.mjs';
 import { emitV1ReadsideSuite } from '../lib/v2/targets/scala-play/readside.mjs';
 import { emitV1OrchestrationSuite } from '../lib/v2/targets/scala-play/orchestration.mjs';
@@ -250,20 +248,48 @@ describe('Wave-9 Batch 1 (P0): Play production boot, projection, authz & readsid
       assert.match(bootFile, /ScalikeJdbcProjectionSession/u);
       assert.match(bootFile, /ProjectionBehavior/u);
 
-      // A02, A03, A07: AuthorizationPortImpl fails closed, RoleGate has no wildcard '*', PlayController injects pdp & enforces FORBIDDEN_PDP / PRINCIPAL_BINDING_MISSING
+      // A02, A03, A07: AuthorizationPortImpl fails closed, RoleGate has no wildcard '*', and the single HTTP adapter
+      // keeps a fail-closed PDP (FORBIDDEN_PDP, now enforced in the story core) and principal binding
+      // (PRINCIPAL_BINDING_MISSING, now in the shared EndpointAuthz contract) with the Play shell delegating to both.
       const apiSuite = emitV1ApiAuthSuite(canonical, { packageName: 'example.wave9' });
       const controller = getFileFromSuite(apiSuite, 'OrderIntakePlayController.scala');
       const authzImplPath = path.join(tmpDir, 'handwritten', 'scala', 'example', 'wave9', 'infrastructure', 'api', 'AuthorizationPortImpl.scala');
       assert.ok(fs.existsSync(authzImplPath), 'AuthorizationPortImpl.scala must be emitted under handwritten/scala/ (never orphan app/)');
       assert.equal(fs.existsSync(path.join(tmpDir, 'app')), false, 'Play v2 generator must not emit orphan app/ directory');
-      assert.match(controller, /pdp:\s*AuthorizationPort/u);
-      assert.match(controller, /FORBIDDEN_PDP/u);
-      assert.match(controller, /PRINCIPAL_BINDING_MISSING/u);
+      assert.match(controller, /pdp:\s*AuthorizationPort/u, 'PlayController must inject AuthorizationPort for a story with an external-pdp route');
+      assert.match(controller, /new OrderIntakeController\(handler, externs, effects, pdp\)/u, 'PlayController must pass the PDP port into the story HTTP core');
+      assert.match(controller, /api\.(global|tenant|anonymous)\.(read|write)\b/u, 'PlayController actions must be built through the Endpoint DSL gate');
       assert.doesNotMatch(controller, /Set\s*\(\s*"\*"\s*\)/u);
+      assert.doesNotMatch(controller, /AggregateStateApiController|Protocol\.GetState/u, 'a story Play controller must not re-implement the opt-in GetState API');
 
       const authEndpointDsl = getFileFromSuite(apiSuite, 'AuthEndpointDsl.scala');
+      assert.match(authEndpointDsl, /EndpointAuthz\.decide\(/u, 'Endpoint DSL must apply the shared pure EndpointAuthz.decide gate');
       assert.doesNotMatch(authEndpointDsl, /Set\s*\(\s*"\*"\s*\)/u);
       assert.doesNotMatch(authEndpointDsl, /\.contains\s*\(\s*"\*"\s*\)/u);
+
+      // Shared HTTP contract + story core: the PDP decision and the principal binding live behind the Play shell now.
+      const httpContract = emitV1BlockD(canonical, { packageName: 'example.wave9' });
+      const storyCore = getFileFromSuite(httpContract, 'OrderIntakeController.scala');
+      assert.match(storyCore, /FORBIDDEN_PDP/u, 'story HTTP core must fail closed when the external PDP denies');
+      const endpointAuthz = getFileFromSuite(httpContract, 'EndpointAuthz.scala');
+      assert.match(endpointAuthz, /PRINCIPAL_BINDING_MISSING/u, 'server-trusted principal binding must fail closed');
+      assert.match(endpointAuthz, /allowedRoles\.isEmpty \|\| ctx\.roles\.exists\(allowedRoles\.contains\)/u, 'role gate must be empty-means-any or membership, never a wildcard bypass');
+      assert.doesNotMatch(endpointAuthz, /Set\s*\(\s*"\*"\s*\)/u);
+      assert.doesNotMatch(endpointAuthz, /\.contains\s*\(\s*"\*"\s*\)/u);
+      // Exactly one HTTP adapter: the onion router, Play bridge and onion bootstrap stay removed.
+      const httpFiles = Object.keys(httpContract.files ?? httpContract).map(k => k.split('/').pop());
+      for (const retired of ['HttpRouter.scala', 'PlayHttpBridge.scala', 'OnionBootstrap.scala']) {
+        assert.equal(httpFiles.includes(retired), false, `${retired} must not be emitted by scala-cqrs-play-service-v2`);
+      }
+      // The GetState API is opt-in (truth stateApi): this canonical declares none, so neither half of it is emitted.
+      assert.equal(httpFiles.includes('AggregateStateController.scala'), false, 'the GetState core must not be emitted unless truth opts in (stateApi)');
+      assert.equal(Object.keys(apiSuite.files).some(k => k.endsWith('AggregateStatePlayController.scala')), false, 'the GetState shell must not be emitted unless truth opts in (stateApi)');
+      assert.equal(apiSuite.familiesUsed.includes('aggregate-state-controller'), false);
+      const routesConf = getFileFromSuite(apiSuite, 'conf/routes');
+      assert.match(routesConf, /GET\s+\/health\s+controllers\.HealthController\.health\(\)/u, 'GET /health must be served by the Play adapter');
+      assert.doesNotMatch(routesConf, /AggregateStateApiController|PlayHttpBridge/u, 'routes must only reference the Play adapter');
+      const bindings = getFileFromSuite(httpContract, 'GeneratedBindingsModule.scala');
+      assert.doesNotMatch(bindings, /HttpRouter/u, 'GeneratedBindingsModule must not rebind an onion router');
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
@@ -393,9 +419,11 @@ describe('Wave-9 Batch 2 (P1): BC merge, DLQ, event fields, identifiers, ReadSid
     assert.match(ddlContent, /DECIMAL\(\s*38\s*,\s*8\s*\)/iu, 'FineRate scale=8 must be preserved as DECIMAL(38, 8)');
   });
 
-  test('A10: AggregateStateApiController disambiguates colliding Order vs OrderAggregate names', () => {
+  test('A10 (GetState API, opt-in): colliding aggregate names get distinct routes once truth opts in, and none when it does not', () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wave9-a10-'));
     try {
+      // Order vs OrderAggregate once collided inside the aggregate-state controller. The GetState API is opt-in now:
+      // nothing is served while truth declares no stateApi, and the collision is still disambiguated once it does.
       const canonical = makeBaseCanonical({
         structures: {
           aggregates: [
@@ -406,13 +434,48 @@ describe('Wave-9 Batch 2 (P1): BC merge, DLQ, event fields, identifiers, ReadSid
         },
         behaviors: [],
       });
-      generateScalaCqrsPlayServiceV2(canonical, { outDir: tmpDir, packageName: 'example.wave9' });
-      const routes = fs.readFileSync(path.join(tmpDir, 'generated-scaffold', 'conf', 'routes'), 'utf8');
-      const stateCtrl = fs.readFileSync(path.join(tmpDir, 'generated-scaffold', 'scala', 'controllers', 'AggregateStateApiController.scala'), 'utf8');
-      const defMatches = [...stateCtrl.matchAll(/def\s+([A-Za-z0-9_]+)\s*\(/gu)].map(m => m[1]);
-      assert.equal(new Set(defMatches).size, defMatches.length, `Duplicate method names in AggregateStateApiController: ${defMatches.join(', ')}`);
-      const routeLines = routes.split('\n').filter(l => l.includes('AggregateStateApiController.'));
-      assert.equal(routeLines.length, 2, 'Both aggregates must have distinct routes');
+      const routeLinesOf = text => text.split('\n').filter(l => l.trim() && !l.trim().startsWith('#') && !/GET\s+\/health\b/u.test(l));
+      const toOpenApiPath = line => line.trim().split(/\s+/)[1].replace(/:(\w+)/gu, '{$1}');
+
+      // Default: no GetState route, and every exported path is a story route or /health: 1:1 with the Play route table.
+      const genOff = generateScalaCqrsPlayServiceV2(canonical, { outDir: path.join(tmpDir, 'off'), packageName: 'example.wave9' });
+      assert.equal(genOff.familiesUsed.includes('aggregate-state-controller'), false, 'the GetState API family must not be produced unless truth opts in');
+      const routesOff = fs.readFileSync(path.join(tmpDir, 'off', 'generated-scaffold', 'conf', 'routes'), 'utf8');
+      assert.doesNotMatch(routesOff, /\/aggregates\//u, 'no GetState route may be served while truth declares no stateApi');
+      assert.deepEqual(Object.keys(buildOpenApiV2(canonical).paths).filter(p => p !== '/health').sort(), routeLinesOf(routesOff).map(toOpenApiPath).sort());
+
+      // Opt-in: one route per aggregate, addressed by the identity parameter `id`, distinct where the names collide.
+      const optedIn = { ...canonical, structures: { ...canonical.structures, stateApi: { enabled: true } } };
+      const genOn = generateScalaCqrsPlayServiceV2(optedIn, { outDir: path.join(tmpDir, 'on'), packageName: 'example.wave9' });
+      assert.equal(genOn.familiesUsed.includes('aggregate-state-controller'), true);
+      const routesOn = fs.readFileSync(path.join(tmpDir, 'on', 'generated-scaffold', 'conf', 'routes'), 'utf8');
+      const stateRoutes = routeLinesOf(routesOn).filter(l => /\/aggregates\//u.test(l));
+      assert.deepEqual(
+        stateRoutes.map(l => l.trim().replace(/^GET\s+\/api\/v1\/[^/]+\//u, '').split(/\s+/u).join(' ')).sort(),
+        [
+          'aggregates/order-aggregate/:id controllers.AggregateStatePlayController.orderAggregate(id: String)',
+          'aggregates/order/:id controllers.AggregateStatePlayController.order(id: String)',
+        ].sort(),
+        'colliding aggregate names must get distinct route segments and actions',
+      );
+      assert.doesNotMatch(routesOn, /Id: String\)/u, 'the identity parameter of every GetState route is always id, never <aggregate>Id');
+      const openApiOn = buildOpenApiV2(optedIn).paths;
+      const statePath = Object.keys(openApiOn).find(p => /\/aggregates\/order\/\{id\}$/u.test(p));
+      assert.ok(statePath, 'OpenAPI must export the opted-in GetState path with the {id} parameter');
+      for (const p of Object.keys(openApiOn).filter(k => k.includes('/aggregates/'))) {
+        const op = openApiOn[p].get;
+        assert.equal(op.parameters.length, 1);
+        assert.equal(op.parameters[0].name, 'id');
+        assert.equal(op.parameters[0].in, 'path');
+        assert.equal(op.responses['200'].content['application/json'].schema.$ref.startsWith('#/components/schemas/'), true);
+        assert.deepEqual(op['x-truthsrc-authz'].allowedRoles, []);
+        assert.equal(op['x-truthsrc-authz'].rule, 'switch');
+      }
+      assert.deepEqual(
+        Object.keys(openApiOn).filter(p => p !== '/health').sort(),
+        routeLinesOf(routesOn).map(toOpenApiPath).sort(),
+        'with the GetState API opted in, exported paths stay 1:1 with the Play route table',
+      );
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
@@ -436,20 +499,27 @@ describe('Wave-9 Batch 3 (P2): guard-write, HTTP/Policy runtime, and SMT hardeni
     }
   });
 
-  test('A13, A15, A16: PlayController has no userId fallback, HttpStatusMapper maps FORBIDDEN->403 before 401, toJsValue handles Option/Product', () => {
+  test('A13, A15, A16: no userId fallback anywhere in the HTTP adapter, HttpStatusMapper maps FORBIDDEN->403 before 401, toJsValue handles Option/Product', () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wave9-a13-'));
     try {
       const canonical = makeBaseCanonical();
       generateScalaCqrsPlayServiceV2(canonical, { outDir: tmpDir, packageName: 'example.wave9' });
       const controller = fs.readFileSync(path.join(tmpDir, 'generated-scaffold', 'scala', 'controllers', 'OrderIntakePlayController.scala'), 'utf8');
+      // toJsValue (JSON bridge) and the principal binding moved out of the Play controller into the shared HTTP contract.
+      const httpContract = fs.readFileSync(path.join(tmpDir, 'generated-scaffold', 'scala', 'controllers', 'HttpContract.scala'), 'utf8');
+      const endpointAuthz = fs.readFileSync(path.join(tmpDir, 'generated-scaffold', 'scala', 'example', 'wave9', 'application', 'authz', 'EndpointAuthz.scala'), 'utf8');
       const scalaFiles = fs.readdirSync(path.join(tmpDir, 'generated-scaffold', 'scala'), { recursive: true }).filter(f => String(f).endsWith('.scala'));
       const statusMapperRel = scalaFiles.find(f => fs.readFileSync(path.join(tmpDir, 'generated-scaffold', 'scala', String(f)), 'utf8').includes('object HttpStatusMapper'));
       assert.ok(statusMapperRel, 'object HttpStatusMapper must be emitted');
       const statusMapper = fs.readFileSync(path.join(tmpDir, 'generated-scaffold', 'scala', String(statusMapperRel)), 'utf8');
 
-      assert.match(controller, /case Some\(inner\)\s*=>\s*toJsValue\(inner\)/u);
-      assert.match(controller, /case p:\s*Product\s*=>/u);
-      assert.doesNotMatch(controller, /else\s+Some\(ctx\.userId\)/u, 'resolvePrincipalBinding must not fall back to ctx.userId');
+      assert.match(httpContract, /case Some\(inner\)\s*=>\s*toJsValue\(inner\)/u);
+      assert.match(httpContract, /case p:\s*Product\s*=>/u);
+      for (const [name, src] of [['PlayController', controller], ['HttpContract', httpContract], ['EndpointAuthz', endpointAuthz]]) {
+        assert.doesNotMatch(src, /else\s+Some\(ctx\.userId\)/u, `${name}: resolvePrincipalBinding must not fall back to ctx.userId`);
+      }
+      // A missing binding source must stay a denial, never an implicit value.
+      assert.match(endpointAuthz, /case None\s+=>\s+Left\(EndpointDenial\(403, "PRINCIPAL_BINDING_MISSING"/u);
 
       assert.match(statusMapper, /FORBIDDEN|NOT_AUTHORIZED/u);
       const idx403 = statusMapper.indexOf('403');
@@ -650,7 +720,10 @@ describe('Wave-9 Batch 6: CSRF filter, multi-value GET query, Optional[Record] p
 
       const apiSuite = emitV1ApiAuthSuite(canonical, { packageName: 'example.wave9' });
       const controller = getFileFromSuite(apiSuite, 'OrderIntakePlayController.scala');
-      assert.match(controller, /\.toVector/u, 'Multi-value query params must preserve Vector[Any]');
+      // Query coercion lives in the shared JSON bridge; the Play controller only hands the raw query string over.
+      const httpContract = getFileFromSuite(apiSuite, 'HttpContract.scala');
+      assert.match(httpContract, /\.toVector/u, 'Multi-value query params must preserve Vector[Any]');
+      assert.match(controller, /ApiJson\.queryPayload\(req\.queryString, queryTypes\)/u, 'PlayController must coerce query params through the shared JSON bridge');
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
@@ -706,12 +779,14 @@ describe('Wave-9 Batch 7: BC check-v2, POST query+body merge, corrupt ReadSide f
     }
   });
 
-  test('A11: PlayController POST routes use AuthedWriteBuilder.withRequest and merge queryMap ++ jsObjToMap(body)', () => {
+  test('A11: PlayController POST routes use AuthedWriteBuilder.withRequest and merge coerced query ++ body map', () => {
     const canonical = makeBaseCanonical();
     const apiSuite = emitV1ApiAuthSuite(canonical, { packageName: 'example.wave9' });
     const controller = getFileFromSuite(apiSuite, 'OrderIntakePlayController.scala');
     assert.match(controller, /\.withRequest\s*\{\s*\(ctx,\s*req,\s*body\)\s*=>/u);
-    assert.match(controller, /queryMap\s*\+\+\s*jsObjToMap\(body\)/u);
+    assert.match(controller, /ApiJson\.queryPayload\(req\.queryString, queryTypes\)\s*\+\+\s*ApiJson\.toMap\(body\)/u);
+    // A client must never smuggle the server snapshot in: the merged payload drops it before the snapshot loader runs.
+    assert.match(controller, /--\s*Set\("stateSnapshot"\)/u);
   });
 
   test('F13: ReadSide row decoders throw IllegalStateException on corrupt non-empty columns', () => {
@@ -2015,6 +2090,18 @@ describe('Ring 5 G1/G10 CI governance closure & PR evidence pack probes', () => 
       assert.doesNotMatch(bridgeSrc, /import scala\.concurrent\.Await/u);
       const dispSrc = fs.readFileSync(dispPath, 'utf8');
       assert.match(dispSrc, /resolveEntityId\(payload,\s*"todoId"\)/u, 'AggregateCommandDispatcher must propagate agg.idField');
+      const genBindingsPath = path.join(tmpDir, 'generated-scaffold/scala/example/zeroext/modules/GeneratedBindingsModule.scala');
+      const genBindingsSrc = fs.readFileSync(genBindingsPath, 'utf8');
+      assert.match(
+        genBindingsSrc,
+        /bind\(classOf\[OutboundConnectorsPort\]\)\.to\(classOf\[ConnectorBackedOutboundConnectors\]\)/u,
+        'GeneratedBindingsModule must bind OutboundConnectorsPort to ConnectorBackedOutboundConnectors by default so writes dispatch to real aggregates',
+      );
+      assert.doesNotMatch(
+        genBindingsSrc,
+        /bind\(classOf\[OutboundConnectorsPort\]\)\.to\(classOf\[DefaultOutboundConnectors\]\)/u,
+        'GeneratedBindingsModule must not bind OutboundConnectorsPort to the in-memory no-op DefaultOutboundConnectors when aggregates/externs exist',
+      );
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

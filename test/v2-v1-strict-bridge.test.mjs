@@ -742,18 +742,19 @@ rules:
       `${pkgBase}/infrastructure/persistence/DomainProtoSerializer.scala`,
       `${pkgBase}/infrastructure/persistence/CandidatePaperEventAdapter.scala`,
       `${pkgBase}/infrastructure/persistence/CandidatePaperSnapshotAdapter.scala`,
-      // Block D (Play service-runtime + project-scaffold + 5-layer Authz PEP/PDP + OnionBootstrap)
+      // Block D (Play service-runtime + project-scaffold + single HTTP adapter: shared Authz contract + story HTTP cores)
       `${pkgBase}/infrastructure/bootstrap/ExamServiceContract.scala`,
       `${pkgBase}/infrastructure/bootstrap/ExamServiceLoader.scala`,
       `${pkgBase}/infrastructure/bootstrap/ExamServiceConfiguration.scala`,
       `${pkgBase}/infrastructure/bootstrap/ApplicationBootstrap.scala`,
       `${pkgBase}/modules/BootstrapModule.scala`,
-      `${pkgBase}/modules/OnionBootstrap.scala`,
       `${pkgBase}/application/connectors/OutboundConnectors.scala`,
       `${pkgBase}/interfaces/api/ApiDto.scala`,
+      `${pkgBase}/application/authz/EndpointAuthz.scala`,
       `${pkgBase}/interfaces/http/SubmitPaperStoryController.scala`,
-      `${pkgBase}/interfaces/http/HttpRouter.scala`,
-      `${pkgBase}/interfaces/web/PlayHttpBridge.scala`,
+      'generated-scaffold/scala/controllers/SubmitPaperStoryPlayController.scala',
+      'generated-scaffold/scala/controllers/HealthController.scala',
+      'generated-scaffold/scala/controllers/HttpContract.scala',
       `${pkgBase}/infrastructure/persistence/InMemoryStore.scala`,
       `${pkgBase}/infrastructure/connectors/DefaultOutboundConnectors.scala`,
       'generated-scaffold/conf/application.conf',
@@ -764,6 +765,18 @@ rules:
     ];
     for (const rel of expectedPaths) {
       assert.equal(existsSync(join(work, rel)), true, `missing expected full A-D file: ${rel}`);
+    }
+    // Exactly one HTTP adapter: the retired onion router / Play bridge / onion bootstrap stay removed.
+    for (const rel of [
+      `${pkgBase}/modules/OnionBootstrap.scala`,
+      `${pkgBase}/interfaces/http/HttpRouter.scala`,
+      `${pkgBase}/interfaces/web/PlayHttpBridge.scala`,
+    ]) {
+      assert.equal(existsSync(join(work, rel)), false, `retired second HTTP entry must not be emitted: ${rel}`);
+    }
+    // The GetState API is opt-in (truth stateApi): this fixture declares none, so neither its shell nor its core may exist.
+    for (const rel of ['generated-scaffold/scala/controllers/AggregateStatePlayController.scala', `${pkgBase}/interfaces/http/AggregateStateController.scala`]) {
+      assert.equal(existsSync(join(work, rel)), false, `the GetState API must not be emitted unless truth opts in (stateApi): ${rel}`);
     }
 
     // Emit locked BDD/TDD oracles (Domain + Application + Interfaces HTTP/Authz)
@@ -869,9 +882,14 @@ test('scala-cqrs-play-service-v2 (Full Blocks A+B+C+D): generates bank-wealth-de
     assert.ok(genRes.familiesUsed.includes('projection-handler'));
     assert.ok(genRes.familiesUsed.includes('readside-bootstrap'));
     assert.ok(genRes.familiesUsed.includes('command-endpoint-dsl'));
-    assert.ok(genRes.familiesUsed.includes('aggregate-state-controller'));
     assert.ok(genRes.familiesUsed.includes('http-controller'));
     assert.ok(genRes.familiesUsed.includes('routes'));
+    // Single HTTP adapter: the families of the retired second entry are no longer produced; the opt-in GetState family is
+    // produced only when truth declares stateApi.
+    for (const retired of ['interfaces-web-bridge', 'bootstrap-module']) {
+      assert.equal(genRes.familiesUsed.includes(retired), false, `retired HTTP family must not be used: ${retired}`);
+    }
+    assert.equal(genRes.familiesUsed.includes('aggregate-state-controller'), false, 'the GetState API family must not be used unless truth opts in (stateApi)');
     assert.ok(genRes.familiesUsed.includes('strict-saga-module'));
     assert.ok(genRes.familiesUsed.includes('saga-coordinator-bootstrap'));
 
@@ -909,15 +927,22 @@ test('scala-cqrs-play-service-v2 (Full Blocks A+B+C+D): generates bank-wealth-de
     assert.match(schemaDdl, /"""\|CREATE TABLE IF NOT EXISTS/);
     assert.match(schemaDdl, /\.stripMargin/);
 
-    // 5. auth-core Play Controllers + AggregateStateApiController + CommandDsl + conf/routes
+    // 5. Single HTTP adapter: thin auth-core Play Controllers + shared EndpointAuthz gate + story HTTP core + CommandDsl + conf/routes
     const playCtrl = readFileSync(join(work, 'generated-scaffold/scala/controllers/CashFundPurchasePlayController.scala'), 'utf8');
     assert.match(playCtrl, /Endpoint/);
     assert.match(playCtrl, /api\.(?:global|tenant|anonymous)\./);
-    assert.equal(existsSync(join(work, 'generated-scaffold/scala/controllers/AggregateStateApiController.scala')), true);
+    assert.match(playCtrl, /new CashFundPurchaseController\(handler, externs, effects/u, 'PlayController must delegate to the framework-free story HTTP core');
+    const endpointDsl = readFileSync(join(work, 'generated-scaffold/scala/example/bankwealth/infrastructure/api/AuthEndpointDsl.scala'), 'utf8');
+    assert.match(endpointDsl, /EndpointAuthz\.decide\(/u, 'Endpoint DSL must apply the shared pure EndpointAuthz.decide gate');
+    const storyCore = readFileSync(join(work, 'generated-scaffold/scala/example/bankwealth/interfaces/http/CashFundPurchaseController.scala'), 'utf8');
+    assert.match(storyCore, /def handle\(operation: String, rawPayload: Map\[String, Any\], snap: Map\[String, Any\], ctx: Option\[AuthContext\]\)/u);
+    assert.equal(existsSync(join(work, 'generated-scaffold/scala/controllers/AggregateStatePlayController.scala')), false, 'the GetState API is opt-in (truth stateApi): this fixture declares none');
+    assert.equal(existsSync(join(work, 'generated-scaffold/scala/example/bankwealth/interfaces/http/AggregateStateController.scala')), false);
     assert.equal(existsSync(join(work, 'generated-scaffold/scala/example/bankwealth/infrastructure/api/CommandDsl.scala')), true);
     const routesConf = readFileSync(join(work, 'generated-scaffold/conf/routes'), 'utf8');
     assert.match(routesConf, /controllers\.CashFundPurchasePlayController\./);
-    assert.match(routesConf, /controllers\.AggregateStateApiController\./);
+    assert.match(routesConf, /GET\s+\/health\s+controllers\.HealthController\.health\(\)/u);
+    assert.doesNotMatch(routesConf, /AggregateStateApiController|PlayHttpBridge|\/aggregates\//u);
 
     // 6. Saga / Effect Orchestration + SagaCoordinatorBootstrap + serialization.conf + Guice GeneratedBindingsModule & HandwrittenBindingsModule
     assert.equal(existsSync(join(work, 'generated-scaffold/scala/example/bankwealth/infrastructure/bootstrap/SagaCoordinatorBootstrap.scala')), true);

@@ -11,6 +11,7 @@ import {
   checkAsyncApiCompatibility,
   checkOpenApiCompatibility,
 } from '../lib/v2/api-contracts-v2.mjs';
+import { deriveStoryHttpRoutes } from '../lib/v2/codegen/onion-routes.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BIN = path.join(REPO_ROOT, 'bin/truthsrc.js');
@@ -153,7 +154,7 @@ describe('G3 OpenAPI 3.1 & AsyncAPI 3.0 deterministic export and compatibility g
     assert.deepEqual(spec1, spec2, 'OpenAPI export must be byte-deterministic');
     assert.equal(spec1.openapi, '3.1.0');
 
-    // Public/human routes + aggregate state + /health, excluding internal-only scheduler op
+    // Public/human routes + /health, excluding internal-only scheduler op
     assert.ok(spec1.paths['/health']?.get);
     const cfgOp = spec1.paths['/api/v1/savings-plan/portal/configure-plan']?.post;
     assert.ok(cfgOp, 'expected POST configure-plan route');
@@ -172,7 +173,14 @@ describe('G3 OpenAPI 3.1 & AsyncAPI 3.0 deterministic export and compatibility g
     assert.equal(queryOp.parameters.find(p => p.name === 'includeDeleted')?.required, false);
 
     assert.equal(spec1.paths['/api/v1/savings-plan/portal/internal-tick'], undefined, 'internal-only ops must not be exported');
-    assert.ok(spec1.paths['/api/v1/savings-plan/aggregates/salary-plan/{salaryPlanId}']?.get);
+    // The GetState API is opt-in (truth stateApi): this canonical declares none, so business routes are the whole surface
+    // and the exported paths stay in 1:1 parity with the single Play route table.
+    assert.equal(Object.keys(spec1.paths).some(p => p.includes('/aggregates/')), false, 'no GetState path may be exported unless truth opts in (stateApi)');
+    assert.deepEqual(
+      Object.keys(spec1.paths).filter(p => p !== '/health').sort(),
+      deriveStoryHttpRoutes(canonical).map(r => r.path).sort(),
+      'exported paths must be exactly the story routes plus /health',
+    );
   });
 
   test('exports deterministic AsyncAPI 3.0.0 covering domain events with subscribers and MQ extern channels', () => {

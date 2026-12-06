@@ -213,10 +213,13 @@ test('TCK-2 & TCK-3: scala-cqrs-play-service-v2 wires Dispatch-to-Sharding and D
     assert.match(connectors, /dispatcher\.dispatch\(target,\s*payload\)/);
     assert.doesNotMatch(connectors, /def dispatch\([^)]*\):\s*Future\[Unit\]\s*=\s*Future\.successful\(\(\)\)/);
 
-    // TCK-2C: PlayController propagates DispatchContext.withEntityId and maps AggregateCommandRefusedException
+    // TCK-2C: the story HTTP core behind the Play controller propagates DispatchContext.withEntityId and maps
+    // AggregateCommandRefusedException; the Play controller itself only hands every request over to that core.
     const controller = readGen('scala/controllers/OrderApprovalFlowPlayController.scala');
-    assert.match(controller, /DispatchContext\.withEntityId\(dispatchEntityId\)/);
-    assert.match(controller, /case ex:\s*AggregateCommandRefusedException\s*=>\s*Left\(ex\.error\)/);
+    assert.match(controller, /new OrderApprovalFlowController\(handler, externs, effects/u, 'PlayController must delegate to the story HTTP core');
+    const storyCore = readGen('scala/com/example/orderbilling/interfaces/http/OrderApprovalFlowController.scala');
+    assert.match(storyCore, /DispatchContext\.withEntityId\(dispatchEntityId\)/);
+    assert.match(storyCore, /case ex:\s*AggregateCommandRefusedException\s*=>\s*Left\(ex\.error\)/);
 
     // TCK-3A: DomainEventDecoder decodes journal Protobuf *EventPO back to domain events with pass-through
     const decoder = readGen('scala/com/example/orderbilling/infrastructure/persistence/DomainEventDecoder.scala');
@@ -256,6 +259,61 @@ test('TCK-2 & TCK-3: scala-cqrs-play-service-v2 wires Dispatch-to-Sharding and D
     assert.match(snapProvider, /def loadOrderAccount\(entityId: String\): Future\[Map\[String, Any\]\]/);
     assert.match(snapProvider, /case "OrderPortal\.approveOrder" =>/);
     assert.match(snapProvider, /Seq\("acct", "orderAccount"\)/);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test('TCK-6B: the server snapshot provider also follows a response built from aggregate state (declared aliases only)', () => {
+  // A rule that neither guards on state nor dispatches still needs the snapshot when its response reads one.
+  const respondFromState = {
+    id: 'US-OA-02',
+    command: 'OrderPortal.approveOrder',
+    triggerKind: 'operation',
+    guard: { kind: 'boolean', value: true },
+    actions: [{
+      kind: 'respond',
+      modality: 'SHALL',
+      response: 'OrderAck',
+      constraint: {
+        kind: 'compare',
+        op: '==',
+        left: { kind: 'member', object: { kind: 'var', name: 'acct' }, field: 'status' },
+        right: { kind: 'string', value: 'pending' },
+      },
+      assignments: [],
+    }],
+  };
+  const providerOf = aliases => {
+    const canonical = buildSyntheticCanonical();
+    canonical.structures.aggregates[0].aliases = aliases;
+    canonical.behaviors[1].rules = [respondFromState];
+    const outDir = mkdtempSync(join(tmpdir(), 'truthsrc-tck-snapshot-response-'));
+    try {
+      generateScalaCqrsPlayServiceV2(canonical, { outDir, packageName: 'com.example.orderbilling' });
+      return readFileSync(join(outDir, 'generated-scaffold/scala/com/example/orderbilling/infrastructure/api/AggregateBackedServerSnapshotProvider.scala'), 'utf8');
+    } finally {
+      rmSync(outDir, { recursive: true, force: true });
+    }
+  };
+  assert.match(providerOf(['acct']), /case "OrderPortal\.approveOrder" =>\s*loadWithAliases\(payload, principal, "accountId", loadOrderAccount, Seq\("acct", "orderAccount"\)\)/u);
+  // Inside actions only an alias truth declares for the aggregate counts: `view.<field>` is a read model, not state.
+  assert.doesNotMatch(providerOf(['orderAccount']), /case "OrderPortal\.approveOrder" =>/u);
+});
+
+test('TCK-6C: an operation that reads aggregate state without a parameter carrying its identity is reported, not silently resolved from the caller', () => {
+  const outDir = mkdtempSync(join(tmpdir(), 'truthsrc-tck-snapshot-identity-'));
+  try {
+    const unbound = generateScalaCqrsPlayServiceV2(buildSyntheticCanonical({ includeAccountIdOnPort: false }), { outDir: join(outDir, 'unbound'), packageName: 'com.example.orderbilling' });
+    const reported = (unbound.diagnostics ?? []).filter(d => d.code === 'V2_SNAPSHOT_IDENTITY_UNBOUND');
+    assert.equal(reported.length, 1);
+    assert.equal(reported[0].severity, 'warning');
+    assert.match(
+      reported[0].message,
+      /operation "OrderPortal\.approveOrder" reads the state of aggregate "OrderAccount" \(identity field "accountId"\) but none of its parameters carries that identity; the server snapshot falls back to the caller's principal id/u,
+    );
+    const bound = generateScalaCqrsPlayServiceV2(buildSyntheticCanonical({ includeAccountIdOnPort: true }), { outDir: join(outDir, 'bound'), packageName: 'com.example.orderbilling' });
+    assert.equal((bound.diagnostics ?? []).filter(d => d.code === 'V2_SNAPSHOT_IDENTITY_UNBOUND').length, 0, 'a parameter named after the identity field binds the snapshot');
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }

@@ -22,7 +22,7 @@
 //      - No silent ReadSide column fallback to Zero/empty on corrupt non-empty rows.
 //      - No PolicyDlqSink.Noop binding in GeneratedBindingsModule.
 //      - Play runtime wiring invariants (JdbcProjection, CSRFFilter, Guice BootstrapModule,
-//        fail-closed FORBIDDEN_PDP & PRINCIPAL_BINDING_MISSING).
+//        fail-closed FORBIDDEN_PDP & PRINCIPAL_BINDING_MISSING, single HTTP adapter).
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -217,6 +217,10 @@ for (const rel of files) {
 }
 
 // 3. Whole-file Wave-9 Play runtime wiring invariants.
+//    The HTTP surface of scala-cqrs-play-service-v2 is ONE adapter: the Play controller family delegating to the
+//    framework-free story cores. The onion router / Play bridge / onion bootstrap were removed; mustNotContain keeps
+//    them from coming back as a second, differently-tested HTTP entry. The GetState API (family #34) is opt-in through
+//    truth `stateApi` and follows the same chain, so its emitter is held to the same invariants.
 const PLAY_RUNTIME_INVARIANTS = [
   {
     file: 'lib/v2/targets/scala-play/readside.mjs',
@@ -224,14 +228,39 @@ const PLAY_RUNTIME_INVARIANTS = [
     reason: 'ReadSide bridge must wire real Akka JdbcProjection and fail loudly on corrupt columns',
   },
   {
+    file: 'lib/v2/targets/scala-play/interfaces-authz-play.mjs',
+    mustContain: ['def decide(spec: EndpointAuthzSpec', 'FORBIDDEN_PDP', 'PRINCIPAL_BINDING_MISSING'],
+    mustNotContain: ['interfaces/web/PlayHttpBridge', 'interfaces/http/HttpRouter', 'modules/OnionBootstrap'],
+    reason: 'Shared HTTP contract of the single adapter must keep the pure authn/authz gate, fail-closed PDP and principal binding; the onion router, Play bridge and onion bootstrap must stay removed',
+  },
+  {
+    file: 'lib/v2/targets/scala-play/endpoint-authz-spec.mjs',
+    mustContain: ['export function buildEndpointAuthzSpec', 'export function buildAuthCoreEndpointCall'],
+    reason: 'The authn/authz contract of a route and the Endpoint DSL call enforcing it must have exactly one source for the business routes, the GetState API, the locked oracle and the tools',
+  },
+  {
     file: 'lib/v2/targets/scala-play/api-auth.mjs',
-    mustContain: ['FORBIDDEN_PDP', 'PRINCIPAL_BINDING_MISSING', 'withRequest'],
-    reason: 'API/Auth bridge must enforce fail-closed PDP, principal binding, and POST query+body merging',
+    mustContain: ['EndpointAuthz.decide', 'withRequest', 'core.handle(', 'controllers.HealthController', 'deriveStateApiRoutes', 'emitAggregateStateApi'],
+    // AuthEndpointDsl is the one place allowed to read the gateway headers; nothing else may ask the aggregate for state.
+    mustNotContain: ['Protocol.GetState(', 'AggregateStateApiController'],
+    reason: 'Play shell must merge POST query+body, delegate every authn/authz decision to the shared pure gate, hand over to the framework-free HTTP core and serve /health itself; the opt-in GetState API is mounted from its own emitter and no state read is re-implemented beside the story shells',
+  },
+  {
+    file: 'lib/v2/targets/scala-play/aggregate-state-api.mjs',
+    mustContain: ['if (stateRoutes.length === 0) return null', 'buildAuthCoreEndpointCall(r)', 'Protocol.GetState(replyTo)', 'interfaces/http/AggregateStateController.scala', 'ApiJson.fromHttpResponse'],
+    mustNotContain: ['X-User-Id'],
+    reason: 'The GetState API must stay opt-in (nothing is emitted unless truth declares stateApi), gate every route through the Endpoint DSL, ask the aggregate through the typed <Agg>Protocol.GetState behind a framework-free core and never re-implement authn',
+  },
+  {
+    file: 'lib/v2/test-emitter/interfaces-http.mjs',
+    mustContain: ['emitExecutableScalaStrictInterfacesSpec', 'EndpointAuthz.decide(spec, None, csrfPresent = true)', 'LOCKED_HTTP_SPY_HANDLER', 'emitStateApiTests', 'LOCKED_STATE_SPY_FAILURE', 'new AggregateStateController('],
+    reason: 'Locked strict HTTP oracle must drive the same pure gate and story cores production uses, prove denials never reach the handler, and prove the opt-in GetState core with spy loaders',
   },
   {
     file: 'lib/v2/targets/scala-play/block-d-bootstrap.mjs',
-    mustContain: ['play.filters.csrf.CSRFFilter', 'play.modules.enabled', 'BootstrapModule'],
-    reason: 'Play v2 generator must boot via Guice BootstrapModule and enable CSRFFilter in service.conf',
+    mustContain: ['play.filters.csrf.CSRFFilter', 'play.modules.enabled', 'BootstrapModule', 'ConnectorBackedOutboundConnectors'],
+    mustNotContain: ['provideHttpRouter', 'interfaces.http.HttpRouter'],
+    reason: 'Play v2 generator must boot via Guice BootstrapModule, enable CSRFFilter in service.conf, bind real ConnectorBackedOutboundConnectors by default and never rebind an onion router',
   },
 ];
 
@@ -239,9 +268,14 @@ for (const inv of PLAY_RUNTIME_INVARIANTS) {
   const fullPath = path.join(ROOT, inv.file);
   if (!fs.existsSync(fullPath)) continue;
   const content = fs.readFileSync(fullPath, 'utf8');
-  for (const token of inv.mustContain) {
+  for (const token of inv.mustContain ?? []) {
     if (!content.includes(token)) {
       report(inv.file, 1, 'arch/play-runtime-wiring-invariants', `missing required runtime invariant ${JSON.stringify(token)}: ${inv.reason}`);
+    }
+  }
+  for (const token of inv.mustNotContain ?? []) {
+    if (content.includes(token)) {
+      report(inv.file, 1, 'arch/play-runtime-wiring-invariants', `forbidden runtime regression ${JSON.stringify(token)}: ${inv.reason}`);
     }
   }
 }

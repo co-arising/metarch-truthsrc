@@ -8,7 +8,7 @@
 
 | 编号 | 红线名称 | 强制标准（Fail-Closed） | 违反后果 |
 | :--- | :--- | :--- | :--- |
-| **S1** | **严格超集不变式 (`V2 ⊇ V1`)** | 覆盖全部 **54 族 Artifact Type**（传统 MBT `#1–#39` + 扩展 `#40–#42` + 统一策展 `#43–#47` + 2.0 协同演进 `#48–#54`）；任何 1.0 已有族不得无说明缺失；旧机制族 `#16–#21` 必须有显式 `supersededBy` 替代映射。 | 验收直接拒绝 |
+| **S1** | **严格超集不变式 (`V2 ⊇ V1`)** | 覆盖全部 **54 族 Artifact Type**（传统 MBT `#1–#39` + 扩展 `#40–#42` + 统一策展 `#43–#47` + 2.0 协同演进 `#48–#54`）；任何 1.0 已有族不得无说明缺失；旧机制族 `#16–#21` 必须有显式 `supersededBy` 替代映射。**已声明的单 HTTP 适配器例外**：`#50 onion-bootstrap` 被显式退役（`generator.json` 的 `retiredLegacyFamilies["50"]`）；`#34 aggregate-state-controller`（GetState API）改为由真源 `stateApi` 显式按需启用（`optInLegacyFamilies["34"]`，缺省不生成）。因此 `artifactFamilyCoverage.supersetOfV1 === false`（V1 族 `#34` 不再无条件默认覆盖）。 | 验收直接拒绝 |
 | **S2** | **三态边界清晰（独立 / 粘合 / 隔离）** | 每一族 Artifact 必须归属唯一职责边界：**独立可测内核**、**必须端到端粘合的运行时装配**、或**强制隔离区**。严禁生成无人引用、未挂载启动、未接入路由或未注册序列化的“孤岛文件”。 | 判定为假完成 |
 | **S3** | **洋葱架构 DIP 与隔离区保护** | `domain/` 零框架依赖；`application/` 零 `play.`/`interfaces`/`infrastructure`/`modules` 依赖；`generated-scaffold/` 禁止人工修改；`handwritten/.../*Impl.scala` 仅允许 `@cloze` 槽位手写且生成器绝不覆盖；`generated-tests/` 经 `manifest.sha256.json` 锁定防篡改。 | `verify-v2` 熔断 |
 | **S4** | **语义稳定溯源（Semantic `@knowledge`）** | 严禁任何数组下标指针（如 `/aggregates/2/commands/0/guards/2`）。全部锚点必须使用业务语义键（`/aggregates/<Agg>/commands/<Cmd>`、`/behaviors/<Slice>/rules/<RuleId>`、`/readModels/<Name>` 等），真源增删改序后锚点仍 100% 稳定。 | 溯源门禁失败 |
@@ -35,13 +35,13 @@ flowchart TB
     direction TB
     D1["Domain 纯内核<br/>#1 VO / #2 Entity / #3 EventHandler<br/>#45 Rules+Postconditions / #48 Axioms / #14 Computations"]
     A1["Application 纯契约<br/>#51 StoryPort+CallerContractSpec / #13 ConnectorPort<br/>#43 InvocationFace / #44 EffectFace / #23 ReadModel+RepoPort"]
-    H1["Interfaces 纯 HTTP/Authz<br/>#49 ApiDto (5层PEP/PDP) / HttpRouter / Pure Controllers<br/>#50 OnionBootstrap (纯Scala DI 组合根)"]
+    H1["Interfaces 纯 HTTP/Authz<br/>#49 ApiDto (5层PEP/PDP) / EndpointAuthz (纯决策闸门) / 纯 Story Controller"]
     H1 --> A1 --> D1
   end
 
   subgraph GLUE["B. 必须粘合的运行时装配 (Glued / Wired End-to-End in Play/Akka/sbt)"]
     direction TB
-    G_HTTP["粘合链1: HTTP 入站与权限<br/>#37 conf/routes -> #35 PlayController(auth-core Endpoint)<br/>+ #34 AggregateStateApiController + #36 CommandDsl"]
+    G_HTTP["粘合链1: HTTP 入站与权限（唯一 HTTP 适配器）<br/>#37 conf/routes -> #35 PlayController / HealthController<br/>-> #36 Endpoint DSL -> #49 EndpointAuthz.decide + 纯 Story Controller"]
     G_WRITE["粘合链2: 写侧持久化与序列化<br/>#38 ApplicationBootstrap -> #47 AggBootstrap -> #6/#7 Agg/Protocol<br/>-> #31 Adapters -> #30 Converters -> #29 Proto -> #39 serialization.conf"]
     G_READ["粘合链3: 读侧投影与查询<br/>#38 ApplicationBootstrap -> #38b ReadsideBootstrap -> #27/#28 Projection<br/>-> #26 ApplyEvent -> #24 RepoImpl+SQL DDL <- #15 QueryService"]
     G_SAGA["粘合链4: 编排/Saga/Effect<br/>OrchestrationModule -> #38c SagaCoordinatorBootstrap -> #38d Process/EffectBootstrap<br/>-> #40/#41/#42 Saga/Fixture/Host -> host/effect .proto -> #39 serialization.conf"]
@@ -64,7 +64,7 @@ flowchart TB
 #### A. 独立工作（Independent — 零重型框架、毫秒级可测）
 - **特征**：不依赖 Akka Cluster、Play Server、Guice、PostgreSQL 或外部网络；可由裸 `scalac` + `ScalaTest` 在数秒内完成编译、单元测试与领域变异测试。
 - **验收要点**：
-  1. **零外层污染**：`domain/` 禁止出现任何 `akka.` / `play.` / `javax.inject.` / `scalikejdbc.`；`interfaces/http/HttpRouter.scala` 与 `interfaces/api/ApiDto.scala` 保持纯 Scala 可直接执行 401/403/CSRF/IDOR/RowScope 全链路测试。
+  1. **零外层污染**：`domain/` 禁止出现任何 `akka.` / `play.` / `javax.inject.` / `scalikejdbc.`；`application/authz/EndpointAuthz.scala`、`interfaces/http/<Story>Controller.scala` 与 `interfaces/api/ApiDto.scala` 保持纯 Scala；锁定 `InterfacesHttpSpec` 直接驱动生产所用的同一纯闸门（`EndpointAuthz.decide`）与 Story 核心执行 401/403/CSRF/IDOR/RowScope 全链路测试，并证明每个拒绝都未触达应用 handler。
   2. **数学与变异双重收口**：L1 确定性规则由 Z3 证明互斥与完备，并由 Domain Mutation Gate 达到 **100% 变异杀死率**。
 
 #### B. 必须粘起来（Glued / Wired — 6 条端到端装配契约，缺一即判失败）
@@ -72,7 +72,7 @@ flowchart TB
 
 | 粘合链编号 | 粘合链名称 | 必须闭合的引用关系（缺任何一环即判失败） |
 | :--- | :--- | :--- |
-| **GLUE-1** | **HTTP 入站与 `auth-core` 鉴权链** | `conf/routes (#37)` 必须挂载全部 `controllers.<Story>PlayController.*` (`#35`) 与 `controllers.AggregateStateApiController.*` (`#34`)；每个 PlayController 必须注入 `Endpoint` 并按 `authz` 映射到 `api.{tenant,global,anonymous}.{read,write}(roles*)`，返回 `OkReceipt`/`ApiError` (`#36`)，并委托给 `application.services.<Story>Handler`。 |
+| **GLUE-1** | **HTTP 入站与 `auth-core` 鉴权链（唯一 HTTP 适配器）** | `conf/routes (#37)` 必须**且只能**挂载 `controllers.HealthController.health` (`/health`)、全部 `controllers.<Story>PlayController.*` (`#35`)，以及当真源显式声明 `stateApi` 时按需挂载的 `controllers.AggregateStatePlayController.*` (`#34`)；每个 PlayController 动作必须经 `api.{tenant,global,anonymous}.{read,write}(roles*)` 构建（该 DSL 是唯一调用 `#49 EndpointAuthz.decide` 的地方），业务路由加载服务端快照后以 `serve("<operation>")` 交给 `#49 interfaces.http.<Story>Controller`（核心必须存在 `case "<operation>"`），再由核心委托 `application.services.<Story>Handler`；按需 GetState 路由经同一 `Endpoint` DSL 闸门交给无框架核心 `interfaces.http.AggregateStateController`，再通过强类型 `<Agg>Protocol.GetState` 读聚合状态。不得存在第二条 HTTP 入口：onion router / Play bridge / onion bootstrap（`#50`）已退役，`tools/e2e-play-smoke.mjs` 对“缺省无 GetState + 打开后路由 → 动作 → 操作 + 真实进程读写观测”逐环校验，`tools/lint.mjs` 禁止其回潮。 |
 | **GLUE-2** | **写侧聚合启动与 Protobuf 持久化链** | `ApplicationBootstrap (#38)` 必须 `extends <Agg>Bootstrap (#47)` 并调用 `init<Agg>Aggregate(sharding, <agg>Computations[, <agg>Authority])`；`BootstrapModule` 绑定 `<Agg>Repository -> <Agg>RepositoryImpl (#12)`；`<Agg>EventAdapter` / `<Agg>SnapshotAdapter (#31)` 与 `<Agg>ProtoConverters (#30)` 对齐 `protobuf/<agg>.proto (#29)`；`DomainProtoSerializer` 注册于 `conf/serialization.conf (#39)`。 |
 | **GLUE-3** | **读侧投影启动与查询链** | 对每个 `readModels[*]`：`ApplicationBootstrap (#38)` 必须混入 `with <View>ReadsideBootstrap (#38b)` 并调用 `init<View>ReadsideProjection(system, readJournalPluginId, tags, repository, bindings)`；`tags` 必须聚合写侧全部 `<Agg>Aggregate.tags`；若声明 `source: eventField:...`，必须同时发射 `#26 <View>ApplyEvent` + `<View>ApplyEventSemantics` + `<Context>ProjectionModule` 并在 `ProjectionHandler (#28)` 匹配对应事件；`#24 RepositoryImpl + Schema DDL` 必须实现 `#23 Repository Port` 并供 `#15 QueryService` 注入。 |
 | **GLUE-4** | **Saga / Process / Effect 引擎启动与序列化链** | 凡存在显式 `sagas`/`effects` 或多步编排 `stories`：必须发射 `OrchestrationModule` 绑定 `SagaCoordinatorBootstrap (#38c)` 为 eager singleton；`SagaCoordinatorBootstrap` 必须混入全部 `<Flow>ProcessBootstrap` 与 `<Eff>EffectBootstrap (#38d)` 并逐一调用 `init*`；对应 `protobuf/<flow>_host.proto` 与 `<eff>_effect.proto` 必须与 `conf/serialization.conf (#39)` 中 `hosts` / `effects` 序列化绑定严格一致。 |
@@ -157,23 +157,23 @@ flowchart TB
 | `#30` | `proto-converter` | Infra | `[粘合]` | `infrastructure/persistence/converters/{SharedValueProtoConverters, <Agg>ProtoConverters, DomainConverters}.scala` | 经 1.0 `proto-converter.mjs` 生成；双向无损转换（GLUE-2）。 |
 | `#31–#33` | `serialization-adapter` *(合 `#32 EventAdapter`, `#33 SnapshotAdapter`)* | Infra | `[粘合]` | `infrastructure/persistence/{DomainProtoSerializer, <Agg>EventAdapter, <Agg>SnapshotAdapter}.scala` | 经 1.0 `serialization-adapter.mjs` 生成；注册于 `conf/serialization.conf`（GLUE-2）。 |
 
-### 3.6 HTTP API、`auth-core` 控制器、Play 运行时与工程脚手架（6 族：`#34–#39`）
+### 3.6 HTTP API、`auth-core` 控制器、Play 运行时与工程脚手架（6 族：`#34` 按需 + `#35–#39`）
 
 | 族号 | Artifact Type 族名 | 层级 | 三态分类 | 标准路径 | 验收要点 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `#34` | `aggregate-state-controller` | Interfaces (Play) | `[粘合]` | `scala/controllers/AggregateStateApiController.scala` | 经真实 1.0 `aggregate-state-controller.mjs` 生成；使用 `auth-core` `Endpoint`；已挂载至 `conf/routes`（GLUE-1）。 |
-| `#35` | `http-controller` | Interfaces (Play) | `[粘合]` | `scala/controllers/<Story>PlayController.scala` | 注入 `Endpoint`（`auth-core`），按 `authz` 精确发射 `api.{tenant,global,anonymous}.{read,write}(roles*)`，委托 `<Story>Handler`（GLUE-1）。 |
-| `#36` | `command-endpoint-dsl` | Infra | `[粘合]` | `scala/<pkg>/infrastructure/api/CommandDsl.scala` | 提供 `OkReceipt`、`ViewItem`、`ViewListDto`、`IdGuard`、`InstantGuard`（经 `runtime-profile` 派生 `commonPackage`）。 |
-| `#37` | `routes` | Conf | `[粘合]` | `conf/routes` | 统一挂载 `/health`、全部 `#35 PlayController` 与 `#34 AggregateStateApiController` 路由（GLUE-1）。 |
+| `#34` | `aggregate-state-controller` *(按需)* | Interfaces (Play) | `[粘合]` *(按需)* | `scala/controllers/AggregateStatePlayController.scala`, `scala/<pkg>/interfaces/http/AggregateStateController.scala` | 经真源顶层或单聚合 `stateApi` 开关按需启用（缺省不生成、`conf/routes` 与 OpenAPI 均不包含）。路由统一为 `GET /api/v1/<ctx>/aggregates/<agg>/:id`（路径/方法参数恒为 `id`），经与业务路由相同的 `#36 Endpoint` DSL 闸门进入无框架核心 `interfaces.http.AggregateStateController`，再通过强类型 `<Agg>Protocol.GetState(replyTo)` 读取聚合写侧状态；锁定 `InterfacesHttpSpec` 用 spy loader 证明拒绝不触达聚合且放行正确读取。详见 `generator.json` 的 `optInLegacyFamilies["34"]`。 |
+| `#35` | `http-controller` | Interfaces (Play) | `[粘合]` | `scala/controllers/{<Story>PlayController, HealthController, HttpContract}.scala` | **薄壳**：注入 `Endpoint`（`#36`），按 `authz` 精确发射 `api.{tenant,global,anonymous}.{read,write}(roles*)`，合并查询+body 并剥离 `stateSnapshot`，加载服务端快照后交给 `#49 interfaces.http.<Story>Controller`；`/health` 由 `HealthController` 提供（唯一非业务路由）；`HttpContract.ApiJson` 是 Play JSON 与无框架 `HttpResponse` 之间的唯一桥。控制器内**不得**再实现任何 authn/authz（GLUE-1）。 |
+| `#36` | `command-endpoint-dsl` | Infra | `[粘合]` | `scala/<pkg>/infrastructure/api/{CommandDsl, AuthEndpointDsl}.scala` | `ApiError` + `Endpoint` DSL：唯一调用 `#49 EndpointAuthz.decide` 的位置（与锁定 `InterfacesHttpSpec` 共用同一纯决策）；提供 `ViewItem`、`ViewListDto`、`IdGuard`、`InstantGuard`（经 `runtime-profile` 派生 `commonPackage`）。 |
+| `#37` | `routes` | Conf | `[粘合]` | `conf/routes` | 统一挂载 `/health`（`controllers.HealthController`）、全部 `#35 PlayController` 路由，以及真源声明 `stateApi` 时按需挂载的 `#34 AggregateStatePlayController` 路由，**不得**引用任何其它控制器（GLUE-1）。 |
 | `#38` | `service-runtime` | Infra/Modules | `[粘合]` | `infrastructure/bootstrap/{<Svc>Contract, <Svc>Loader, <Svc>Configuration, ApplicationBootstrap}.scala`, `modules/BootstrapModule.scala`, `conf/{application,cluster,persistence,logback}.conf` | 经真实 1.0 `service-runtime.mjs` 生成；`ApplicationBootstrap` **必须显式混入并初始化全部写侧 Aggregate 与读侧 ReadsideProjection**（GLUE-2/3/5）。 |
 | `#39` | `project-scaffold` | Build/Conf | `[粘合]` | `conf/serialization.conf`, `build.sbt`, `project/{build.properties,plugins.sbt}` | 经真实 1.0 `project-scaffold.mjs` 生成；`serialization.conf` 同时注册 `domainProto0`、`strict-saga`、`hosts`、`effects`（GLUE-2/4/6）。 |
 
-### 3.7 co-arising 2.0 协同演进增强族（6 族：`#49–#54`；含 `#48` 共 7 族）
+### 3.7 co-arising 2.0 协同演进增强族（5 族：`#49`、`#51–#54`；`#50` 已退役；含 `#48` 共 6 族）
 
 | 族号 | Artifact Type 族名 | 层级 | 三态分类 | 标准路径 | 验收要点 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `#49` | `authz-pep-dsl` | Interfaces | `[独立]` + `[粘合]` | `interfaces/api/ApiDto.scala`, `interfaces/http/{<Story>Controller, HttpRouter}.scala`, `interfaces/web/PlayHttpBridge.scala`, `application/connectors/OutboundConnectors.scala`, `infrastructure/{persistence/InMemoryStore, connectors/DefaultOutboundConnectors}.scala` | 完整 5 层 Authz PEP/PDP（401/403 RBAC、CSRF、IDOR、bindPrincipal、Entitlement、RowScope、External PDP），纯 Scala 毫秒级可测并与 `#35` 共享同一 `authz:` 真源。 |
-| `#50` | `onion-bootstrap` | Modules | `[独立]` | `modules/OnionBootstrap.scala` | 纯 Scala DI 组合根，与 Play Guice `BootstrapModule` 和平共存零覆盖。 |
+| `#49` | `authz-pep-dsl` | Interfaces / App | `[独立]` + `[粘合]` | `interfaces/api/ApiDto.scala`, `application/authz/EndpointAuthz.scala`, `interfaces/http/<Story>Controller.scala`, `application/connectors/OutboundConnectors.scala`, `infrastructure/{persistence/InMemoryStore, connectors/DefaultOutboundConnectors}.scala` | 完整 5 层 Authz PEP/PDP（401/403 RBAC、CSRF、IDOR、bindPrincipal、Entitlement、RowScope、External PDP）。`EndpointAuthz.decide` 是**唯一**的纯 authn/authz 闸门：生产经 `#36` Endpoint DSL 调用，锁定 `InterfacesHttpSpec` 直接调用同一函数；每个 Story 核心承载 PDP / 归属 / 权益 / RowScope 校验并产出统一 `HttpResponse` 信封。纯 Scala 毫秒级可测，并与 `#35` 共享同一 `authz:` 真源。 |
+| `#50` | ~~`onion-bootstrap`~~ | — | `[已退役]` | — | 随"单 HTTP 适配器"收敛退役：`modules/OnionBootstrap` 及其 `interfaces.http.HttpRouter` / `interfaces.web.PlayHttpBridge` 是鉴权语义与 Play 适配器不一致的第二条 HTTP 入口。唯一 DI 组合根是 `#38 BootstrapModule`，唯一路由器是 `conf/routes`（`#37`）。`generator.json` 的 `retiredLegacyFamilies["50"]` 记录理由。 |
 | `#51` | `application-port-and-caller-contract` | App | `[独立]` | `application/services/{<Story>Port, CallerContractSpec}.scala` | 强类型 `CallerContractSpec` 取代转义 JSON `contractJson`；提供 `<Story>Request / ExternPorts / EffectsPort / SuccessResponse / Handler`。 |
 | `#52` | `cloze-impl-isolation` | Handwritten | `[隔离]` | `handwritten/scala/<pkg>/{domain/services/impl/<Target>Impl, application/services/<Story>Impl}.scala` | 严禁 `*Cloze.scala` 命名；仅在 `@cloze:start..end` 填写；`generate-v2` 默认绝不覆盖；支持 `tasks-v2` 队列追踪。 |
 | `#53` | `locked-bdd-tdd-oracles` | Tests | `[隔离]` | `generated-tests/{features/*.feature, scala/.../*EarsSpec.scala, scala/.../InterfacesHttpSpec.scala, manifest.sha256.json}` | Z3 边界证人 + DMN First-Hit 锁定用例 + HTTP/Authz 锁定测试；SHA-256 防篡改锁定。 |
