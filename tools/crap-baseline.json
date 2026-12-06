@@ -15,17 +15,17 @@
   "summary": {
     "productFiles": 118,
     "toolingFiles": 8,
-    "totalFunctions": 3978,
+    "totalFunctions": 4041,
     "loadedProductFiles": 118,
     "unloadedProductFiles": [],
-    "linesFound": 54218,
-    "linesHit": 49156,
-    "lineCoveragePct": 90.66,
-    "branchesFound": 16015,
-    "branchesHit": 10756,
-    "branchCoveragePct": 67.16,
-    "functionsOverMaxCcn": 191,
-    "functionsOverMaxCrap": 182
+    "linesFound": 54104,
+    "linesHit": 49178,
+    "lineCoveragePct": 90.9,
+    "branchesFound": 16063,
+    "branchesHit": 10806,
+    "branchCoveragePct": 67.27,
+    "functionsOverMaxCcn": 184,
+    "functionsOverMaxCrap": 173
   },
   "exemptions": {
     "complexity": {
@@ -169,16 +169,6 @@
         "file": "lib/ears/type-compat.mjs",
         "scope": "full"
       },
-      "lib/execution/compile-pure.mjs::createExecutionCompiler > compileExecution": {
-        "ccn": 60,
-        "file": "lib/execution/compile-pure.mjs",
-        "scope": "full"
-      },
-      "lib/execution/compile-pure.mjs::createExecutionCompiler > compileExecution > checkSaga": {
-        "ccn": 55,
-        "file": "lib/execution/compile-pure.mjs",
-        "scope": "full"
-      },
       "lib/execution/compile-pure.mjs::createExecutionCompiler > validate": {
         "ccn": 47,
         "file": "lib/execution/compile-pure.mjs",
@@ -251,11 +241,6 @@
       },
       "lib/v2/check-v2.mjs::runBrownfieldOnlyCheck": {
         "ccn": 22,
-        "file": "lib/v2/check-v2.mjs",
-        "scope": "full"
-      },
-      "lib/v2/check-v2.mjs::runCheckV2": {
-        "ccn": 137,
         "file": "lib/v2/check-v2.mjs",
         "scope": "full"
       },
@@ -469,11 +454,6 @@
         "file": "lib/v2/lineage.mjs",
         "scope": "full"
       },
-      "lib/v2/locate-v2.mjs::buildTraceIndexV2": {
-        "ccn": 103,
-        "file": "lib/v2/locate-v2.mjs",
-        "scope": "full"
-      },
       "lib/v2/locate-v2.mjs::locateCodeLineV2": {
         "ccn": 41,
         "file": "lib/v2/locate-v2.mjs",
@@ -527,11 +507,6 @@
       "lib/v2/readside-binding.mjs::loadAndValidateReadsideBindings": {
         "ccn": 45,
         "file": "lib/v2/readside-binding.mjs",
-        "scope": "full"
-      },
-      "lib/v2/scorecard-v2.mjs::buildQualityScorecardV2": {
-        "ccn": 138,
-        "file": "lib/v2/scorecard-v2.mjs",
         "scope": "full"
       },
       "lib/v2/signoff.mjs::renderSignoffLineageMarkdown": {
@@ -909,11 +884,6 @@
         "file": "lib/v2/test-emitter/witness-materialize.mjs",
         "scope": "full"
       },
-      "lib/v2/test-emitter/witness-materialize.mjs::materializeApplicationWitness": {
-        "ccn": 139,
-        "file": "lib/v2/test-emitter/witness-materialize.mjs",
-        "scope": "full"
-      },
       "lib/v2/test-emitter/witness-materialize.mjs::readWitnessPath": {
         "ccn": 90,
         "file": "lib/v2/test-emitter/witness-materialize.mjs",
@@ -936,11 +906,6 @@
       },
       "lib/v2/verify-gate.mjs::runScalaOracleSuite": {
         "ccn": 32,
-        "file": "lib/v2/verify-gate.mjs",
-        "scope": "full"
-      },
-      "lib/v2/verify-gate.mjs::runV2VerifyGate": {
-        "ccn": 160,
         "file": "lib/v2/verify-gate.mjs",
         "scope": "full"
       },
@@ -1136,18 +1101,6 @@
         "coveragePct": 96,
         "file": "lib/ears/type-compat.mjs"
       },
-      "lib/execution/compile-pure.mjs::createExecutionCompiler > compileExecution": {
-        "crap": 187.58,
-        "ccn": 60,
-        "coveragePct": 67.15,
-        "file": "lib/execution/compile-pure.mjs"
-      },
-      "lib/execution/compile-pure.mjs::createExecutionCompiler > compileExecution > checkSaga": {
-        "crap": 69.96,
-        "ccn": 55,
-        "coveragePct": 82.96,
-        "file": "lib/execution/compile-pure.mjs"
-      },
       "lib/execution/compile-pure.mjs::createExecutionCompiler > sourceResolver > merge": {
         "crap": 49.11,
         "ccn": 12,
@@ -1243,12 +1196,6 @@
         "ccn": 7,
         "coveragePct": 0,
         "file": "lib/v2/baseline-v2.mjs"
-      },
-      "lib/v2/check-v2.mjs::runCheckV2": {
-        "crap": 188.97,
-        "ccn": 137,
-        "coveragePct": 85.96,
-        "file": "lib/v2/check-v2.mjs"
       },
       "lib/v2/codegen/onion-routes.mjs::deriveStateApiRoutes": {
         "crap": 42.72,
@@ -1370,12 +1317,6 @@
         "coveragePct": 100,
         "file": "lib/v2/diagrams.mjs"
       },
-      "lib/v2/diagrams.mjs::buildSubdomainMapDiagram > <anon>#2": {
-        "crap": 131.69,
-        "ccn": 13,
-        "coveragePct": 11.11,
-        "file": "lib/v2/diagrams.mjs"
-      },
       "lib/v2/diagrams.mjs::buildUseCasesDiagram": {
         "crap": 46.05,
         "ccn": 41,
@@ -1460,12 +1401,6 @@
         "coveragePct": 88.41,
         "file": "lib/v2/lineage.mjs"
       },
-      "lib/v2/locate-v2.mjs::buildTraceIndexV2": {
-        "crap": 170.37,
-        "ccn": 103,
-        "coveragePct": 81.48,
-        "file": "lib/v2/locate-v2.mjs"
-      },
       "lib/v2/locate-v2.mjs::locateCodeLineV2": {
         "crap": 44.37,
         "ccn": 41,
@@ -1519,12 +1454,6 @@
         "ccn": 45,
         "coveragePct": 79.01,
         "file": "lib/v2/readside-binding.mjs"
-      },
-      "lib/v2/scorecard-v2.mjs::buildQualityScorecardV2": {
-        "crap": 146.55,
-        "ccn": 138,
-        "coveragePct": 92.34,
-        "file": "lib/v2/scorecard-v2.mjs"
       },
       "lib/v2/signoff.mjs::renderSignoffLineageMarkdown": {
         "crap": 83,
@@ -2006,12 +1935,6 @@
         "coveragePct": 65.22,
         "file": "lib/v2/test-emitter/witness-materialize.mjs"
       },
-      "lib/v2/test-emitter/witness-materialize.mjs::materializeApplicationWitness": {
-        "crap": 141.34,
-        "ccn": 139,
-        "coveragePct": 95.05,
-        "file": "lib/v2/test-emitter/witness-materialize.mjs"
-      },
       "lib/v2/test-emitter/witness-materialize.mjs::readWitnessPath": {
         "crap": 123.18,
         "ccn": 90,
@@ -2048,22 +1971,10 @@
         "coveragePct": 60,
         "file": "lib/v2/verify-gate.mjs"
       },
-      "lib/v2/verify-gate.mjs::runSbtScoverage": {
-        "crap": 156,
-        "ccn": 12,
-        "coveragePct": 0,
-        "file": "lib/v2/verify-gate.mjs"
-      },
       "lib/v2/verify-gate.mjs::runScalaOracleSuite": {
         "crap": 93.83,
         "ccn": 32,
         "coveragePct": 60.77,
-        "file": "lib/v2/verify-gate.mjs"
-      },
-      "lib/v2/verify-gate.mjs::runV2VerifyGate": {
-        "crap": 162.53,
-        "ccn": 160,
-        "coveragePct": 95.38,
         "file": "lib/v2/verify-gate.mjs"
       },
       "lib/v2/view-v2.mjs::describeNode": {
