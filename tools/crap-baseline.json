@@ -15,28 +15,23 @@
   "summary": {
     "productFiles": 118,
     "toolingFiles": 8,
-    "totalFunctions": 4041,
+    "totalFunctions": 4107,
     "loadedProductFiles": 118,
     "unloadedProductFiles": [],
-    "linesFound": 54104,
-    "linesHit": 49178,
-    "lineCoveragePct": 90.9,
-    "branchesFound": 16063,
-    "branchesHit": 10806,
-    "branchCoveragePct": 67.27,
-    "functionsOverMaxCcn": 184,
-    "functionsOverMaxCrap": 173
+    "linesFound": 53932,
+    "linesHit": 49137,
+    "lineCoveragePct": 91.11,
+    "branchesFound": 16071,
+    "branchesHit": 10844,
+    "branchCoveragePct": 67.48,
+    "functionsOverMaxCcn": 176,
+    "functionsOverMaxCrap": 165
   },
   "exemptions": {
     "complexity": {
       "generators/scala-cqrs-play-service-v2/generate.mjs::generateScalaCqrsPlayServiceV2ForBc": {
         "ccn": 21,
         "file": "generators/scala-cqrs-play-service-v2/generate.mjs",
-        "scope": "full"
-      },
-      "lib/ears/binder.mjs::bindApplicationStory": {
-        "ccn": 119,
-        "file": "lib/ears/binder.mjs",
         "scope": "full"
       },
       "lib/ears/binder.mjs::bindEarsSpec": {
@@ -49,11 +44,6 @@
         "file": "lib/ears/binder.mjs",
         "scope": "full"
       },
-      "lib/ears/binder.mjs::checkExprTypesAndEnums": {
-        "ccn": 98,
-        "file": "lib/ears/binder.mjs",
-        "scope": "full"
-      },
       "lib/ears/binder.mjs::extractEmptinessFacts": {
         "ccn": 28,
         "file": "lib/ears/binder.mjs",
@@ -61,11 +51,6 @@
       },
       "lib/ears/binder.mjs::inferExprType": {
         "ccn": 54,
-        "file": "lib/ears/binder.mjs",
-        "scope": "full"
-      },
-      "lib/ears/binder.mjs::simplifyValueType": {
-        "ccn": 21,
         "file": "lib/ears/binder.mjs",
         "scope": "full"
       },
@@ -136,11 +121,6 @@
       },
       "lib/ears/smt-encoder.mjs::createSmtContext > registerScalar": {
         "ccn": 23,
-        "file": "lib/ears/smt-encoder.mjs",
-        "scope": "full"
-      },
-      "lib/ears/smt-encoder.mjs::createSmtContext > scanExpr > <anon>#2": {
-        "ccn": 105,
         "file": "lib/ears/smt-encoder.mjs",
         "scope": "full"
       },
@@ -319,11 +299,6 @@
         "file": "lib/v2/compiler.mjs",
         "scope": "full"
       },
-      "lib/v2/compiler.mjs::compileCanonicalV2": {
-        "ccn": 116,
-        "file": "lib/v2/compiler.mjs",
-        "scope": "full"
-      },
       "lib/v2/context-pack.mjs::buildSandwichContextPack": {
         "ccn": 32,
         "file": "lib/v2/context-pack.mjs",
@@ -389,11 +364,6 @@
         "file": "lib/v2/diagrams.mjs",
         "scope": "full"
       },
-      "lib/v2/event-matrix.mjs::buildEventMatrixFromCanonical": {
-        "ccn": 109,
-        "file": "lib/v2/event-matrix.mjs",
-        "scope": "full"
-      },
       "lib/v2/event-matrix.mjs::extractEventMatrixFromIngestJson": {
         "ccn": 26,
         "file": "lib/v2/event-matrix.mjs",
@@ -437,11 +407,6 @@
       "lib/v2/init-v2.mjs::initV2Project": {
         "ccn": 37,
         "file": "lib/v2/init-v2.mjs",
-        "scope": "full"
-      },
-      "lib/v2/knowledge-db.mjs::writeV2KnowledgeGraph": {
-        "ccn": 98,
-        "file": "lib/v2/knowledge-db.mjs",
         "scope": "full"
       },
       "lib/v2/lineage.mjs::verifyAssignmentAgainstEvent": {
@@ -562,11 +527,6 @@
       "lib/v2/structure-loader.mjs::validateSagas": {
         "ccn": 23,
         "file": "lib/v2/structure-loader.mjs",
-        "scope": "full"
-      },
-      "lib/v2/system-lineage.mjs::auditSystemLineageV2": {
-        "ccn": 91,
-        "file": "lib/v2/system-lineage.mjs",
         "scope": "full"
       },
       "lib/v2/targets/scala-play/aggregate-state-api.mjs::emitAggregateStateApi": {
@@ -957,12 +917,6 @@
         "coveragePct": 0,
         "file": "bin/truthsrc.js"
       },
-      "lib/ears/binder.mjs::bindApplicationStory": {
-        "crap": 131.59,
-        "ccn": 119,
-        "coveragePct": 90.38,
-        "file": "lib/ears/binder.mjs"
-      },
       "lib/ears/binder.mjs::bindEarsSpec": {
         "crap": 86.03,
         "ccn": 62,
@@ -975,22 +929,10 @@
         "coveragePct": 96.3,
         "file": "lib/ears/binder.mjs"
       },
-      "lib/ears/binder.mjs::checkExprTypesAndEnums": {
-        "crap": 108.68,
-        "ccn": 98,
-        "coveragePct": 89.64,
-        "file": "lib/ears/binder.mjs"
-      },
       "lib/ears/binder.mjs::inferExprType": {
         "crap": 75.66,
         "ccn": 54,
         "coveragePct": 80.49,
-        "file": "lib/ears/binder.mjs"
-      },
-      "lib/ears/binder.mjs::simplifyValueType": {
-        "crap": 125.18,
-        "ccn": 21,
-        "coveragePct": 38.18,
         "file": "lib/ears/binder.mjs"
       },
       "lib/ears/cli.mjs::collectEarsFiles > walk": {
@@ -1063,12 +1005,6 @@
         "crap": 32.14,
         "ccn": 32,
         "coveragePct": 94.83,
-        "file": "lib/ears/smt-encoder.mjs"
-      },
-      "lib/ears/smt-encoder.mjs::createSmtContext > scanExpr > <anon>#2": {
-        "crap": 105.3,
-        "ccn": 105,
-        "coveragePct": 96.99,
         "file": "lib/ears/smt-encoder.mjs"
       },
       "lib/ears/smt-solver.mjs::runSmtJob": {
@@ -1257,12 +1193,6 @@
         "coveragePct": 58.9,
         "file": "lib/v2/compiler.mjs"
       },
-      "lib/v2/compiler.mjs::compileCanonicalV2": {
-        "crap": 116.12,
-        "ccn": 116,
-        "coveragePct": 97.95,
-        "file": "lib/v2/compiler.mjs"
-      },
       "lib/v2/context-pack.mjs::buildSandwichContextPack": {
         "crap": 32.21,
         "ccn": 32,
@@ -1335,12 +1265,6 @@
         "coveragePct": 50.82,
         "file": "lib/v2/effect-tck.mjs"
       },
-      "lib/v2/event-matrix.mjs::buildEventMatrixFromCanonical": {
-        "crap": 116.96,
-        "ccn": 109,
-        "coveragePct": 91.25,
-        "file": "lib/v2/event-matrix.mjs"
-      },
       "lib/v2/event-matrix.mjs::extractEventMatrixFromV1Tree": {
         "crap": 39.69,
         "ccn": 39,
@@ -1382,12 +1306,6 @@
         "ccn": 37,
         "coveragePct": 99.51,
         "file": "lib/v2/init-v2.mjs"
-      },
-      "lib/v2/knowledge-db.mjs::writeV2KnowledgeGraph": {
-        "crap": 112.69,
-        "ccn": 98,
-        "coveragePct": 88.48,
-        "file": "lib/v2/knowledge-db.mjs"
       },
       "lib/v2/lineage.mjs::verifyAssignmentAgainstEvent": {
         "crap": 40.17,
@@ -1496,12 +1414,6 @@
         "ccn": 49,
         "coveragePct": 82.61,
         "file": "lib/v2/structure-loader.mjs"
-      },
-      "lib/v2/system-lineage.mjs::auditSystemLineageV2": {
-        "crap": 106.2,
-        "ccn": 91,
-        "coveragePct": 87.76,
-        "file": "lib/v2/system-lineage.mjs"
       },
       "lib/v2/targets/scala-play/aggregate-state-api.mjs::emitAggregateStateApi": {
         "crap": 33,
