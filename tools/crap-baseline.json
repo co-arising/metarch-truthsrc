@@ -1,0 +1,2588 @@
+{
+  "schemaVersion": 1,
+  "stage": "stage-0-baseline-freeze",
+  "capturedAt": "2026-12-06",
+  "thresholds": {
+    "maxNewCcn": 20,
+    "maxNewCrap": 30,
+    "coverageTolerancePct": 0
+  },
+  "stage1Plan": {
+    "cadenceWeeks": 2,
+    "coverageStepPct": 5,
+    "description": "Ratchet line & branch coverage upward by +5pt every 2 weeks while retiring legacy CCN>20 and CRAP>30 exemptions."
+  },
+  "summary": {
+    "productFiles": 118,
+    "toolingFiles": 8,
+    "totalFunctions": 3737,
+    "loadedProductFiles": 117,
+    "unloadedProductFiles": [
+      "lib/v2/proto-compat.mjs"
+    ],
+    "linesFound": 54389,
+    "linesHit": 47359,
+    "lineCoveragePct": 87.07,
+    "branchesFound": 15265,
+    "branchesHit": 9790,
+    "branchCoveragePct": 64.13,
+    "functionsOverMaxCcn": 228,
+    "functionsOverMaxCrap": 235
+  },
+  "exemptions": {
+    "complexity": {
+      "generators/scala-cqrs-play-service-v2/generate.mjs::generateScalaCqrsPlayServiceV2": {
+        "ccn": 82,
+        "file": "generators/scala-cqrs-play-service-v2/generate.mjs",
+        "scope": "full"
+      },
+      "generators/scala-cqrs-play-service-v2/generate.mjs::generateScalaCqrsPlayServiceV2ForBc": {
+        "ccn": 27,
+        "file": "generators/scala-cqrs-play-service-v2/generate.mjs",
+        "scope": "full"
+      },
+      "generators/scala-cqrs-play-service-v2/generate.mjs::mergeCanonicalsForBc": {
+        "ccn": 60,
+        "file": "generators/scala-cqrs-play-service-v2/generate.mjs",
+        "scope": "full"
+      },
+      "lib/ears/binder.mjs::bindApplicationStory": {
+        "ccn": 119,
+        "file": "lib/ears/binder.mjs",
+        "scope": "full"
+      },
+      "lib/ears/binder.mjs::bindEarsSpec": {
+        "ccn": 62,
+        "file": "lib/ears/binder.mjs",
+        "scope": "full"
+      },
+      "lib/ears/binder.mjs::buildSymbolTableFromCompiled": {
+        "ccn": 43,
+        "file": "lib/ears/binder.mjs",
+        "scope": "full"
+      },
+      "lib/ears/binder.mjs::checkExprTypesAndEnums": {
+        "ccn": 98,
+        "file": "lib/ears/binder.mjs",
+        "scope": "full"
+      },
+      "lib/ears/binder.mjs::extractEmptinessFacts": {
+        "ccn": 28,
+        "file": "lib/ears/binder.mjs",
+        "scope": "full"
+      },
+      "lib/ears/binder.mjs::inferExprType": {
+        "ccn": 54,
+        "file": "lib/ears/binder.mjs",
+        "scope": "full"
+      },
+      "lib/ears/binder.mjs::simplifyValueType": {
+        "ccn": 21,
+        "file": "lib/ears/binder.mjs",
+        "scope": "full"
+      },
+      "lib/ears/clarification-card.mjs::verifyEarsWithSmt": {
+        "ccn": 24,
+        "file": "lib/ears/clarification-card.mjs",
+        "scope": "full"
+      },
+      "lib/ears/normalize.mjs::expandExpr": {
+        "ccn": 23,
+        "file": "lib/ears/normalize.mjs",
+        "scope": "full"
+      },
+      "lib/ears/parser.mjs::EarsParser.parseAtomPred": {
+        "ccn": 29,
+        "file": "lib/ears/parser.mjs",
+        "scope": "full"
+      },
+      "lib/ears/project-ac.mjs::projectStyleE": {
+        "ccn": 21,
+        "file": "lib/ears/project-ac.mjs",
+        "scope": "full"
+      },
+      "lib/ears/project-ac.mjs::renderActionNatural": {
+        "ccn": 25,
+        "file": "lib/ears/project-ac.mjs",
+        "scope": "full"
+      },
+      "lib/ears/project-ac.mjs::renderRuleAc": {
+        "ccn": 22,
+        "file": "lib/ears/project-ac.mjs",
+        "scope": "full"
+      },
+      "lib/ears/smt-encoder.mjs::alphaExprKey": {
+        "ccn": 35,
+        "file": "lib/ears/smt-encoder.mjs",
+        "scope": "full"
+      },
+      "lib/ears/smt-encoder.mjs::createSmtContext": {
+        "ccn": 62,
+        "file": "lib/ears/smt-encoder.mjs",
+        "scope": "full"
+      },
+      "lib/ears/smt-encoder.mjs::createSmtContext > emitDeclarations": {
+        "ccn": 101,
+        "file": "lib/ears/smt-encoder.mjs",
+        "scope": "full"
+      },
+      "lib/ears/smt-encoder.mjs::createSmtContext > encodeExpr > encBool": {
+        "ccn": 47,
+        "file": "lib/ears/smt-encoder.mjs",
+        "scope": "full"
+      },
+      "lib/ears/smt-encoder.mjs::createSmtContext > encodeExpr > encVal": {
+        "ccn": 62,
+        "file": "lib/ears/smt-encoder.mjs",
+        "scope": "full"
+      },
+      "lib/ears/smt-encoder.mjs::createSmtContext > encodePostTransition": {
+        "ccn": 38,
+        "file": "lib/ears/smt-encoder.mjs",
+        "scope": "full"
+      },
+      "lib/ears/smt-encoder.mjs::createSmtContext > exprScale": {
+        "ccn": 26,
+        "file": "lib/ears/smt-encoder.mjs",
+        "scope": "full"
+      },
+      "lib/ears/smt-encoder.mjs::createSmtContext > registerExternProjection": {
+        "ccn": 32,
+        "file": "lib/ears/smt-encoder.mjs",
+        "scope": "full"
+      },
+      "lib/ears/smt-encoder.mjs::createSmtContext > registerMapSubfield": {
+        "ccn": 21,
+        "file": "lib/ears/smt-encoder.mjs",
+        "scope": "full"
+      },
+      "lib/ears/smt-encoder.mjs::createSmtContext > registerScalar": {
+        "ccn": 23,
+        "file": "lib/ears/smt-encoder.mjs",
+        "scope": "full"
+      },
+      "lib/ears/smt-encoder.mjs::createSmtContext > scanExpr > <anon>#2": {
+        "ccn": 105,
+        "file": "lib/ears/smt-encoder.mjs",
+        "scope": "full"
+      },
+      "lib/ears/smt-encoder.mjs::extractScalarLiteralBounds": {
+        "ccn": 37,
+        "file": "lib/ears/smt-encoder.mjs",
+        "scope": "full"
+      },
+      "lib/ears/smt-encoder.mjs::substituteBoundVar": {
+        "ccn": 22,
+        "file": "lib/ears/smt-encoder.mjs",
+        "scope": "full"
+      },
+      "lib/ears/test-ir.mjs::buildTestIr": {
+        "ccn": 30,
+        "file": "lib/ears/test-ir.mjs",
+        "scope": "full"
+      },
+      "lib/ears/type-compat.mjs::formatType": {
+        "ccn": 21,
+        "file": "lib/ears/type-compat.mjs",
+        "scope": "full"
+      },
+      "lib/ears/type-compat.mjs::isTypeCompatible": {
+        "ccn": 55,
+        "file": "lib/ears/type-compat.mjs",
+        "scope": "full"
+      },
+      "lib/ears/type-compat.mjs::validateDefaultValue": {
+        "ccn": 33,
+        "file": "lib/ears/type-compat.mjs",
+        "scope": "full"
+      },
+      "lib/execution/compile-pure.mjs::createExecutionCompiler > compileExecution": {
+        "ccn": 60,
+        "file": "lib/execution/compile-pure.mjs",
+        "scope": "full"
+      },
+      "lib/execution/compile-pure.mjs::createExecutionCompiler > compileExecution > checkAwaitChild": {
+        "ccn": 35,
+        "file": "lib/execution/compile-pure.mjs",
+        "scope": "full"
+      },
+      "lib/execution/compile-pure.mjs::createExecutionCompiler > compileExecution > checkSaga": {
+        "ccn": 55,
+        "file": "lib/execution/compile-pure.mjs",
+        "scope": "full"
+      },
+      "lib/execution/compile-pure.mjs::createExecutionCompiler > validate": {
+        "ccn": 47,
+        "file": "lib/execution/compile-pure.mjs",
+        "scope": "full"
+      },
+      "lib/immutable-data.mjs::copyImmutableData > copy": {
+        "ccn": 22,
+        "file": "lib/immutable-data.mjs",
+        "scope": "full"
+      },
+      "lib/runtime-profile.mjs::resolveRuntimeProfile": {
+        "ccn": 46,
+        "file": "lib/runtime-profile.mjs",
+        "scope": "full"
+      },
+      "lib/saga/compile-pure.mjs::createSagaCompiler > compileSagas": {
+        "ccn": 148,
+        "file": "lib/saga/compile-pure.mjs",
+        "scope": "full"
+      },
+      "lib/saga/compile-pure.mjs::createSagaCompiler > compileSagas > resolveFlow": {
+        "ccn": 22,
+        "file": "lib/saga/compile-pure.mjs",
+        "scope": "full"
+      },
+      "lib/saga/compile-pure.mjs::createSagaCompiler > jsonCheck": {
+        "ccn": 25,
+        "file": "lib/saga/compile-pure.mjs",
+        "scope": "full"
+      },
+      "lib/saga/compile-pure.mjs::createSagaCompiler > validate": {
+        "ccn": 43,
+        "file": "lib/saga/compile-pure.mjs",
+        "scope": "full"
+      },
+      "lib/strict-json.mjs::parseStrictJson > value": {
+        "ccn": 25,
+        "file": "lib/strict-json.mjs",
+        "scope": "full"
+      },
+      "lib/v2/adopt-v2.mjs::adoptBrownfieldV2": {
+        "ccn": 38,
+        "file": "lib/v2/adopt-v2.mjs",
+        "scope": "full"
+      },
+      "lib/v2/api-contracts-v2.mjs::buildRouteOperation": {
+        "ccn": 21,
+        "file": "lib/v2/api-contracts-v2.mjs",
+        "scope": "full"
+      },
+      "lib/v2/api-contracts-v2.mjs::checkAsyncApiCompatibility": {
+        "ccn": 21,
+        "file": "lib/v2/api-contracts-v2.mjs",
+        "scope": "full"
+      },
+      "lib/v2/api-contracts-v2.mjs::checkOpenApiCompatibility": {
+        "ccn": 27,
+        "file": "lib/v2/api-contracts-v2.mjs",
+        "scope": "full"
+      },
+      "lib/v2/api-contracts-v2.mjs::resolvedTypeToJsonSchema": {
+        "ccn": 31,
+        "file": "lib/v2/api-contracts-v2.mjs",
+        "scope": "full"
+      },
+      "lib/v2/api-contracts-v2.mjs::runApiContractsV2": {
+        "ccn": 24,
+        "file": "lib/v2/api-contracts-v2.mjs",
+        "scope": "full"
+      },
+      "lib/v2/atlas-viewer.mjs::exportAtlasV2": {
+        "ccn": 22,
+        "file": "lib/v2/atlas-viewer.mjs",
+        "scope": "full"
+      },
+      "lib/v2/baseline-v2.mjs::collectRatchetableDebt": {
+        "ccn": 26,
+        "file": "lib/v2/baseline-v2.mjs",
+        "scope": "full"
+      },
+      "lib/v2/check-v2.mjs::renderCheckV2Human": {
+        "ccn": 42,
+        "file": "lib/v2/check-v2.mjs",
+        "scope": "full"
+      },
+      "lib/v2/check-v2.mjs::runBrownfieldOnlyCheck": {
+        "ccn": 22,
+        "file": "lib/v2/check-v2.mjs",
+        "scope": "full"
+      },
+      "lib/v2/check-v2.mjs::runCheckV2": {
+        "ccn": 137,
+        "file": "lib/v2/check-v2.mjs",
+        "scope": "full"
+      },
+      "lib/v2/cli.mjs::checkV2Cli": {
+        "ccn": 28,
+        "file": "lib/v2/cli.mjs",
+        "scope": "full"
+      },
+      "lib/v2/cli.mjs::compileV2Cli": {
+        "ccn": 24,
+        "file": "lib/v2/cli.mjs",
+        "scope": "full"
+      },
+      "lib/v2/cli.mjs::generateV2Cli": {
+        "ccn": 27,
+        "file": "lib/v2/cli.mjs",
+        "scope": "full"
+      },
+      "lib/v2/codegen/onion-routes.mjs::deriveStateApiRoutes": {
+        "ccn": 42,
+        "file": "lib/v2/codegen/onion-routes.mjs",
+        "scope": "full"
+      },
+      "lib/v2/codegen/onion-routes.mjs::deriveStoryHttpRoutes": {
+        "ccn": 68,
+        "file": "lib/v2/codegen/onion-routes.mjs",
+        "scope": "full"
+      },
+      "lib/v2/codegen/onion-scala.mjs::emitScalaHttpRouter": {
+        "ccn": 25,
+        "file": "lib/v2/codegen/onion-scala.mjs",
+        "scope": "full"
+      },
+      "lib/v2/codegen/onion-ts.mjs::emitHttpRouterTs": {
+        "ccn": 31,
+        "file": "lib/v2/codegen/onion-ts.mjs",
+        "scope": "full"
+      },
+      "lib/v2/codegen/scala.mjs::compileBoolScala": {
+        "ccn": 29,
+        "file": "lib/v2/codegen/scala.mjs",
+        "scope": "full"
+      },
+      "lib/v2/codegen/scala.mjs::compileValScala": {
+        "ccn": 26,
+        "file": "lib/v2/codegen/scala.mjs",
+        "scope": "full"
+      },
+      "lib/v2/codegen/scala.mjs::resolveExprType": {
+        "ccn": 22,
+        "file": "lib/v2/codegen/scala.mjs",
+        "scope": "full"
+      },
+      "lib/v2/codegen/scala.mjs::scalaDefaultOf": {
+        "ccn": 23,
+        "file": "lib/v2/codegen/scala.mjs",
+        "scope": "full"
+      },
+      "lib/v2/codegen/typescript.mjs::compileBoolTs": {
+        "ccn": 39,
+        "file": "lib/v2/codegen/typescript.mjs",
+        "scope": "full"
+      },
+      "lib/v2/codegen/typescript.mjs::compileValTs": {
+        "ccn": 21,
+        "file": "lib/v2/codegen/typescript.mjs",
+        "scope": "full"
+      },
+      "lib/v2/codegen/typescript.mjs::generateAggregateBehaviorTs": {
+        "ccn": 31,
+        "file": "lib/v2/codegen/typescript.mjs",
+        "scope": "full"
+      },
+      "lib/v2/codegen/typescript.mjs::resolveExprType": {
+        "ccn": 29,
+        "file": "lib/v2/codegen/typescript.mjs",
+        "scope": "full"
+      },
+      "lib/v2/compiler.mjs::checkPathLayerConstraint": {
+        "ccn": 22,
+        "file": "lib/v2/compiler.mjs",
+        "scope": "full"
+      },
+      "lib/v2/compiler.mjs::compileCanonicalV2": {
+        "ccn": 116,
+        "file": "lib/v2/compiler.mjs",
+        "scope": "full"
+      },
+      "lib/v2/context-pack.mjs::buildSandwichContextPack": {
+        "ccn": 32,
+        "file": "lib/v2/context-pack.mjs",
+        "scope": "full"
+      },
+      "lib/v2/coverage-audit.mjs::auditFullCoverageV2": {
+        "ccn": 39,
+        "file": "lib/v2/coverage-audit.mjs",
+        "scope": "full"
+      },
+      "lib/v2/diagrams.mjs::buildAtlasBundle": {
+        "ccn": 29,
+        "file": "lib/v2/diagrams.mjs",
+        "scope": "full"
+      },
+      "lib/v2/diagrams.mjs::buildAuthzMatrixDiagram": {
+        "ccn": 35,
+        "file": "lib/v2/diagrams.mjs",
+        "scope": "full"
+      },
+      "lib/v2/diagrams.mjs::buildDeploymentTopologyDiagram": {
+        "ccn": 24,
+        "file": "lib/v2/diagrams.mjs",
+        "scope": "full"
+      },
+      "lib/v2/diagrams.mjs::buildDomainModelDiagram": {
+        "ccn": 47,
+        "file": "lib/v2/diagrams.mjs",
+        "scope": "full"
+      },
+      "lib/v2/diagrams.mjs::buildFieldLineageDiagram": {
+        "ccn": 61,
+        "file": "lib/v2/diagrams.mjs",
+        "scope": "full"
+      },
+      "lib/v2/diagrams.mjs::buildOnionArchitectureDiagram": {
+        "ccn": 32,
+        "file": "lib/v2/diagrams.mjs",
+        "scope": "full"
+      },
+      "lib/v2/diagrams.mjs::buildReadSideDiagram": {
+        "ccn": 24,
+        "file": "lib/v2/diagrams.mjs",
+        "scope": "full"
+      },
+      "lib/v2/diagrams.mjs::buildStoryMapDiagram": {
+        "ccn": 73,
+        "file": "lib/v2/diagrams.mjs",
+        "scope": "full"
+      },
+      "lib/v2/diagrams.mjs::buildSubdomainMapDiagram": {
+        "ccn": 44,
+        "file": "lib/v2/diagrams.mjs",
+        "scope": "full"
+      },
+      "lib/v2/diagrams.mjs::buildUseCasesDiagram": {
+        "ccn": 41,
+        "file": "lib/v2/diagrams.mjs",
+        "scope": "full"
+      },
+      "lib/v2/diagrams.mjs::normalizeSystemLineageForDiagrams > <anon>#4": {
+        "ccn": 29,
+        "file": "lib/v2/diagrams.mjs",
+        "scope": "full"
+      },
+      "lib/v2/event-matrix.mjs::buildEventMatrixFromCanonical": {
+        "ccn": 109,
+        "file": "lib/v2/event-matrix.mjs",
+        "scope": "full"
+      },
+      "lib/v2/event-matrix.mjs::extractEventMatrixFromIngestJson": {
+        "ccn": 26,
+        "file": "lib/v2/event-matrix.mjs",
+        "scope": "full"
+      },
+      "lib/v2/event-matrix.mjs::extractEventMatrixFromV1Tree": {
+        "ccn": 39,
+        "file": "lib/v2/event-matrix.mjs",
+        "scope": "full"
+      },
+      "lib/v2/event-matrix.mjs::normalizeMatrixFromRawNotes": {
+        "ccn": 50,
+        "file": "lib/v2/event-matrix.mjs",
+        "scope": "full"
+      },
+      "lib/v2/event-matrix.mjs::renderEventMatrixMarkdown": {
+        "ccn": 24,
+        "file": "lib/v2/event-matrix.mjs",
+        "scope": "full"
+      },
+      "lib/v2/first-hit-witness.mjs::assembleWitness": {
+        "ccn": 54,
+        "file": "lib/v2/first-hit-witness.mjs",
+        "scope": "full"
+      },
+      "lib/v2/first-hit-witness.mjs::collectProbeTerms > scanExpr > <anon>": {
+        "ccn": 46,
+        "file": "lib/v2/first-hit-witness.mjs",
+        "scope": "full"
+      },
+      "lib/v2/first-hit-witness.mjs::synthesizeFirstHitWitnesses": {
+        "ccn": 46,
+        "file": "lib/v2/first-hit-witness.mjs",
+        "scope": "full"
+      },
+      "lib/v2/guard-write.mjs::evaluateWriteGuard": {
+        "ccn": 33,
+        "file": "lib/v2/guard-write.mjs",
+        "scope": "full"
+      },
+      "lib/v2/init-v2.mjs::initV2Project": {
+        "ccn": 37,
+        "file": "lib/v2/init-v2.mjs",
+        "scope": "full"
+      },
+      "lib/v2/knowledge-db.mjs::writeV2KnowledgeGraph": {
+        "ccn": 98,
+        "file": "lib/v2/knowledge-db.mjs",
+        "scope": "full"
+      },
+      "lib/v2/lineage.mjs::verifyAssignmentAgainstEvent": {
+        "ccn": 29,
+        "file": "lib/v2/lineage.mjs",
+        "scope": "full"
+      },
+      "lib/v2/lineage.mjs::verifyDispatchLineage": {
+        "ccn": 68,
+        "file": "lib/v2/lineage.mjs",
+        "scope": "full"
+      },
+      "lib/v2/lineage.mjs::verifyV2DataLineage": {
+        "ccn": 264,
+        "file": "lib/v2/lineage.mjs",
+        "scope": "full"
+      },
+      "lib/v2/locate-v2.mjs::buildTraceIndexV2": {
+        "ccn": 103,
+        "file": "lib/v2/locate-v2.mjs",
+        "scope": "full"
+      },
+      "lib/v2/locate-v2.mjs::locateCodeLineV2": {
+        "ccn": 41,
+        "file": "lib/v2/locate-v2.mjs",
+        "scope": "full"
+      },
+      "lib/v2/locate-v2.mjs::parseKnowledgeAnchorToNodeId": {
+        "ccn": 27,
+        "file": "lib/v2/locate-v2.mjs",
+        "scope": "full"
+      },
+      "lib/v2/mock-externs-v2.mjs::startMockExternsServer > <anon> > <anon>#2": {
+        "ccn": 32,
+        "file": "lib/v2/mock-externs-v2.mjs",
+        "scope": "full"
+      },
+      "lib/v2/mock-externs-v2.mjs::synthesizeFallbackEndpoints": {
+        "ccn": 34,
+        "file": "lib/v2/mock-externs-v2.mjs",
+        "scope": "full"
+      },
+      "lib/v2/mock-externs-v2.mjs::validateCounterpartyFixtureDrift": {
+        "ccn": 70,
+        "file": "lib/v2/mock-externs-v2.mjs",
+        "scope": "full"
+      },
+      "lib/v2/mutation-gate.mjs::generateDomainMutants": {
+        "ccn": 22,
+        "file": "lib/v2/mutation-gate.mjs",
+        "scope": "full"
+      },
+      "lib/v2/mutation-gate.mjs::generateHandwrittenMutants": {
+        "ccn": 27,
+        "file": "lib/v2/mutation-gate.mjs",
+        "scope": "full"
+      },
+      "lib/v2/mutation-gate.mjs::runDomainMutationGate": {
+        "ccn": 26,
+        "file": "lib/v2/mutation-gate.mjs",
+        "scope": "full"
+      },
+      "lib/v2/mutation-gate.mjs::runScalaDomainMutations": {
+        "ccn": 35,
+        "file": "lib/v2/mutation-gate.mjs",
+        "scope": "full"
+      },
+      "lib/v2/mutation-gate.mjs::runScalaHandwrittenMutations": {
+        "ccn": 34,
+        "file": "lib/v2/mutation-gate.mjs",
+        "scope": "full"
+      },
+      "lib/v2/prd-coverage.mjs::evaluatePrdCoverage": {
+        "ccn": 88,
+        "file": "lib/v2/prd-coverage.mjs",
+        "scope": "full"
+      },
+      "lib/v2/prd-coverage.mjs::renderSignoffPrdCoverageMarkdown": {
+        "ccn": 24,
+        "file": "lib/v2/prd-coverage.mjs",
+        "scope": "full"
+      },
+      "lib/v2/readside-binding.mjs::loadAndValidateReadsideBindings": {
+        "ccn": 45,
+        "file": "lib/v2/readside-binding.mjs",
+        "scope": "full"
+      },
+      "lib/v2/scorecard-v2.mjs::buildQualityScorecardV2": {
+        "ccn": 138,
+        "file": "lib/v2/scorecard-v2.mjs",
+        "scope": "full"
+      },
+      "lib/v2/signoff.mjs::renderSignoffLineageMarkdown": {
+        "ccn": 83,
+        "file": "lib/v2/signoff.mjs",
+        "scope": "full"
+      },
+      "lib/v2/signoff.mjs::renderSignoffUseCasesMarkdown": {
+        "ccn": 46,
+        "file": "lib/v2/signoff.mjs",
+        "scope": "full"
+      },
+      "lib/v2/signoff.mjs::renderUseCaseMermaid": {
+        "ccn": 29,
+        "file": "lib/v2/signoff.mjs",
+        "scope": "full"
+      },
+      "lib/v2/structure-loader.mjs::loadV2Structures": {
+        "ccn": 196,
+        "file": "lib/v2/structure-loader.mjs",
+        "scope": "full"
+      },
+      "lib/v2/structure-loader.mjs::loadV2Structures > <anon> > <anon>#18": {
+        "ccn": 31,
+        "file": "lib/v2/structure-loader.mjs",
+        "scope": "full"
+      },
+      "lib/v2/structure-loader.mjs::loadV2Structures > <anon> > <anon>#19": {
+        "ccn": 21,
+        "file": "lib/v2/structure-loader.mjs",
+        "scope": "full"
+      },
+      "lib/v2/structure-loader.mjs::loadV2Structures > <anon> > <anon>#24": {
+        "ccn": 27,
+        "file": "lib/v2/structure-loader.mjs",
+        "scope": "full"
+      },
+      "lib/v2/structure-loader.mjs::loadV2Structures > <anon> > <anon>#31": {
+        "ccn": 26,
+        "file": "lib/v2/structure-loader.mjs",
+        "scope": "full"
+      },
+      "lib/v2/structure-loader.mjs::loadV2Structures > <anon> > <anon>#33": {
+        "ccn": 57,
+        "file": "lib/v2/structure-loader.mjs",
+        "scope": "full"
+      },
+      "lib/v2/structure-loader.mjs::loadV2Structures > <anon> > <anon>#34": {
+        "ccn": 27,
+        "file": "lib/v2/structure-loader.mjs",
+        "scope": "full"
+      },
+      "lib/v2/structure-loader.mjs::loadV2Structures > <anon> > <anon>#35": {
+        "ccn": 27,
+        "file": "lib/v2/structure-loader.mjs",
+        "scope": "full"
+      },
+      "lib/v2/structure-loader.mjs::loadV2Structures > <anon>#28": {
+        "ccn": 29,
+        "file": "lib/v2/structure-loader.mjs",
+        "scope": "full"
+      },
+      "lib/v2/structure-loader.mjs::loadV2Structures > <anon>#31": {
+        "ccn": 48,
+        "file": "lib/v2/structure-loader.mjs",
+        "scope": "full"
+      },
+      "lib/v2/structure-loader.mjs::loadV2Structures > <anon>#36": {
+        "ccn": 31,
+        "file": "lib/v2/structure-loader.mjs",
+        "scope": "full"
+      },
+      "lib/v2/structure-loader.mjs::loadV2Structures > <anon>#37": {
+        "ccn": 21,
+        "file": "lib/v2/structure-loader.mjs",
+        "scope": "full"
+      },
+      "lib/v2/structure-loader.mjs::loadV2Structures > <anon>#41": {
+        "ccn": 27,
+        "file": "lib/v2/structure-loader.mjs",
+        "scope": "full"
+      },
+      "lib/v2/structure-loader.mjs::loadV2Structures > <anon>#48": {
+        "ccn": 21,
+        "file": "lib/v2/structure-loader.mjs",
+        "scope": "full"
+      },
+      "lib/v2/structure-loader.mjs::normalizeAuthzEntitlements": {
+        "ccn": 30,
+        "file": "lib/v2/structure-loader.mjs",
+        "scope": "full"
+      },
+      "lib/v2/structure-loader.mjs::normalizeAuthzResource": {
+        "ccn": 34,
+        "file": "lib/v2/structure-loader.mjs",
+        "scope": "full"
+      },
+      "lib/v2/structure-loader.mjs::normalizeBindPrincipalEntry": {
+        "ccn": 21,
+        "file": "lib/v2/structure-loader.mjs",
+        "scope": "full"
+      },
+      "lib/v2/structure-loader.mjs::normalizeExternProtocol": {
+        "ccn": 173,
+        "file": "lib/v2/structure-loader.mjs",
+        "scope": "full"
+      },
+      "lib/v2/structure-loader.mjs::normalizeOperationAuthz": {
+        "ccn": 63,
+        "file": "lib/v2/structure-loader.mjs",
+        "scope": "full"
+      },
+      "lib/v2/structure-loader.mjs::normalizeStateApi": {
+        "ccn": 23,
+        "file": "lib/v2/structure-loader.mjs",
+        "scope": "full"
+      },
+      "lib/v2/structure-loader.mjs::parseFieldSpec": {
+        "ccn": 25,
+        "file": "lib/v2/structure-loader.mjs",
+        "scope": "full"
+      },
+      "lib/v2/structure-loader.mjs::parseTypeExpr": {
+        "ccn": 49,
+        "file": "lib/v2/structure-loader.mjs",
+        "scope": "full"
+      },
+      "lib/v2/structure-loader.mjs::validateReadModelLineage": {
+        "ccn": 57,
+        "file": "lib/v2/structure-loader.mjs",
+        "scope": "full"
+      },
+      "lib/v2/structure-loader.mjs::validateSagas": {
+        "ccn": 23,
+        "file": "lib/v2/structure-loader.mjs",
+        "scope": "full"
+      },
+      "lib/v2/system-lineage.mjs::auditSystemLineageV2": {
+        "ccn": 91,
+        "file": "lib/v2/system-lineage.mjs",
+        "scope": "full"
+      },
+      "lib/v2/system-lineage.mjs::indexSubdomainIntoDb": {
+        "ccn": 97,
+        "file": "lib/v2/system-lineage.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/aggregate-state-api.mjs::emitAggregateStateApi": {
+        "ccn": 33,
+        "file": "lib/v2/targets/scala-play/aggregate-state-api.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/api-auth.mjs::emitV1ApiAuthSuite": {
+        "ccn": 70,
+        "file": "lib/v2/targets/scala-play/api-auth.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/block-c-persistence.mjs::emitV1BlockC": {
+        "ccn": 34,
+        "file": "lib/v2/targets/scala-play/block-c-persistence.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/block-c-persistence.mjs::toConverterTypeInfo": {
+        "ccn": 28,
+        "file": "lib/v2/targets/scala-play/block-c-persistence.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/block-c-persistence.mjs::toProtoFieldSpec": {
+        "ccn": 28,
+        "file": "lib/v2/targets/scala-play/block-c-persistence.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/block-d-bootstrap.mjs::emitV1BlockD": {
+        "ccn": 86,
+        "file": "lib/v2/targets/scala-play/block-d-bootstrap.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/ears-simplify.mjs::renderSimplifiedBool": {
+        "ccn": 44,
+        "file": "lib/v2/targets/scala-play/ears-simplify.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/ears-simplify.mjs::renderValScala": {
+        "ccn": 29,
+        "file": "lib/v2/targets/scala-play/ears-simplify.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/ears-simplify.mjs::resolveExprType": {
+        "ccn": 29,
+        "file": "lib/v2/targets/scala-play/ears-simplify.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/ears-simplify.mjs::simplifyBoolExpr": {
+        "ccn": 44,
+        "file": "lib/v2/targets/scala-play/ears-simplify.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/families/aggregate-bootstrap.mjs::checkInput": {
+        "ccn": 21,
+        "file": "lib/v2/targets/scala-play/families/aggregate-bootstrap.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/families/aggregate-invariant-rules.mjs::checkCommand": {
+        "ccn": 25,
+        "file": "lib/v2/targets/scala-play/families/aggregate-invariant-rules.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/families/aggregate-invariant-rules.mjs::checkInput": {
+        "ccn": 27,
+        "file": "lib/v2/targets/scala-play/families/aggregate-invariant-rules.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/families/aggregate-layer.mjs::checkInput": {
+        "ccn": 34,
+        "file": "lib/v2/targets/scala-play/families/aggregate-layer.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/families/domain-entity.mjs::checkInput": {
+        "ccn": 40,
+        "file": "lib/v2/targets/scala-play/families/domain-entity.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/families/domain-entity.mjs::checkLiteral": {
+        "ccn": 41,
+        "file": "lib/v2/targets/scala-play/families/domain-entity.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/families/event-handler.mjs::checkInput": {
+        "ccn": 32,
+        "file": "lib/v2/targets/scala-play/families/event-handler.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/families/external-event-bridge.mjs::checkInput": {
+        "ccn": 23,
+        "file": "lib/v2/targets/scala-play/families/external-event-bridge.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/families/project-scaffold.mjs::checkInput": {
+        "ccn": 34,
+        "file": "lib/v2/targets/scala-play/families/project-scaffold.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/families/projection-apply-event.mjs::checkInput": {
+        "ccn": 53,
+        "file": "lib/v2/targets/scala-play/families/projection-apply-event.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/families/proto-converter.mjs::checkInput": {
+        "ccn": 35,
+        "file": "lib/v2/targets/scala-play/families/proto-converter.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/families/proto-schema.mjs::checkInput": {
+        "ccn": 38,
+        "file": "lib/v2/targets/scala-play/families/proto-schema.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/families/protocol-layer.mjs::checkInput": {
+        "ccn": 34,
+        "file": "lib/v2/targets/scala-play/families/protocol-layer.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/families/serialization-adapter.mjs::checkInput": {
+        "ccn": 50,
+        "file": "lib/v2/targets/scala-play/families/serialization-adapter.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/families/service-runtime.mjs::checkInput": {
+        "ccn": 92,
+        "file": "lib/v2/targets/scala-play/families/service-runtime.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/families/value-object.mjs::checkInput": {
+        "ccn": 29,
+        "file": "lib/v2/targets/scala-play/families/value-object.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/interfaces-authz-play.mjs::emitStrictInterfacesAndAuthz": {
+        "ccn": 181,
+        "file": "lib/v2/targets/scala-play/interfaces-authz-play.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/orchestration.mjs::derivePipelineSpecs > <anon> > <anon>": {
+        "ccn": 22,
+        "file": "lib/v2/targets/scala-play/orchestration.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/orchestration.mjs::emitV1OrchestrationSuite": {
+        "ccn": 95,
+        "file": "lib/v2/targets/scala-play/orchestration.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/orchestration.mjs::emitV1OrchestrationSuite > formatProtocolComments": {
+        "ccn": 35,
+        "file": "lib/v2/targets/scala-play/orchestration.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/policy.mjs::collectRulePolicies": {
+        "ccn": 33,
+        "file": "lib/v2/targets/scala-play/policy.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/readside.mjs::compileReadsideFoldExpr > compileRaw": {
+        "ccn": 56,
+        "file": "lib/v2/targets/scala-play/readside.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/readside.mjs::emitV1ReadsideSuite": {
+        "ccn": 38,
+        "file": "lib/v2/targets/scala-play/readside.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/readside.mjs::jsDecodeExpr": {
+        "ccn": 21,
+        "file": "lib/v2/targets/scala-play/readside.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/readside.mjs::resolveReadsideEventMappings": {
+        "ccn": 83,
+        "file": "lib/v2/targets/scala-play/readside.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/readside.mjs::rsGetterExpr": {
+        "ccn": 25,
+        "file": "lib/v2/targets/scala-play/readside.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/readside.mjs::sqlBindExpr": {
+        "ccn": 24,
+        "file": "lib/v2/targets/scala-play/readside.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/readside.mjs::sqlColumnType": {
+        "ccn": 26,
+        "file": "lib/v2/targets/scala-play/readside.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/scala-domain.mjs::buildV1FoldAssignmentEntries > buildNestedCopy": {
+        "ccn": 30,
+        "file": "lib/v2/targets/scala-play/scala-domain.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/scala-domain.mjs::deriveV1AggregateRulesInput > <anon>": {
+        "ccn": 22,
+        "file": "lib/v2/targets/scala-play/scala-domain.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/scala-domain.mjs::generate": {
+        "ccn": 55,
+        "file": "lib/v2/targets/scala-play/scala-domain.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/scala-domain.mjs::renderScalaTypedSampleValue": {
+        "ccn": 60,
+        "file": "lib/v2/targets/scala-play/scala-domain.mjs",
+        "scope": "full"
+      },
+      "lib/v2/targets/scala-play/scala-domain.mjs::toV1DefaultLiteral": {
+        "ccn": 31,
+        "file": "lib/v2/targets/scala-play/scala-domain.mjs",
+        "scope": "full"
+      },
+      "lib/v2/tasks-v2.mjs::deriveClozeTasksV2": {
+        "ccn": 52,
+        "file": "lib/v2/tasks-v2.mjs",
+        "scope": "full"
+      },
+      "lib/v2/tasks-v2.mjs::recordTaskBlindReviewV2": {
+        "ccn": 21,
+        "file": "lib/v2/tasks-v2.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/connector-protocol-tck.mjs::emitExecutableScalaConnectorProtocolTckSpecs": {
+        "ccn": 32,
+        "file": "lib/v2/test-emitter/connector-protocol-tck.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/connector-protocol-tck.mjs::emitHttpPredicateTests": {
+        "ccn": 46,
+        "file": "lib/v2/test-emitter/connector-protocol-tck.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/connector-protocol-tck.mjs::emitMqPredicateTests": {
+        "ccn": 29,
+        "file": "lib/v2/test-emitter/connector-protocol-tck.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/emit.mjs::emitV2ExecutableTests": {
+        "ccn": 21,
+        "file": "lib/v2/test-emitter/emit.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/interfaces-http.mjs::emitExecutableScalaInterfacesSpec": {
+        "ccn": 39,
+        "file": "lib/v2/test-emitter/interfaces-http.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/interfaces-http.mjs::emitExecutableScalaStrictInterfacesSpec": {
+        "ccn": 68,
+        "file": "lib/v2/test-emitter/interfaces-http.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/interfaces-http.mjs::emitExecutableTsInterfacesSpec": {
+        "ccn": 38,
+        "file": "lib/v2/test-emitter/interfaces-http.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/interfaces-http.mjs::emitScalaAuthzMatrixTests": {
+        "ccn": 32,
+        "file": "lib/v2/test-emitter/interfaces-http.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/interfaces-http.mjs::emitStateApiTests": {
+        "ccn": 37,
+        "file": "lib/v2/test-emitter/interfaces-http.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/interfaces-http.mjs::emitStrictAuthzMatrixTests": {
+        "ccn": 33,
+        "file": "lib/v2/test-emitter/interfaces-http.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/interfaces-http.mjs::emitTsAuthzMatrixTests": {
+        "ccn": 33,
+        "file": "lib/v2/test-emitter/interfaces-http.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/outer-adapter-wiring-tck.mjs::emitExecutableScalaOuterAdapterWiringTckSpec": {
+        "ccn": 58,
+        "file": "lib/v2/test-emitter/outer-adapter-wiring-tck.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/readside-projection-tck.mjs::emitExecutableScalaReadsideProjectionTckSpecs": {
+        "ccn": 45,
+        "file": "lib/v2/test-emitter/readside-projection-tck.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/readside-projection-tck.mjs::literalScalaExpr": {
+        "ccn": 28,
+        "file": "lib/v2/test-emitter/readside-projection-tck.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/readside-projection-tck.mjs::sampleScalaExpr": {
+        "ccn": 23,
+        "file": "lib/v2/test-emitter/readside-projection-tck.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/scala-scalatest.mjs::scalaLiteral": {
+        "ccn": 24,
+        "file": "lib/v2/test-emitter/scala-scalatest.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/scala-strict-scalatest.mjs::emitExecutableScalaStrictDomainSpec": {
+        "ccn": 26,
+        "file": "lib/v2/test-emitter/scala-strict-scalatest.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/scala-strict-scalatest.mjs::strictScalaLiteral": {
+        "ccn": 40,
+        "file": "lib/v2/test-emitter/scala-strict-scalatest.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/witness-materialize.mjs::coerceTypedValue": {
+        "ccn": 40,
+        "file": "lib/v2/test-emitter/witness-materialize.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/witness-materialize.mjs::evalPostVal": {
+        "ccn": 53,
+        "file": "lib/v2/test-emitter/witness-materialize.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/witness-materialize.mjs::evaluateDomainPostAssertions": {
+        "ccn": 22,
+        "file": "lib/v2/test-emitter/witness-materialize.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/witness-materialize.mjs::fillTypedValue": {
+        "ccn": 26,
+        "file": "lib/v2/test-emitter/witness-materialize.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/witness-materialize.mjs::finalizeEvaluatedPostValue": {
+        "ccn": 23,
+        "file": "lib/v2/test-emitter/witness-materialize.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/witness-materialize.mjs::materializeApplicationWitness": {
+        "ccn": 139,
+        "file": "lib/v2/test-emitter/witness-materialize.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/witness-materialize.mjs::readWitnessPath": {
+        "ccn": 90,
+        "file": "lib/v2/test-emitter/witness-materialize.mjs",
+        "scope": "full"
+      },
+      "lib/v2/test-emitter/witness-materialize.mjs::synthValidValue": {
+        "ccn": 24,
+        "file": "lib/v2/test-emitter/witness-materialize.mjs",
+        "scope": "full"
+      },
+      "lib/v2/testing-binding.mjs::loadAndValidateTestingBindings": {
+        "ccn": 37,
+        "file": "lib/v2/testing-binding.mjs",
+        "scope": "full"
+      },
+      "lib/v2/verify-gate.mjs::parseScoverageXml": {
+        "ccn": 41,
+        "file": "lib/v2/verify-gate.mjs",
+        "scope": "full"
+      },
+      "lib/v2/verify-gate.mjs::runScalaOracleSuite": {
+        "ccn": 32,
+        "file": "lib/v2/verify-gate.mjs",
+        "scope": "full"
+      },
+      "lib/v2/verify-gate.mjs::runV2VerifyGate": {
+        "ccn": 160,
+        "file": "lib/v2/verify-gate.mjs",
+        "scope": "full"
+      },
+      "lib/v2/view-v2.mjs::buildV2WorkshopView": {
+        "ccn": 126,
+        "file": "lib/v2/view-v2.mjs",
+        "scope": "full"
+      },
+      "lib/v2/view-v2.mjs::buildV2WorkshopView > <anon>#8": {
+        "ccn": 174,
+        "file": "lib/v2/view-v2.mjs",
+        "scope": "full"
+      },
+      "lib/v2/view-v2.mjs::describeNode": {
+        "ccn": 40,
+        "file": "lib/v2/view-v2.mjs",
+        "scope": "full"
+      },
+      "lib/v2/yaml-parser.mjs::parseScalar": {
+        "ccn": 21,
+        "file": "lib/v2/yaml-parser.mjs",
+        "scope": "full"
+      },
+      "lib/workshop/render.mjs::validateView": {
+        "ccn": 49,
+        "file": "lib/workshop/render.mjs",
+        "scope": "full"
+      },
+      "tools/diff-fuzz-v2.mjs::buildAppPairwiseCase": {
+        "ccn": 27,
+        "file": "tools/diff-fuzz-v2.mjs",
+        "scope": "complexity-only"
+      },
+      "tools/diff-fuzz-v2.mjs::buildDomainPairwiseCase": {
+        "ccn": 22,
+        "file": "tools/diff-fuzz-v2.mjs",
+        "scope": "complexity-only"
+      },
+      "tools/diff-fuzz-v2.mjs::evalExpr": {
+        "ccn": 94,
+        "file": "tools/diff-fuzz-v2.mjs",
+        "scope": "complexity-only"
+      },
+      "tools/diff-fuzz-v2.mjs::verifyCodegenAndTests": {
+        "ccn": 22,
+        "file": "tools/diff-fuzz-v2.mjs",
+        "scope": "complexity-only"
+      },
+      "tools/lint.mjs::<anon>#2": {
+        "ccn": 63,
+        "file": "tools/lint.mjs",
+        "scope": "complexity-only"
+      }
+    },
+    "crap": {
+      "bin/truthsrc.js::help": {
+        "crap": 42,
+        "ccn": 6,
+        "coveragePct": 0,
+        "file": "bin/truthsrc.js"
+      },
+      "generators/scala-cqrs-play-service-v2/generate.mjs::generateScalaCqrsPlayServiceV2": {
+        "crap": 121.72,
+        "ccn": 82,
+        "coveragePct": 81.92,
+        "file": "generators/scala-cqrs-play-service-v2/generate.mjs"
+      },
+      "generators/scala-cqrs-play-service-v2/generate.mjs::mergeCanonicalsForBc": {
+        "crap": 60.16,
+        "ccn": 60,
+        "coveragePct": 96.49,
+        "file": "generators/scala-cqrs-play-service-v2/generate.mjs"
+      },
+      "lib/derivation/value-object-package.mjs::renderGroupedValueImports": {
+        "crap": 135.46,
+        "ccn": 12,
+        "coveragePct": 5,
+        "file": "lib/derivation/value-object-package.mjs"
+      },
+      "lib/derivation/value-object-package.mjs::valueObjectModule": {
+        "crap": 33.28,
+        "ccn": 20,
+        "coveragePct": 67.86,
+        "file": "lib/derivation/value-object-package.mjs"
+      },
+      "lib/ears/binder.mjs::bindApplicationStory": {
+        "crap": 131.59,
+        "ccn": 119,
+        "coveragePct": 90.38,
+        "file": "lib/ears/binder.mjs"
+      },
+      "lib/ears/binder.mjs::bindEarsSpec": {
+        "crap": 86.03,
+        "ccn": 62,
+        "coveragePct": 81.58,
+        "file": "lib/ears/binder.mjs"
+      },
+      "lib/ears/binder.mjs::buildSymbolTableFromCompiled": {
+        "crap": 43.09,
+        "ccn": 43,
+        "coveragePct": 96.3,
+        "file": "lib/ears/binder.mjs"
+      },
+      "lib/ears/binder.mjs::checkExprTypesAndEnums": {
+        "crap": 108.68,
+        "ccn": 98,
+        "coveragePct": 89.64,
+        "file": "lib/ears/binder.mjs"
+      },
+      "lib/ears/binder.mjs::inferExprType": {
+        "crap": 90.27,
+        "ccn": 54,
+        "coveragePct": 76.83,
+        "file": "lib/ears/binder.mjs"
+      },
+      "lib/ears/binder.mjs::loadStandaloneSymbolTable": {
+        "crap": 189.02,
+        "ccn": 14,
+        "coveragePct": 3.7,
+        "file": "lib/ears/binder.mjs"
+      },
+      "lib/ears/binder.mjs::simplifyValueType": {
+        "crap": 125.18,
+        "ccn": 21,
+        "coveragePct": 38.18,
+        "file": "lib/ears/binder.mjs"
+      },
+      "lib/ears/cli.mjs::collectEarsFiles > walk": {
+        "crap": 56,
+        "ccn": 7,
+        "coveragePct": 0,
+        "file": "lib/ears/cli.mjs"
+      },
+      "lib/ears/cli.mjs::renderCheckSpecHuman": {
+        "crap": 46.84,
+        "ccn": 7,
+        "coveragePct": 6.67,
+        "file": "lib/ears/cli.mjs"
+      },
+      "lib/ears/parser.mjs::EarsParser.parseAtomPred": {
+        "crap": 30.37,
+        "ccn": 29,
+        "coveragePct": 88.24,
+        "file": "lib/ears/parser.mjs"
+      },
+      "lib/ears/project-ac.mjs::formatExprCompact": {
+        "crap": 50.69,
+        "ccn": 19,
+        "coveragePct": 55.56,
+        "file": "lib/ears/project-ac.mjs"
+      },
+      "lib/ears/project-ac.mjs::renderActionNatural": {
+        "crap": 63.88,
+        "ccn": 25,
+        "coveragePct": 60.38,
+        "file": "lib/ears/project-ac.mjs"
+      },
+      "lib/ears/project-table.mjs::exprKey": {
+        "crap": 43.97,
+        "ccn": 20,
+        "coveragePct": 60.87,
+        "file": "lib/ears/project-table.mjs"
+      },
+      "lib/ears/smt-encoder.mjs::alphaExprKey": {
+        "crap": 35.04,
+        "ccn": 35,
+        "coveragePct": 96.77,
+        "file": "lib/ears/smt-encoder.mjs"
+      },
+      "lib/ears/smt-encoder.mjs::createSmtContext": {
+        "crap": 74.97,
+        "ccn": 62,
+        "coveragePct": 85,
+        "file": "lib/ears/smt-encoder.mjs"
+      },
+      "lib/ears/smt-encoder.mjs::createSmtContext > emitDeclarations": {
+        "crap": 677.88,
+        "ccn": 101,
+        "coveragePct": 61.62,
+        "file": "lib/ears/smt-encoder.mjs"
+      },
+      "lib/ears/smt-encoder.mjs::createSmtContext > encodeExpr > encBool": {
+        "crap": 47.04,
+        "ccn": 47,
+        "coveragePct": 97.44,
+        "file": "lib/ears/smt-encoder.mjs"
+      },
+      "lib/ears/smt-encoder.mjs::createSmtContext > encodeExpr > encVal": {
+        "crap": 120.15,
+        "ccn": 62,
+        "coveragePct": 75.27,
+        "file": "lib/ears/smt-encoder.mjs"
+      },
+      "lib/ears/smt-encoder.mjs::createSmtContext > encodePostTransition": {
+        "crap": 94.75,
+        "ccn": 38,
+        "coveragePct": 66,
+        "file": "lib/ears/smt-encoder.mjs"
+      },
+      "lib/ears/smt-encoder.mjs::createSmtContext > registerExternProjection": {
+        "crap": 32.14,
+        "ccn": 32,
+        "coveragePct": 94.83,
+        "file": "lib/ears/smt-encoder.mjs"
+      },
+      "lib/ears/smt-encoder.mjs::createSmtContext > registerMapSubfield": {
+        "crap": 413.05,
+        "ccn": 21,
+        "coveragePct": 3.85,
+        "file": "lib/ears/smt-encoder.mjs"
+      },
+      "lib/ears/smt-encoder.mjs::createSmtContext > scanExpr > <anon>#2": {
+        "crap": 105.83,
+        "ccn": 105,
+        "coveragePct": 95.78,
+        "file": "lib/ears/smt-encoder.mjs"
+      },
+      "lib/ears/smt-encoder.mjs::createSmtContext > traverseBoundRecord": {
+        "crap": 151.66,
+        "ccn": 14,
+        "coveragePct": 11.11,
+        "file": "lib/ears/smt-encoder.mjs"
+      },
+      "lib/ears/smt-encoder.mjs::extractScalarLiteralBounds": {
+        "crap": 389.79,
+        "ccn": 37,
+        "coveragePct": 36.36,
+        "file": "lib/ears/smt-encoder.mjs"
+      },
+      "lib/ears/smt-solver.mjs::runSmtJob": {
+        "crap": 60.84,
+        "ccn": 17,
+        "coveragePct": 46.67,
+        "file": "lib/ears/smt-solver.mjs"
+      },
+      "lib/ears/test-ir.mjs::buildTestIr": {
+        "crap": 46.87,
+        "ccn": 30,
+        "coveragePct": 73.44,
+        "file": "lib/ears/test-ir.mjs"
+      },
+      "lib/ears/test-ir.mjs::formatOutcomeSummary > <anon>": {
+        "crap": 38.64,
+        "ccn": 13,
+        "coveragePct": 46.67,
+        "file": "lib/ears/test-ir.mjs"
+      },
+      "lib/ears/type-compat.mjs::isTypeCompatible": {
+        "crap": 55.01,
+        "ccn": 55,
+        "coveragePct": 98.68,
+        "file": "lib/ears/type-compat.mjs"
+      },
+      "lib/ears/type-compat.mjs::validateDefaultValue": {
+        "crap": 33.07,
+        "ccn": 33,
+        "coveragePct": 96,
+        "file": "lib/ears/type-compat.mjs"
+      },
+      "lib/execution/compile-pure.mjs::createExecutionCompiler > compileExecution": {
+        "crap": 205.36,
+        "ccn": 60,
+        "coveragePct": 65.69,
+        "file": "lib/execution/compile-pure.mjs"
+      },
+      "lib/execution/compile-pure.mjs::createExecutionCompiler > compileExecution > checkAwaitChild": {
+        "crap": 1224.67,
+        "ccn": 35,
+        "coveragePct": 0.97,
+        "file": "lib/execution/compile-pure.mjs"
+      },
+      "lib/execution/compile-pure.mjs::createExecutionCompiler > compileExecution > checkSaga": {
+        "crap": 69.96,
+        "ccn": 55,
+        "coveragePct": 82.96,
+        "file": "lib/execution/compile-pure.mjs"
+      },
+      "lib/execution/compile-pure.mjs::createExecutionCompiler > sourceResolver > merge": {
+        "crap": 49.11,
+        "ccn": 12,
+        "coveragePct": 36.36,
+        "file": "lib/execution/compile-pure.mjs"
+      },
+      "lib/execution/compile-pure.mjs::createExecutionCompiler > validate": {
+        "crap": 72.43,
+        "ccn": 47,
+        "coveragePct": 77.42,
+        "file": "lib/execution/compile-pure.mjs"
+      },
+      "lib/execution/compile-pure.mjs::createExecutionCompiler > validateExecutionDeclarations": {
+        "crap": 90,
+        "ccn": 9,
+        "coveragePct": 0,
+        "file": "lib/execution/compile-pure.mjs"
+      },
+      "lib/layout/layout-strategy.mjs::createMultiModuleLayout > moduleFor": {
+        "crap": 35.36,
+        "ccn": 7,
+        "coveragePct": 16.67,
+        "file": "lib/layout/layout-strategy.mjs"
+      },
+      "lib/layout/layout-strategy.mjs::inferModule": {
+        "crap": 56.08,
+        "ccn": 8,
+        "coveragePct": 9.09,
+        "file": "lib/layout/layout-strategy.mjs"
+      },
+      "lib/layout/layout-strategy.mjs::remapPlanEntries > remapPath": {
+        "crap": 72,
+        "ccn": 8,
+        "coveragePct": 0,
+        "file": "lib/layout/layout-strategy.mjs"
+      },
+      "lib/layout/layout-strategy.mjs::resolveFileLayout": {
+        "crap": 39.63,
+        "ccn": 10,
+        "coveragePct": 33.33,
+        "file": "lib/layout/layout-strategy.mjs"
+      },
+      "lib/layout/layout-strategy.mjs::scalaDirPath": {
+        "crap": 31.28,
+        "ccn": 6,
+        "coveragePct": 11.11,
+        "file": "lib/layout/layout-strategy.mjs"
+      },
+      "lib/runtime-profile.mjs::parseMavenCoordinate": {
+        "crap": 35.36,
+        "ccn": 7,
+        "coveragePct": 16.67,
+        "file": "lib/runtime-profile.mjs"
+      },
+      "lib/runtime-profile.mjs::resolveRuntimeProfile": {
+        "crap": 46,
+        "ccn": 46,
+        "coveragePct": 100,
+        "file": "lib/runtime-profile.mjs"
+      },
+      "lib/saga/compile-pure.mjs::createSagaCompiler > compileSagas": {
+        "crap": 308.16,
+        "ccn": 148,
+        "coveragePct": 80.59,
+        "file": "lib/saga/compile-pure.mjs"
+      },
+      "lib/saga/compile-pure.mjs::createSagaCompiler > compileSagas > resolveFlow": {
+        "crap": 33.29,
+        "ccn": 22,
+        "coveragePct": 71.43,
+        "file": "lib/saga/compile-pure.mjs"
+      },
+      "lib/saga/compile-pure.mjs::createSagaCompiler > validate": {
+        "crap": 43.25,
+        "ccn": 43,
+        "coveragePct": 94.87,
+        "file": "lib/saga/compile-pure.mjs"
+      },
+      "lib/v2/adopt-v2.mjs::adoptBrownfieldV2": {
+        "crap": 38.29,
+        "ccn": 38,
+        "coveragePct": 94.12,
+        "file": "lib/v2/adopt-v2.mjs"
+      },
+      "lib/v2/adopt-v2.mjs::renderAdoptV2Human": {
+        "crap": 49.01,
+        "ccn": 7,
+        "coveragePct": 5,
+        "file": "lib/v2/adopt-v2.mjs"
+      },
+      "lib/v2/api-contracts-v2.mjs::checkOpenApiCompatibility": {
+        "crap": 30.83,
+        "ccn": 27,
+        "coveragePct": 82.61,
+        "file": "lib/v2/api-contracts-v2.mjs"
+      },
+      "lib/v2/api-contracts-v2.mjs::resolvedTypeToJsonSchema": {
+        "crap": 66.59,
+        "ccn": 31,
+        "coveragePct": 66.67,
+        "file": "lib/v2/api-contracts-v2.mjs"
+      },
+      "lib/v2/baseline-v2.mjs::readSourceLine": {
+        "crap": 56,
+        "ccn": 7,
+        "coveragePct": 0,
+        "file": "lib/v2/baseline-v2.mjs"
+      },
+      "lib/v2/check-v2.mjs::renderCheckV2Human": {
+        "crap": 405.97,
+        "ccn": 42,
+        "coveragePct": 40.91,
+        "file": "lib/v2/check-v2.mjs"
+      },
+      "lib/v2/check-v2.mjs::runCheckV2": {
+        "crap": 188.97,
+        "ccn": 137,
+        "coveragePct": 85.96,
+        "file": "lib/v2/check-v2.mjs"
+      },
+      "lib/v2/cli.mjs::contextPackV2Cli": {
+        "crap": 49.33,
+        "ccn": 7,
+        "coveragePct": 4.76,
+        "file": "lib/v2/cli.mjs"
+      },
+      "lib/v2/cli.mjs::emitTestsV2Cli": {
+        "crap": 33.73,
+        "ccn": 6,
+        "coveragePct": 8.33,
+        "file": "lib/v2/cli.mjs"
+      },
+      "lib/v2/cli.mjs::generateV2Cli": {
+        "crap": 713.95,
+        "ccn": 27,
+        "coveragePct": 1.96,
+        "file": "lib/v2/cli.mjs"
+      },
+      "lib/v2/cli.mjs::mockExternsV2Cli": {
+        "crap": 399.67,
+        "ccn": 20,
+        "coveragePct": 1.72,
+        "file": "lib/v2/cli.mjs"
+      },
+      "lib/v2/cli.mjs::renderCompileV2Human": {
+        "crap": 46.37,
+        "ccn": 15,
+        "coveragePct": 48.15,
+        "file": "lib/v2/cli.mjs"
+      },
+      "lib/v2/cli.mjs::runTckV2Cli": {
+        "crap": 63.29,
+        "ccn": 8,
+        "coveragePct": 4.76,
+        "file": "lib/v2/cli.mjs"
+      },
+      "lib/v2/cli.mjs::viewV2Cli": {
+        "crap": 73.85,
+        "ccn": 9,
+        "coveragePct": 7.14,
+        "file": "lib/v2/cli.mjs"
+      },
+      "lib/v2/codegen/onion-routes.mjs::deriveStateApiRoutes": {
+        "crap": 42.72,
+        "ccn": 42,
+        "coveragePct": 92.59,
+        "file": "lib/v2/codegen/onion-routes.mjs"
+      },
+      "lib/v2/codegen/onion-routes.mjs::deriveStoryHttpRoutes": {
+        "crap": 68.05,
+        "ccn": 68,
+        "coveragePct": 97.75,
+        "file": "lib/v2/codegen/onion-routes.mjs"
+      },
+      "lib/v2/codegen/onion-ts.mjs::emitHttpRouterTs": {
+        "crap": 31,
+        "ccn": 31,
+        "coveragePct": 100,
+        "file": "lib/v2/codegen/onion-ts.mjs"
+      },
+      "lib/v2/codegen/scala.mjs::compileBoolScala": {
+        "crap": 31.59,
+        "ccn": 29,
+        "coveragePct": 85.45,
+        "file": "lib/v2/codegen/scala.mjs"
+      },
+      "lib/v2/codegen/scala.mjs::compileValScala": {
+        "crap": 103.46,
+        "ccn": 26,
+        "coveragePct": 51.43,
+        "file": "lib/v2/codegen/scala.mjs"
+      },
+      "lib/v2/codegen/scala.mjs::defaultScalaFallbackForType": {
+        "crap": 110,
+        "ccn": 10,
+        "coveragePct": 0,
+        "file": "lib/v2/codegen/scala.mjs"
+      },
+      "lib/v2/codegen/typescript.mjs::compileBoolTs": {
+        "crap": 55.69,
+        "ccn": 39,
+        "coveragePct": 77.78,
+        "file": "lib/v2/codegen/typescript.mjs"
+      },
+      "lib/v2/codegen/typescript.mjs::compileValTs": {
+        "crap": 51.79,
+        "ccn": 21,
+        "coveragePct": 58.82,
+        "file": "lib/v2/codegen/typescript.mjs"
+      },
+      "lib/v2/codegen/typescript.mjs::generateAggregateBehaviorTs": {
+        "crap": 31,
+        "ccn": 31,
+        "coveragePct": 98.86,
+        "file": "lib/v2/codegen/typescript.mjs"
+      },
+      "lib/v2/codegen/typescript.mjs::resolveExprType": {
+        "crap": 49.28,
+        "ccn": 29,
+        "coveragePct": 71.11,
+        "file": "lib/v2/codegen/typescript.mjs"
+      },
+      "lib/v2/compiler.mjs::checkPathLayerConstraint": {
+        "crap": 55.59,
+        "ccn": 22,
+        "coveragePct": 58.9,
+        "file": "lib/v2/compiler.mjs"
+      },
+      "lib/v2/compiler.mjs::compileCanonicalV2": {
+        "crap": 116.12,
+        "ccn": 116,
+        "coveragePct": 97.95,
+        "file": "lib/v2/compiler.mjs"
+      },
+      "lib/v2/context-pack.mjs::buildSandwichContextPack": {
+        "crap": 33.22,
+        "ccn": 32,
+        "coveragePct": 89.41,
+        "file": "lib/v2/context-pack.mjs"
+      },
+      "lib/v2/coverage-audit.mjs::auditFullCoverageV2": {
+        "crap": 68.92,
+        "ccn": 39,
+        "coveragePct": 73.01,
+        "file": "lib/v2/coverage-audit.mjs"
+      },
+      "lib/v2/diagrams.mjs::buildAuthzMatrixDiagram": {
+        "crap": 35,
+        "ccn": 35,
+        "coveragePct": 100,
+        "file": "lib/v2/diagrams.mjs"
+      },
+      "lib/v2/diagrams.mjs::buildDomainModelDiagram": {
+        "crap": 47.74,
+        "ccn": 47,
+        "coveragePct": 93.07,
+        "file": "lib/v2/diagrams.mjs"
+      },
+      "lib/v2/diagrams.mjs::buildFieldLineageDiagram": {
+        "crap": 66.67,
+        "ccn": 61,
+        "coveragePct": 88.5,
+        "file": "lib/v2/diagrams.mjs"
+      },
+      "lib/v2/diagrams.mjs::buildFieldLineageDiagram > extractAstFields": {
+        "crap": 40.23,
+        "ccn": 19,
+        "coveragePct": 61.11,
+        "file": "lib/v2/diagrams.mjs"
+      },
+      "lib/v2/diagrams.mjs::buildOnionArchitectureDiagram": {
+        "crap": 33.35,
+        "ccn": 32,
+        "coveragePct": 89.02,
+        "file": "lib/v2/diagrams.mjs"
+      },
+      "lib/v2/diagrams.mjs::buildStoryMapDiagram": {
+        "crap": 98.73,
+        "ccn": 73,
+        "coveragePct": 83.1,
+        "file": "lib/v2/diagrams.mjs"
+      },
+      "lib/v2/diagrams.mjs::buildSubdomainMapDiagram": {
+        "crap": 44,
+        "ccn": 44,
+        "coveragePct": 100,
+        "file": "lib/v2/diagrams.mjs"
+      },
+      "lib/v2/diagrams.mjs::buildSubdomainMapDiagram > <anon>#2": {
+        "crap": 131.69,
+        "ccn": 13,
+        "coveragePct": 11.11,
+        "file": "lib/v2/diagrams.mjs"
+      },
+      "lib/v2/diagrams.mjs::buildUseCasesDiagram": {
+        "crap": 46.05,
+        "ccn": 41,
+        "coveragePct": 85.57,
+        "file": "lib/v2/diagrams.mjs"
+      },
+      "lib/v2/ears-lsp.mjs::checkLspPathLayer": {
+        "crap": 50.66,
+        "ccn": 17,
+        "coveragePct": 51.16,
+        "file": "lib/v2/ears-lsp.mjs"
+      },
+      "lib/v2/effect-tck.mjs::runJvmEffectTck": {
+        "crap": 51.38,
+        "ccn": 17,
+        "coveragePct": 50.82,
+        "file": "lib/v2/effect-tck.mjs"
+      },
+      "lib/v2/event-matrix.mjs::buildEventMatrixFromCanonical": {
+        "crap": 116.96,
+        "ccn": 109,
+        "coveragePct": 91.25,
+        "file": "lib/v2/event-matrix.mjs"
+      },
+      "lib/v2/event-matrix.mjs::extractEventMatrixFromV1Tree": {
+        "crap": 39.69,
+        "ccn": 39,
+        "coveragePct": 92.31,
+        "file": "lib/v2/event-matrix.mjs"
+      },
+      "lib/v2/event-matrix.mjs::normalizeMatrixFromRawNotes": {
+        "crap": 53.35,
+        "ccn": 50,
+        "coveragePct": 88.98,
+        "file": "lib/v2/event-matrix.mjs"
+      },
+      "lib/v2/first-hit-witness.mjs::assembleWitness": {
+        "crap": 102.19,
+        "ccn": 54,
+        "coveragePct": 74.53,
+        "file": "lib/v2/first-hit-witness.mjs"
+      },
+      "lib/v2/first-hit-witness.mjs::collectProbeTerms > scanExpr > <anon>": {
+        "crap": 64.92,
+        "ccn": 46,
+        "coveragePct": 79.25,
+        "file": "lib/v2/first-hit-witness.mjs"
+      },
+      "lib/v2/first-hit-witness.mjs::synthesizeFirstHitWitnesses": {
+        "crap": 46.14,
+        "ccn": 46,
+        "coveragePct": 95.93,
+        "file": "lib/v2/first-hit-witness.mjs"
+      },
+      "lib/v2/guard-write.mjs::evaluateWriteGuard": {
+        "crap": 88.33,
+        "ccn": 33,
+        "coveragePct": 62.96,
+        "file": "lib/v2/guard-write.mjs"
+      },
+      "lib/v2/init-v2.mjs::initV2Project": {
+        "crap": 37,
+        "ccn": 37,
+        "coveragePct": 99.51,
+        "file": "lib/v2/init-v2.mjs"
+      },
+      "lib/v2/knowledge-db.mjs::writeV2KnowledgeGraph": {
+        "crap": 112.69,
+        "ccn": 98,
+        "coveragePct": 88.48,
+        "file": "lib/v2/knowledge-db.mjs"
+      },
+      "lib/v2/lineage.mjs::verifyAssignmentAgainstEvent": {
+        "crap": 40.17,
+        "ccn": 29,
+        "coveragePct": 76.32,
+        "file": "lib/v2/lineage.mjs"
+      },
+      "lib/v2/lineage.mjs::verifyDispatchLineage": {
+        "crap": 75.19,
+        "ccn": 68,
+        "coveragePct": 88.41,
+        "file": "lib/v2/lineage.mjs"
+      },
+      "lib/v2/lineage.mjs::verifyV2DataLineage": {
+        "crap": 281.02,
+        "ccn": 264,
+        "coveragePct": 93.75,
+        "file": "lib/v2/lineage.mjs"
+      },
+      "lib/v2/locate-v2.mjs::buildTraceIndexV2": {
+        "crap": 170.37,
+        "ccn": 103,
+        "coveragePct": 81.48,
+        "file": "lib/v2/locate-v2.mjs"
+      },
+      "lib/v2/locate-v2.mjs::locateCodeLineV2": {
+        "crap": 44.37,
+        "ccn": 41,
+        "coveragePct": 87.39,
+        "file": "lib/v2/locate-v2.mjs"
+      },
+      "lib/v2/locate-v2.mjs::parseKnowledgeAnchorToNodeId": {
+        "crap": 84.38,
+        "ccn": 27,
+        "coveragePct": 57.14,
+        "file": "lib/v2/locate-v2.mjs"
+      },
+      "lib/v2/mock-externs-v2.mjs::startMockExternsServer > <anon> > <anon>#2": {
+        "crap": 86,
+        "ccn": 32,
+        "coveragePct": 62.5,
+        "file": "lib/v2/mock-externs-v2.mjs"
+      },
+      "lib/v2/mock-externs-v2.mjs::synthesizeFallbackEndpoints": {
+        "crap": 1190,
+        "ccn": 34,
+        "coveragePct": 0,
+        "file": "lib/v2/mock-externs-v2.mjs"
+      },
+      "lib/v2/mock-externs-v2.mjs::validateCounterpartyFixtureDrift": {
+        "crap": 274.62,
+        "ccn": 70,
+        "coveragePct": 65.31,
+        "file": "lib/v2/mock-externs-v2.mjs"
+      },
+      "lib/v2/mutation-gate.mjs::generateHandwrittenMutants": {
+        "crap": 45.96,
+        "ccn": 27,
+        "coveragePct": 70.37,
+        "file": "lib/v2/mutation-gate.mjs"
+      },
+      "lib/v2/mutation-gate.mjs::runScalaDomainMutations": {
+        "crap": 114.5,
+        "ccn": 35,
+        "coveragePct": 59.81,
+        "file": "lib/v2/mutation-gate.mjs"
+      },
+      "lib/v2/mutation-gate.mjs::runScalaHandwrittenMutations": {
+        "crap": 1190,
+        "ccn": 34,
+        "coveragePct": 0,
+        "file": "lib/v2/mutation-gate.mjs"
+      },
+      "lib/v2/prd-coverage.mjs::evaluatePrdCoverage": {
+        "crap": 98.34,
+        "ccn": 88,
+        "coveragePct": 88.99,
+        "file": "lib/v2/prd-coverage.mjs"
+      },
+      "lib/v2/prd-coverage.mjs::evaluatePrdCoverage > isReadModelExecutable": {
+        "crap": 41.41,
+        "ccn": 7,
+        "coveragePct": 11.11,
+        "file": "lib/v2/prd-coverage.mjs"
+      },
+      "lib/v2/prd-coverage.mjs::normalizeRanges": {
+        "crap": 48.29,
+        "ccn": 9,
+        "coveragePct": 21.43,
+        "file": "lib/v2/prd-coverage.mjs"
+      },
+      "lib/v2/proto-compat.mjs::checkProtoWireCompatibility": {
+        "crap": 210,
+        "ccn": 14,
+        "coveragePct": 0,
+        "file": "lib/v2/proto-compat.mjs"
+      },
+      "lib/v2/proto-compat.mjs::parseProtoSchema": {
+        "crap": 420,
+        "ccn": 20,
+        "coveragePct": 0,
+        "file": "lib/v2/proto-compat.mjs"
+      },
+      "lib/v2/readside-binding.mjs::loadAndValidateReadsideBindings": {
+        "crap": 63.74,
+        "ccn": 45,
+        "coveragePct": 79.01,
+        "file": "lib/v2/readside-binding.mjs"
+      },
+      "lib/v2/scorecard-v2.mjs::buildQualityScorecardV2": {
+        "crap": 146.55,
+        "ccn": 138,
+        "coveragePct": 92.34,
+        "file": "lib/v2/scorecard-v2.mjs"
+      },
+      "lib/v2/signoff.mjs::renderSignoffLineageMarkdown": {
+        "crap": 83,
+        "ccn": 83,
+        "coveragePct": 100,
+        "file": "lib/v2/signoff.mjs"
+      },
+      "lib/v2/signoff.mjs::renderSignoffUseCasesMarkdown": {
+        "crap": 49.16,
+        "ccn": 46,
+        "coveragePct": 88.57,
+        "file": "lib/v2/signoff.mjs"
+      },
+      "lib/v2/structure-loader.mjs::loadV2Structures": {
+        "crap": 440.64,
+        "ccn": 196,
+        "coveragePct": 81.46,
+        "file": "lib/v2/structure-loader.mjs"
+      },
+      "lib/v2/structure-loader.mjs::loadV2Structures > <anon> > <anon>#18": {
+        "crap": 33.4,
+        "ccn": 31,
+        "coveragePct": 86.44,
+        "file": "lib/v2/structure-loader.mjs"
+      },
+      "lib/v2/structure-loader.mjs::loadV2Structures > <anon> > <anon>#29": {
+        "crap": 42,
+        "ccn": 6,
+        "coveragePct": 0,
+        "file": "lib/v2/structure-loader.mjs"
+      },
+      "lib/v2/structure-loader.mjs::loadV2Structures > <anon> > <anon>#33": {
+        "crap": 86.7,
+        "ccn": 57,
+        "coveragePct": 79.09,
+        "file": "lib/v2/structure-loader.mjs"
+      },
+      "lib/v2/structure-loader.mjs::loadV2Structures > <anon>#31": {
+        "crap": 48.79,
+        "ccn": 48,
+        "coveragePct": 93,
+        "file": "lib/v2/structure-loader.mjs"
+      },
+      "lib/v2/structure-loader.mjs::loadV2Structures > <anon>#36": {
+        "crap": 36.78,
+        "ccn": 31,
+        "coveragePct": 81.82,
+        "file": "lib/v2/structure-loader.mjs"
+      },
+      "lib/v2/structure-loader.mjs::loadV2Structures > <anon>#48": {
+        "crap": 62.42,
+        "ccn": 21,
+        "coveragePct": 54.55,
+        "file": "lib/v2/structure-loader.mjs"
+      },
+      "lib/v2/structure-loader.mjs::normalizeAuthzEntitlements": {
+        "crap": 99.81,
+        "ccn": 30,
+        "coveragePct": 57.35,
+        "file": "lib/v2/structure-loader.mjs"
+      },
+      "lib/v2/structure-loader.mjs::normalizeAuthzResource": {
+        "crap": 70.16,
+        "ccn": 34,
+        "coveragePct": 68.49,
+        "file": "lib/v2/structure-loader.mjs"
+      },
+      "lib/v2/structure-loader.mjs::normalizeBindPrincipalEntry": {
+        "crap": 42.21,
+        "ccn": 21,
+        "coveragePct": 63.64,
+        "file": "lib/v2/structure-loader.mjs"
+      },
+      "lib/v2/structure-loader.mjs::normalizeExternProtocol": {
+        "crap": 570.21,
+        "ccn": 173,
+        "coveragePct": 76.32,
+        "file": "lib/v2/structure-loader.mjs"
+      },
+      "lib/v2/structure-loader.mjs::normalizeOperationAuthz": {
+        "crap": 81.78,
+        "ccn": 63,
+        "coveragePct": 83.21,
+        "file": "lib/v2/structure-loader.mjs"
+      },
+      "lib/v2/structure-loader.mjs::parseTypeExpr": {
+        "crap": 61.63,
+        "ccn": 49,
+        "coveragePct": 82.61,
+        "file": "lib/v2/structure-loader.mjs"
+      },
+      "lib/v2/structure-loader.mjs::validateReadModelLineage": {
+        "crap": 576.76,
+        "ccn": 57,
+        "coveragePct": 45.71,
+        "file": "lib/v2/structure-loader.mjs"
+      },
+      "lib/v2/system-lineage.mjs::auditSystemLineageV2": {
+        "crap": 106.2,
+        "ccn": 91,
+        "coveragePct": 87.76,
+        "file": "lib/v2/system-lineage.mjs"
+      },
+      "lib/v2/system-lineage.mjs::indexSubdomainIntoDb": {
+        "crap": 224.5,
+        "ccn": 97,
+        "coveragePct": 76.16,
+        "file": "lib/v2/system-lineage.mjs"
+      },
+      "lib/v2/targets/scala-play/aggregate-state-api.mjs::emitAggregateStateApi": {
+        "crap": 33,
+        "ccn": 33,
+        "coveragePct": 100,
+        "file": "lib/v2/targets/scala-play/aggregate-state-api.mjs"
+      },
+      "lib/v2/targets/scala-play/api-auth.mjs::emitV1ApiAuthSuite": {
+        "crap": 70.01,
+        "ccn": 70,
+        "coveragePct": 98.7,
+        "file": "lib/v2/targets/scala-play/api-auth.mjs"
+      },
+      "lib/v2/targets/scala-play/block-c-persistence.mjs::boxSlugForType": {
+        "crap": 37.63,
+        "ccn": 12,
+        "coveragePct": 43.75,
+        "file": "lib/v2/targets/scala-play/block-c-persistence.mjs"
+      },
+      "lib/v2/targets/scala-play/block-c-persistence.mjs::emitV1BlockC": {
+        "crap": 34,
+        "ccn": 34,
+        "coveragePct": 100,
+        "file": "lib/v2/targets/scala-play/block-c-persistence.mjs"
+      },
+      "lib/v2/targets/scala-play/block-c-persistence.mjs::renderConverterFieldDecode": {
+        "crap": 33.87,
+        "ccn": 16,
+        "coveragePct": 58.82,
+        "file": "lib/v2/targets/scala-play/block-c-persistence.mjs"
+      },
+      "lib/v2/targets/scala-play/block-c-persistence.mjs::renderConverterFieldEncode": {
+        "crap": 33.87,
+        "ccn": 16,
+        "coveragePct": 58.82,
+        "file": "lib/v2/targets/scala-play/block-c-persistence.mjs"
+      },
+      "lib/v2/targets/scala-play/block-c-persistence.mjs::scalaTypeForConverter": {
+        "crap": 37.63,
+        "ccn": 12,
+        "coveragePct": 43.75,
+        "file": "lib/v2/targets/scala-play/block-c-persistence.mjs"
+      },
+      "lib/v2/targets/scala-play/block-c-persistence.mjs::toConverterTypeInfo": {
+        "crap": 64.12,
+        "ccn": 28,
+        "coveragePct": 64.15,
+        "file": "lib/v2/targets/scala-play/block-c-persistence.mjs"
+      },
+      "lib/v2/targets/scala-play/block-c-persistence.mjs::toProtoFieldSpec": {
+        "crap": 64.58,
+        "ccn": 28,
+        "coveragePct": 64,
+        "file": "lib/v2/targets/scala-play/block-c-persistence.mjs"
+      },
+      "lib/v2/targets/scala-play/block-d-bootstrap.mjs::emitV1BlockD": {
+        "crap": 86,
+        "ccn": 86,
+        "coveragePct": 100,
+        "file": "lib/v2/targets/scala-play/block-d-bootstrap.mjs"
+      },
+      "lib/v2/targets/scala-play/ears-simplify.mjs::renderSimplifiedBool": {
+        "crap": 44.13,
+        "ccn": 44,
+        "coveragePct": 95.89,
+        "file": "lib/v2/targets/scala-play/ears-simplify.mjs"
+      },
+      "lib/v2/targets/scala-play/ears-simplify.mjs::renderValScala": {
+        "crap": 47.03,
+        "ccn": 29,
+        "coveragePct": 72.22,
+        "file": "lib/v2/targets/scala-play/ears-simplify.mjs"
+      },
+      "lib/v2/targets/scala-play/ears-simplify.mjs::resolveExprType": {
+        "crap": 44.95,
+        "ccn": 29,
+        "coveragePct": 73.33,
+        "file": "lib/v2/targets/scala-play/ears-simplify.mjs"
+      },
+      "lib/v2/targets/scala-play/ears-simplify.mjs::simplifyBoolExpr": {
+        "crap": 44.04,
+        "ccn": 44,
+        "coveragePct": 97.18,
+        "file": "lib/v2/targets/scala-play/ears-simplify.mjs"
+      },
+      "lib/v2/targets/scala-play/families/aggregate-bootstrap.mjs::runNegatives": {
+        "crap": 35.66,
+        "ccn": 6,
+        "coveragePct": 6.25,
+        "file": "lib/v2/targets/scala-play/families/aggregate-bootstrap.mjs"
+      },
+      "lib/v2/targets/scala-play/families/aggregate-invariant-rules.mjs::checkExpr": {
+        "crap": 101.65,
+        "ccn": 14,
+        "coveragePct": 23.53,
+        "file": "lib/v2/targets/scala-play/families/aggregate-invariant-rules.mjs"
+      },
+      "lib/v2/targets/scala-play/families/aggregate-invariant-rules.mjs::collectHosts": {
+        "crap": 48.47,
+        "ccn": 10,
+        "coveragePct": 27.27,
+        "file": "lib/v2/targets/scala-play/families/aggregate-invariant-rules.mjs"
+      },
+      "lib/v2/targets/scala-play/families/aggregate-invariant-rules.mjs::renderExpr": {
+        "crap": 56.34,
+        "ccn": 14,
+        "coveragePct": 40,
+        "file": "lib/v2/targets/scala-play/families/aggregate-invariant-rules.mjs"
+      },
+      "lib/v2/targets/scala-play/families/aggregate-invariant-rules.mjs::renderLiteral": {
+        "crap": 72,
+        "ccn": 8,
+        "coveragePct": 0,
+        "file": "lib/v2/targets/scala-play/families/aggregate-invariant-rules.mjs"
+      },
+      "lib/v2/targets/scala-play/families/aggregate-layer.mjs::checkInput": {
+        "crap": 34.01,
+        "ccn": 34,
+        "coveragePct": 97.78,
+        "file": "lib/v2/targets/scala-play/families/aggregate-layer.mjs"
+      },
+      "lib/v2/targets/scala-play/families/aggregate-layer.mjs::checkTypeTree": {
+        "crap": 35.97,
+        "ccn": 11,
+        "coveragePct": 40.91,
+        "file": "lib/v2/targets/scala-play/families/aggregate-layer.mjs"
+      },
+      "lib/v2/targets/scala-play/families/aggregate-layer.mjs::runNegatives": {
+        "crap": 72,
+        "ccn": 8,
+        "coveragePct": 0,
+        "file": "lib/v2/targets/scala-play/families/aggregate-layer.mjs"
+      },
+      "lib/v2/targets/scala-play/families/domain-entity.mjs::checkInput": {
+        "crap": 40.01,
+        "ccn": 40,
+        "coveragePct": 98.18,
+        "file": "lib/v2/targets/scala-play/families/domain-entity.mjs"
+      },
+      "lib/v2/targets/scala-play/families/domain-entity.mjs::checkLiteral": {
+        "crap": 61.66,
+        "ccn": 41,
+        "coveragePct": 76.92,
+        "file": "lib/v2/targets/scala-play/families/domain-entity.mjs"
+      },
+      "lib/v2/targets/scala-play/families/event-handler.mjs::checkInput": {
+        "crap": 32.01,
+        "ccn": 32,
+        "coveragePct": 97.67,
+        "file": "lib/v2/targets/scala-play/families/event-handler.mjs"
+      },
+      "lib/v2/targets/scala-play/families/external-event-bridge.mjs::runNegatives": {
+        "crap": 95.03,
+        "ccn": 10,
+        "coveragePct": 5.26,
+        "file": "lib/v2/targets/scala-play/families/external-event-bridge.mjs"
+      },
+      "lib/v2/targets/scala-play/families/project-scaffold.mjs::checkInput": {
+        "crap": 34,
+        "ccn": 34,
+        "coveragePct": 100,
+        "file": "lib/v2/targets/scala-play/families/project-scaffold.mjs"
+      },
+      "lib/v2/targets/scala-play/families/projection-apply-event.mjs::checkInput": {
+        "crap": 2862,
+        "ccn": 53,
+        "coveragePct": 0,
+        "file": "lib/v2/targets/scala-play/families/projection-apply-event.mjs"
+      },
+      "lib/v2/targets/scala-play/families/proto-converter.mjs::checkInput": {
+        "crap": 35,
+        "ccn": 35,
+        "coveragePct": 100,
+        "file": "lib/v2/targets/scala-play/families/proto-converter.mjs"
+      },
+      "lib/v2/targets/scala-play/families/proto-schema.mjs::checkInput": {
+        "crap": 39.53,
+        "ccn": 38,
+        "coveragePct": 89.8,
+        "file": "lib/v2/targets/scala-play/families/proto-schema.mjs"
+      },
+      "lib/v2/targets/scala-play/families/protocol-layer.mjs::checkInput": {
+        "crap": 44.45,
+        "ccn": 34,
+        "coveragePct": 79.17,
+        "file": "lib/v2/targets/scala-play/families/protocol-layer.mjs"
+      },
+      "lib/v2/targets/scala-play/families/protocol-layer.mjs::runNegatives": {
+        "crap": 72,
+        "ccn": 8,
+        "coveragePct": 0,
+        "file": "lib/v2/targets/scala-play/families/protocol-layer.mjs"
+      },
+      "lib/v2/targets/scala-play/families/protocol-layer.mjs::usesOwnValues": {
+        "crap": 42,
+        "ccn": 6,
+        "coveragePct": 0,
+        "file": "lib/v2/targets/scala-play/families/protocol-layer.mjs"
+      },
+      "lib/v2/targets/scala-play/families/serialization-adapter.mjs::checkInput": {
+        "crap": 50.01,
+        "ccn": 50,
+        "coveragePct": 98.39,
+        "file": "lib/v2/targets/scala-play/families/serialization-adapter.mjs"
+      },
+      "lib/v2/targets/scala-play/families/service-runtime.mjs::checkInput": {
+        "crap": 283.88,
+        "ccn": 92,
+        "coveragePct": 71.7,
+        "file": "lib/v2/targets/scala-play/families/service-runtime.mjs"
+      },
+      "lib/v2/targets/scala-play/families/value-object.mjs::checkInput": {
+        "crap": 30.5,
+        "ccn": 29,
+        "coveragePct": 87.88,
+        "file": "lib/v2/targets/scala-play/families/value-object.mjs"
+      },
+      "lib/v2/targets/scala-play/families/value-object.mjs::checkTypeTree": {
+        "crap": 49.35,
+        "ccn": 11,
+        "coveragePct": 31.82,
+        "file": "lib/v2/targets/scala-play/families/value-object.mjs"
+      },
+      "lib/v2/targets/scala-play/families/value-object.mjs::collectCrossImports": {
+        "crap": 83.45,
+        "ccn": 12,
+        "coveragePct": 20.83,
+        "file": "lib/v2/targets/scala-play/families/value-object.mjs"
+      },
+      "lib/v2/targets/scala-play/interfaces-authz-play.mjs::emitStrictInterfacesAndAuthz": {
+        "crap": 193.64,
+        "ccn": 181,
+        "coveragePct": 92.72,
+        "file": "lib/v2/targets/scala-play/interfaces-authz-play.mjs"
+      },
+      "lib/v2/targets/scala-play/interfaces-authz-play.mjs::emitStrictInterfacesAndAuthz > <anon>#39": {
+        "crap": 55.97,
+        "ccn": 16,
+        "coveragePct": 46.15,
+        "file": "lib/v2/targets/scala-play/interfaces-authz-play.mjs"
+      },
+      "lib/v2/targets/scala-play/interfaces-authz-play.mjs::emitStrictInterfacesAndAuthz > dispVoFieldExpr": {
+        "crap": 31.28,
+        "ccn": 15,
+        "coveragePct": 58.33,
+        "file": "lib/v2/targets/scala-play/interfaces-authz-play.mjs"
+      },
+      "lib/v2/targets/scala-play/orchestration.mjs::defaultScalaLiteralForType": {
+        "crap": 202.07,
+        "ccn": 20,
+        "coveragePct": 23.08,
+        "file": "lib/v2/targets/scala-play/orchestration.mjs"
+      },
+      "lib/v2/targets/scala-play/orchestration.mjs::emitV1OrchestrationSuite": {
+        "crap": 95.01,
+        "ccn": 95,
+        "coveragePct": 98.98,
+        "file": "lib/v2/targets/scala-play/orchestration.mjs"
+      },
+      "lib/v2/targets/scala-play/orchestration.mjs::emitV1OrchestrationSuite > formatProtocolComments": {
+        "crap": 35.12,
+        "ccn": 35,
+        "coveragePct": 95.35,
+        "file": "lib/v2/targets/scala-play/orchestration.mjs"
+      },
+      "lib/v2/targets/scala-play/policy.mjs::collectRulePolicies": {
+        "crap": 33.02,
+        "ccn": 33,
+        "coveragePct": 97.37,
+        "file": "lib/v2/targets/scala-play/policy.mjs"
+      },
+      "lib/v2/targets/scala-play/readside.mjs::compileReadsideFoldExpr > compileRaw": {
+        "crap": 371.54,
+        "ccn": 56,
+        "coveragePct": 53.49,
+        "file": "lib/v2/targets/scala-play/readside.mjs"
+      },
+      "lib/v2/targets/scala-play/readside.mjs::emitV1ReadsideSuite": {
+        "crap": 38.01,
+        "ccn": 38,
+        "coveragePct": 97.96,
+        "file": "lib/v2/targets/scala-play/readside.mjs"
+      },
+      "lib/v2/targets/scala-play/readside.mjs::jsDecodeExpr": {
+        "crap": 93.73,
+        "ccn": 21,
+        "coveragePct": 45.16,
+        "file": "lib/v2/targets/scala-play/readside.mjs"
+      },
+      "lib/v2/targets/scala-play/readside.mjs::jsEncodeExpr": {
+        "crap": 43.5,
+        "ccn": 18,
+        "coveragePct": 57.14,
+        "file": "lib/v2/targets/scala-play/readside.mjs"
+      },
+      "lib/v2/targets/scala-play/readside.mjs::literalDefaultScalaExpr": {
+        "crap": 50.93,
+        "ccn": 18,
+        "coveragePct": 53.33,
+        "file": "lib/v2/targets/scala-play/readside.mjs"
+      },
+      "lib/v2/targets/scala-play/readside.mjs::resolveReadsideEventMappings": {
+        "crap": 83,
+        "ccn": 83,
+        "coveragePct": 99.11,
+        "file": "lib/v2/targets/scala-play/readside.mjs"
+      },
+      "lib/v2/targets/scala-play/readside.mjs::rsGetterExpr": {
+        "crap": 72.04,
+        "ccn": 25,
+        "coveragePct": 57.78,
+        "file": "lib/v2/targets/scala-play/readside.mjs"
+      },
+      "lib/v2/targets/scala-play/readside.mjs::sqlBindExpr": {
+        "crap": 41.22,
+        "ccn": 24,
+        "coveragePct": 68.97,
+        "file": "lib/v2/targets/scala-play/readside.mjs"
+      },
+      "lib/v2/targets/scala-play/readside.mjs::sqlColumnType": {
+        "crap": 75.85,
+        "ccn": 26,
+        "coveragePct": 58.06,
+        "file": "lib/v2/targets/scala-play/readside.mjs"
+      },
+      "lib/v2/targets/scala-play/scala-domain.mjs::buildV1EventSlotProducer": {
+        "crap": 53.56,
+        "ccn": 11,
+        "coveragePct": 29.41,
+        "file": "lib/v2/targets/scala-play/scala-domain.mjs"
+      },
+      "lib/v2/targets/scala-play/scala-domain.mjs::buildV1FoldAssignmentEntries > buildNestedCopy": {
+        "crap": 44.06,
+        "ccn": 30,
+        "coveragePct": 75,
+        "file": "lib/v2/targets/scala-play/scala-domain.mjs"
+      },
+      "lib/v2/targets/scala-play/scala-domain.mjs::generate": {
+        "crap": 55.59,
+        "ccn": 55,
+        "coveragePct": 94.19,
+        "file": "lib/v2/targets/scala-play/scala-domain.mjs"
+      },
+      "lib/v2/targets/scala-play/scala-domain.mjs::inferHostArgScalaType": {
+        "crap": 49.13,
+        "ccn": 15,
+        "coveragePct": 46.67,
+        "file": "lib/v2/targets/scala-play/scala-domain.mjs"
+      },
+      "lib/v2/targets/scala-play/scala-domain.mjs::renderScalaTypedSampleValue": {
+        "crap": 966.95,
+        "ccn": 60,
+        "coveragePct": 36.84,
+        "file": "lib/v2/targets/scala-play/scala-domain.mjs"
+      },
+      "lib/v2/targets/scala-play/scala-domain.mjs::renderV1SlotProducerScala": {
+        "crap": 47.16,
+        "ccn": 12,
+        "coveragePct": 37.5,
+        "file": "lib/v2/targets/scala-play/scala-domain.mjs"
+      },
+      "lib/v2/targets/scala-play/scala-domain.mjs::toV1DefaultLiteral": {
+        "crap": 41.55,
+        "ccn": 31,
+        "coveragePct": 77.78,
+        "file": "lib/v2/targets/scala-play/scala-domain.mjs"
+      },
+      "lib/v2/tasks-v2.mjs::deriveClozeTasksV2": {
+        "crap": 55.82,
+        "ccn": 52,
+        "coveragePct": 88.78,
+        "file": "lib/v2/tasks-v2.mjs"
+      },
+      "lib/v2/test-emitter/connector-protocol-tck.mjs::emitExecutableScalaConnectorProtocolTckSpecs": {
+        "crap": 32,
+        "ccn": 32,
+        "coveragePct": 99.58,
+        "file": "lib/v2/test-emitter/connector-protocol-tck.mjs"
+      },
+      "lib/v2/test-emitter/connector-protocol-tck.mjs::emitExecutableScalaConnectorProtocolTckSpecs > <anon> > <anon>": {
+        "crap": 210,
+        "ccn": 14,
+        "coveragePct": 0,
+        "file": "lib/v2/test-emitter/connector-protocol-tck.mjs"
+      },
+      "lib/v2/test-emitter/connector-protocol-tck.mjs::emitHttpPredicateTests": {
+        "crap": 46,
+        "ccn": 46,
+        "coveragePct": 100,
+        "file": "lib/v2/test-emitter/connector-protocol-tck.mjs"
+      },
+      "lib/v2/test-emitter/interfaces-http.mjs::emitExecutableScalaInterfacesSpec": {
+        "crap": 39.04,
+        "ccn": 39,
+        "coveragePct": 97.1,
+        "file": "lib/v2/test-emitter/interfaces-http.mjs"
+      },
+      "lib/v2/test-emitter/interfaces-http.mjs::emitExecutableScalaStrictInterfacesSpec": {
+        "crap": 71.99,
+        "ccn": 68,
+        "coveragePct": 90.48,
+        "file": "lib/v2/test-emitter/interfaces-http.mjs"
+      },
+      "lib/v2/test-emitter/interfaces-http.mjs::emitExecutableTsInterfacesSpec": {
+        "crap": 38.01,
+        "ccn": 38,
+        "coveragePct": 98.25,
+        "file": "lib/v2/test-emitter/interfaces-http.mjs"
+      },
+      "lib/v2/test-emitter/interfaces-http.mjs::emitScalaAuthzMatrixTests": {
+        "crap": 32.67,
+        "ccn": 32,
+        "coveragePct": 91.33,
+        "file": "lib/v2/test-emitter/interfaces-http.mjs"
+      },
+      "lib/v2/test-emitter/interfaces-http.mjs::emitStateApiTests": {
+        "crap": 38.08,
+        "ccn": 37,
+        "coveragePct": 90.76,
+        "file": "lib/v2/test-emitter/interfaces-http.mjs"
+      },
+      "lib/v2/test-emitter/interfaces-http.mjs::emitStrictAuthzMatrixTests": {
+        "crap": 117.21,
+        "ccn": 33,
+        "coveragePct": 57.4,
+        "file": "lib/v2/test-emitter/interfaces-http.mjs"
+      },
+      "lib/v2/test-emitter/interfaces-http.mjs::emitTsAuthzMatrixTests": {
+        "crap": 33.57,
+        "ccn": 33,
+        "coveragePct": 91.95,
+        "file": "lib/v2/test-emitter/interfaces-http.mjs"
+      },
+      "lib/v2/test-emitter/outer-adapter-wiring-tck.mjs::emitExecutableScalaOuterAdapterWiringTckSpec": {
+        "crap": 140.21,
+        "ccn": 58,
+        "coveragePct": 70.98,
+        "file": "lib/v2/test-emitter/outer-adapter-wiring-tck.mjs"
+      },
+      "lib/v2/test-emitter/outer-adapter-wiring-tck.mjs::sampleArgValue": {
+        "crap": 132,
+        "ccn": 11,
+        "coveragePct": 0,
+        "file": "lib/v2/test-emitter/outer-adapter-wiring-tck.mjs"
+      },
+      "lib/v2/test-emitter/readside-projection-tck.mjs::emitExecutableScalaReadsideProjectionTckSpecs": {
+        "crap": 45.01,
+        "ccn": 45,
+        "coveragePct": 98.06,
+        "file": "lib/v2/test-emitter/readside-projection-tck.mjs"
+      },
+      "lib/v2/test-emitter/readside-projection-tck.mjs::literalScalaExpr": {
+        "crap": 392.94,
+        "ccn": 28,
+        "coveragePct": 22.5,
+        "file": "lib/v2/test-emitter/readside-projection-tck.mjs"
+      },
+      "lib/v2/test-emitter/readside-projection-tck.mjs::sampleScalaExpr": {
+        "crap": 174.08,
+        "ccn": 23,
+        "coveragePct": 34.15,
+        "file": "lib/v2/test-emitter/readside-projection-tck.mjs"
+      },
+      "lib/v2/test-emitter/scala-scalatest.mjs::emitExecutableScalaApplicationSpec > emitCase > <anon>#8": {
+        "crap": 63.9,
+        "ccn": 17,
+        "coveragePct": 45.45,
+        "file": "lib/v2/test-emitter/scala-scalatest.mjs"
+      },
+      "lib/v2/test-emitter/scala-scalatest.mjs::scalaTypeOf": {
+        "crap": 50.57,
+        "ccn": 14,
+        "coveragePct": 42.86,
+        "file": "lib/v2/test-emitter/scala-scalatest.mjs"
+      },
+      "lib/v2/test-emitter/scala-strict-scalatest.mjs::strictScalaLiteral": {
+        "crap": 47.01,
+        "ccn": 40,
+        "coveragePct": 83.64,
+        "file": "lib/v2/test-emitter/scala-strict-scalatest.mjs"
+      },
+      "lib/v2/test-emitter/witness-materialize.mjs::coerceTypedValue": {
+        "crap": 40.73,
+        "ccn": 40,
+        "coveragePct": 92.31,
+        "file": "lib/v2/test-emitter/witness-materialize.mjs"
+      },
+      "lib/v2/test-emitter/witness-materialize.mjs::evalPostVal": {
+        "crap": 119.75,
+        "ccn": 53,
+        "coveragePct": 71.25,
+        "file": "lib/v2/test-emitter/witness-materialize.mjs"
+      },
+      "lib/v2/test-emitter/witness-materialize.mjs::fillTypedValue": {
+        "crap": 43.2,
+        "ccn": 26,
+        "coveragePct": 70.59,
+        "file": "lib/v2/test-emitter/witness-materialize.mjs"
+      },
+      "lib/v2/test-emitter/witness-materialize.mjs::matchesTypeKind": {
+        "crap": 36.83,
+        "ccn": 20,
+        "coveragePct": 65.22,
+        "file": "lib/v2/test-emitter/witness-materialize.mjs"
+      },
+      "lib/v2/test-emitter/witness-materialize.mjs::materializeApplicationWitness": {
+        "crap": 141.34,
+        "ccn": 139,
+        "coveragePct": 95.05,
+        "file": "lib/v2/test-emitter/witness-materialize.mjs"
+      },
+      "lib/v2/test-emitter/witness-materialize.mjs::readWitnessPath": {
+        "crap": 123.18,
+        "ccn": 90,
+        "coveragePct": 84,
+        "file": "lib/v2/test-emitter/witness-materialize.mjs"
+      },
+      "lib/v2/test-emitter/witness-materialize.mjs::synthSequenceElement": {
+        "crap": 106.98,
+        "ccn": 16,
+        "coveragePct": 29.17,
+        "file": "lib/v2/test-emitter/witness-materialize.mjs"
+      },
+      "lib/v2/test-emitter/witness-materialize.mjs::synthValidValue": {
+        "crap": 112.56,
+        "ccn": 24,
+        "coveragePct": 46.43,
+        "file": "lib/v2/test-emitter/witness-materialize.mjs"
+      },
+      "lib/v2/testing-binding.mjs::loadAndValidateTestingBindings": {
+        "crap": 37.23,
+        "ccn": 37,
+        "coveragePct": 94.48,
+        "file": "lib/v2/testing-binding.mjs"
+      },
+      "lib/v2/verify-gate.mjs::candidateMavenRoots": {
+        "crap": 110,
+        "ccn": 10,
+        "coveragePct": 0,
+        "file": "lib/v2/verify-gate.mjs"
+      },
+      "lib/v2/verify-gate.mjs::findScalaTestJarsInRoot": {
+        "crap": 110,
+        "ccn": 10,
+        "coveragePct": 0,
+        "file": "lib/v2/verify-gate.mjs"
+      },
+      "lib/v2/verify-gate.mjs::parseScoverageXml": {
+        "crap": 72.88,
+        "ccn": 41,
+        "coveragePct": 73.33,
+        "file": "lib/v2/verify-gate.mjs"
+      },
+      "lib/v2/verify-gate.mjs::resolveScalaTestClasspath": {
+        "crap": 32.38,
+        "ccn": 16,
+        "coveragePct": 60,
+        "file": "lib/v2/verify-gate.mjs"
+      },
+      "lib/v2/verify-gate.mjs::runSbtScoverage": {
+        "crap": 156,
+        "ccn": 12,
+        "coveragePct": 0,
+        "file": "lib/v2/verify-gate.mjs"
+      },
+      "lib/v2/verify-gate.mjs::runScalaOracleSuite": {
+        "crap": 93.83,
+        "ccn": 32,
+        "coveragePct": 60.77,
+        "file": "lib/v2/verify-gate.mjs"
+      },
+      "lib/v2/verify-gate.mjs::runV2VerifyGate": {
+        "crap": 162.53,
+        "ccn": 160,
+        "coveragePct": 95.38,
+        "file": "lib/v2/verify-gate.mjs"
+      },
+      "lib/v2/view-v2.mjs::buildV2WorkshopView": {
+        "crap": 127.77,
+        "ccn": 126,
+        "coveragePct": 95.19,
+        "file": "lib/v2/view-v2.mjs"
+      },
+      "lib/v2/view-v2.mjs::buildV2WorkshopView > <anon>#8": {
+        "crap": 290.42,
+        "ccn": 174,
+        "coveragePct": 84.33,
+        "file": "lib/v2/view-v2.mjs"
+      },
+      "lib/v2/view-v2.mjs::describeNode": {
+        "crap": 40,
+        "ccn": 40,
+        "coveragePct": 100,
+        "file": "lib/v2/view-v2.mjs"
+      },
+      "lib/workshop/render.mjs::validateView": {
+        "crap": 49,
+        "ccn": 49,
+        "coveragePct": 100,
+        "file": "lib/workshop/render.mjs"
+      }
+    }
+  }
+}

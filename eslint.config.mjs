@@ -80,6 +80,7 @@ export default [
       'lib/layout/**/*.mjs',
       'lib/derivation/value-object-package.mjs',
       'tools/lint.mjs',
+      'tools/crap-gate.mjs',
       'eslint.config.mjs',
     ],
     rules: {
@@ -132,6 +133,7 @@ export default [
   {
     files: [
       'tools/lint.mjs',
+      'tools/crap-gate.mjs',
     ],
     rules: {
       'no-console': 'off',

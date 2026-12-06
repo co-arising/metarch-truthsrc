@@ -37,6 +37,9 @@ jobs:
       - name: Ring 1 — Architectural & ESLint gate
         run: npm run lint
 
+      - name: Ring 1 — Fast complexity ceiling & ratchet gate (CCN <= 20 on new/changed code)
+        run: npm run crap:complexity
+
       - name: Ring 0/1 — Single-source-of-truth contract & skill parity gate
         run: npm run check:contracts
 
@@ -87,8 +90,8 @@ jobs:
           SCALA_CP=$(cs fetch -p org.scalatest:scalatest-funsuite_2.13:3.2.19)
           echo "COARISING_SCALA_CP=$SCALA_CP" >> "$GITHUB_ENV"
 
-      - name: Ring 2 — Run co-arising 2.0 black-box, TCK & Ring 5 probe suite
-        run: npm run test:v2
+      - name: Ring 2 — Run co-arising 2.0 black-box, TCK & Ring 5 probe suite + CRAP/coverage gate
+        run: npm run crap
 
       - name: Ring 2/3 — Starter init-v2 + check-v2 --strict --mutation-gate + Play scaffold invariants
         run: |
