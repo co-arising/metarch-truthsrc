@@ -15,17 +15,17 @@
   "summary": {
     "productFiles": 118,
     "toolingFiles": 8,
-    "totalFunctions": 4647,
+    "totalFunctions": 4784,
     "loadedProductFiles": 118,
     "unloadedProductFiles": [],
-    "linesFound": 54523,
-    "linesHit": 50209,
-    "lineCoveragePct": 92.09,
-    "branchesFound": 16036,
-    "branchesHit": 10978,
-    "branchCoveragePct": 68.46,
-    "functionsOverMaxCcn": 83,
-    "functionsOverMaxCrap": 98
+    "linesFound": 54860,
+    "linesHit": 51165,
+    "lineCoveragePct": 93.26,
+    "branchesFound": 16277,
+    "branchesHit": 11401,
+    "branchCoveragePct": 70.04,
+    "functionsOverMaxCcn": 44,
+    "functionsOverMaxCrap": 60
   },
   "exemptions": {
     "complexity": {
@@ -117,201 +117,6 @@
       "lib/v2/codegen/typescript.mjs::resolveExprType": {
         "ccn": 29,
         "file": "lib/v2/codegen/typescript.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/aggregate-state-api.mjs::emitAggregateStateApi": {
-        "ccn": 33,
-        "file": "lib/v2/targets/scala-play/aggregate-state-api.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/api-auth.mjs::emitV1ApiAuthSuite": {
-        "ccn": 70,
-        "file": "lib/v2/targets/scala-play/api-auth.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/block-c-persistence.mjs::emitV1BlockC": {
-        "ccn": 34,
-        "file": "lib/v2/targets/scala-play/block-c-persistence.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/block-c-persistence.mjs::toConverterTypeInfo": {
-        "ccn": 28,
-        "file": "lib/v2/targets/scala-play/block-c-persistence.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/block-c-persistence.mjs::toProtoFieldSpec": {
-        "ccn": 28,
-        "file": "lib/v2/targets/scala-play/block-c-persistence.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/block-d-bootstrap.mjs::emitV1BlockD": {
-        "ccn": 86,
-        "file": "lib/v2/targets/scala-play/block-d-bootstrap.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/ears-simplify.mjs::renderSimplifiedBool": {
-        "ccn": 44,
-        "file": "lib/v2/targets/scala-play/ears-simplify.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/ears-simplify.mjs::renderValScala": {
-        "ccn": 29,
-        "file": "lib/v2/targets/scala-play/ears-simplify.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/ears-simplify.mjs::resolveExprType": {
-        "ccn": 29,
-        "file": "lib/v2/targets/scala-play/ears-simplify.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/ears-simplify.mjs::simplifyBoolExpr": {
-        "ccn": 44,
-        "file": "lib/v2/targets/scala-play/ears-simplify.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/families/aggregate-bootstrap.mjs::checkInput": {
-        "ccn": 21,
-        "file": "lib/v2/targets/scala-play/families/aggregate-bootstrap.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/families/aggregate-invariant-rules.mjs::checkCommand": {
-        "ccn": 25,
-        "file": "lib/v2/targets/scala-play/families/aggregate-invariant-rules.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/families/aggregate-invariant-rules.mjs::checkInput": {
-        "ccn": 27,
-        "file": "lib/v2/targets/scala-play/families/aggregate-invariant-rules.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/families/aggregate-layer.mjs::checkInput": {
-        "ccn": 34,
-        "file": "lib/v2/targets/scala-play/families/aggregate-layer.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/families/domain-entity.mjs::checkInput": {
-        "ccn": 40,
-        "file": "lib/v2/targets/scala-play/families/domain-entity.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/families/domain-entity.mjs::checkLiteral": {
-        "ccn": 41,
-        "file": "lib/v2/targets/scala-play/families/domain-entity.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/families/event-handler.mjs::checkInput": {
-        "ccn": 32,
-        "file": "lib/v2/targets/scala-play/families/event-handler.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/families/external-event-bridge.mjs::checkInput": {
-        "ccn": 23,
-        "file": "lib/v2/targets/scala-play/families/external-event-bridge.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/families/project-scaffold.mjs::checkInput": {
-        "ccn": 34,
-        "file": "lib/v2/targets/scala-play/families/project-scaffold.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/families/proto-converter.mjs::checkInput": {
-        "ccn": 35,
-        "file": "lib/v2/targets/scala-play/families/proto-converter.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/families/proto-schema.mjs::checkInput": {
-        "ccn": 38,
-        "file": "lib/v2/targets/scala-play/families/proto-schema.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/families/protocol-layer.mjs::checkInput": {
-        "ccn": 34,
-        "file": "lib/v2/targets/scala-play/families/protocol-layer.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/families/serialization-adapter.mjs::checkInput": {
-        "ccn": 50,
-        "file": "lib/v2/targets/scala-play/families/serialization-adapter.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/families/value-object.mjs::checkInput": {
-        "ccn": 29,
-        "file": "lib/v2/targets/scala-play/families/value-object.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/orchestration.mjs::derivePipelineSpecs > <anon> > <anon>": {
-        "ccn": 22,
-        "file": "lib/v2/targets/scala-play/orchestration.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/orchestration.mjs::emitV1OrchestrationSuite": {
-        "ccn": 95,
-        "file": "lib/v2/targets/scala-play/orchestration.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/orchestration.mjs::emitV1OrchestrationSuite > formatProtocolComments": {
-        "ccn": 35,
-        "file": "lib/v2/targets/scala-play/orchestration.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/policy.mjs::collectRulePolicies": {
-        "ccn": 33,
-        "file": "lib/v2/targets/scala-play/policy.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/readside.mjs::emitV1ReadsideSuite": {
-        "ccn": 38,
-        "file": "lib/v2/targets/scala-play/readside.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/readside.mjs::jsDecodeExpr": {
-        "ccn": 21,
-        "file": "lib/v2/targets/scala-play/readside.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/readside.mjs::resolveReadsideEventMappings": {
-        "ccn": 83,
-        "file": "lib/v2/targets/scala-play/readside.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/readside.mjs::rsGetterExpr": {
-        "ccn": 25,
-        "file": "lib/v2/targets/scala-play/readside.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/readside.mjs::sqlBindExpr": {
-        "ccn": 24,
-        "file": "lib/v2/targets/scala-play/readside.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/readside.mjs::sqlColumnType": {
-        "ccn": 26,
-        "file": "lib/v2/targets/scala-play/readside.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/scala-domain.mjs::buildV1FoldAssignmentEntries > buildNestedCopy": {
-        "ccn": 30,
-        "file": "lib/v2/targets/scala-play/scala-domain.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/scala-domain.mjs::deriveV1AggregateRulesInput > <anon>": {
-        "ccn": 22,
-        "file": "lib/v2/targets/scala-play/scala-domain.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/scala-domain.mjs::generate": {
-        "ccn": 55,
-        "file": "lib/v2/targets/scala-play/scala-domain.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/scala-domain.mjs::renderScalaTypedSampleValue": {
-        "ccn": 22,
-        "file": "lib/v2/targets/scala-play/scala-domain.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/scala-domain.mjs::toV1DefaultLiteral": {
-        "ccn": 31,
-        "file": "lib/v2/targets/scala-play/scala-domain.mjs",
         "scope": "full"
       },
       "lib/v2/test-emitter/connector-protocol-tck.mjs::emitExecutableScalaConnectorProtocolTckSpecs": {
@@ -614,28 +419,10 @@
         "coveragePct": 21.43,
         "file": "lib/v2/prd-coverage.mjs"
       },
-      "lib/v2/targets/scala-play/aggregate-state-api.mjs::emitAggregateStateApi": {
-        "crap": 33,
-        "ccn": 33,
-        "coveragePct": 100,
-        "file": "lib/v2/targets/scala-play/aggregate-state-api.mjs"
-      },
-      "lib/v2/targets/scala-play/api-auth.mjs::emitV1ApiAuthSuite": {
-        "crap": 70.01,
-        "ccn": 70,
-        "coveragePct": 98.7,
-        "file": "lib/v2/targets/scala-play/api-auth.mjs"
-      },
       "lib/v2/targets/scala-play/block-c-persistence.mjs::boxSlugForType": {
         "crap": 37.63,
         "ccn": 12,
         "coveragePct": 43.75,
-        "file": "lib/v2/targets/scala-play/block-c-persistence.mjs"
-      },
-      "lib/v2/targets/scala-play/block-c-persistence.mjs::emitV1BlockC": {
-        "crap": 34,
-        "ccn": 34,
-        "coveragePct": 100,
         "file": "lib/v2/targets/scala-play/block-c-persistence.mjs"
       },
       "lib/v2/targets/scala-play/block-c-persistence.mjs::renderConverterFieldDecode": {
@@ -656,54 +443,6 @@
         "coveragePct": 43.75,
         "file": "lib/v2/targets/scala-play/block-c-persistence.mjs"
       },
-      "lib/v2/targets/scala-play/block-c-persistence.mjs::toConverterTypeInfo": {
-        "crap": 64.12,
-        "ccn": 28,
-        "coveragePct": 64.15,
-        "file": "lib/v2/targets/scala-play/block-c-persistence.mjs"
-      },
-      "lib/v2/targets/scala-play/block-c-persistence.mjs::toProtoFieldSpec": {
-        "crap": 64.58,
-        "ccn": 28,
-        "coveragePct": 64,
-        "file": "lib/v2/targets/scala-play/block-c-persistence.mjs"
-      },
-      "lib/v2/targets/scala-play/block-d-bootstrap.mjs::emitV1BlockD": {
-        "crap": 86,
-        "ccn": 86,
-        "coveragePct": 100,
-        "file": "lib/v2/targets/scala-play/block-d-bootstrap.mjs"
-      },
-      "lib/v2/targets/scala-play/ears-simplify.mjs::renderSimplifiedBool": {
-        "crap": 44.13,
-        "ccn": 44,
-        "coveragePct": 95.89,
-        "file": "lib/v2/targets/scala-play/ears-simplify.mjs"
-      },
-      "lib/v2/targets/scala-play/ears-simplify.mjs::renderValScala": {
-        "crap": 47.03,
-        "ccn": 29,
-        "coveragePct": 72.22,
-        "file": "lib/v2/targets/scala-play/ears-simplify.mjs"
-      },
-      "lib/v2/targets/scala-play/ears-simplify.mjs::resolveExprType": {
-        "crap": 44.95,
-        "ccn": 29,
-        "coveragePct": 73.33,
-        "file": "lib/v2/targets/scala-play/ears-simplify.mjs"
-      },
-      "lib/v2/targets/scala-play/ears-simplify.mjs::simplifyBoolExpr": {
-        "crap": 44.04,
-        "ccn": 44,
-        "coveragePct": 97.18,
-        "file": "lib/v2/targets/scala-play/ears-simplify.mjs"
-      },
-      "lib/v2/targets/scala-play/families/aggregate-bootstrap.mjs::runNegatives": {
-        "crap": 35.66,
-        "ccn": 6,
-        "coveragePct": 6.25,
-        "file": "lib/v2/targets/scala-play/families/aggregate-bootstrap.mjs"
-      },
       "lib/v2/targets/scala-play/families/aggregate-invariant-rules.mjs::collectHosts": {
         "crap": 48.47,
         "ccn": 10,
@@ -722,95 +461,11 @@
         "coveragePct": 0,
         "file": "lib/v2/targets/scala-play/families/aggregate-invariant-rules.mjs"
       },
-      "lib/v2/targets/scala-play/families/aggregate-layer.mjs::checkInput": {
-        "crap": 34.01,
-        "ccn": 34,
-        "coveragePct": 97.78,
-        "file": "lib/v2/targets/scala-play/families/aggregate-layer.mjs"
-      },
-      "lib/v2/targets/scala-play/families/aggregate-layer.mjs::checkTypeTree": {
-        "crap": 35.97,
-        "ccn": 11,
-        "coveragePct": 40.91,
-        "file": "lib/v2/targets/scala-play/families/aggregate-layer.mjs"
-      },
-      "lib/v2/targets/scala-play/families/aggregate-layer.mjs::runNegatives": {
-        "crap": 72,
-        "ccn": 8,
-        "coveragePct": 0,
-        "file": "lib/v2/targets/scala-play/families/aggregate-layer.mjs"
-      },
-      "lib/v2/targets/scala-play/families/domain-entity.mjs::checkInput": {
-        "crap": 40.01,
-        "ccn": 40,
-        "coveragePct": 98.18,
-        "file": "lib/v2/targets/scala-play/families/domain-entity.mjs"
-      },
-      "lib/v2/targets/scala-play/families/domain-entity.mjs::checkLiteral": {
-        "crap": 61.66,
-        "ccn": 41,
-        "coveragePct": 76.92,
-        "file": "lib/v2/targets/scala-play/families/domain-entity.mjs"
-      },
-      "lib/v2/targets/scala-play/families/event-handler.mjs::checkInput": {
-        "crap": 32.01,
-        "ccn": 32,
-        "coveragePct": 97.67,
-        "file": "lib/v2/targets/scala-play/families/event-handler.mjs"
-      },
-      "lib/v2/targets/scala-play/families/external-event-bridge.mjs::runNegatives": {
-        "crap": 95.03,
-        "ccn": 10,
-        "coveragePct": 5.26,
-        "file": "lib/v2/targets/scala-play/families/external-event-bridge.mjs"
-      },
-      "lib/v2/targets/scala-play/families/project-scaffold.mjs::checkInput": {
-        "crap": 34,
-        "ccn": 34,
-        "coveragePct": 100,
-        "file": "lib/v2/targets/scala-play/families/project-scaffold.mjs"
-      },
-      "lib/v2/targets/scala-play/families/proto-converter.mjs::checkInput": {
-        "crap": 35,
-        "ccn": 35,
-        "coveragePct": 100,
-        "file": "lib/v2/targets/scala-play/families/proto-converter.mjs"
-      },
-      "lib/v2/targets/scala-play/families/proto-schema.mjs::checkInput": {
-        "crap": 39.53,
-        "ccn": 38,
-        "coveragePct": 89.8,
-        "file": "lib/v2/targets/scala-play/families/proto-schema.mjs"
-      },
-      "lib/v2/targets/scala-play/families/protocol-layer.mjs::checkInput": {
-        "crap": 44.45,
-        "ccn": 34,
-        "coveragePct": 79.17,
-        "file": "lib/v2/targets/scala-play/families/protocol-layer.mjs"
-      },
-      "lib/v2/targets/scala-play/families/protocol-layer.mjs::runNegatives": {
-        "crap": 72,
-        "ccn": 8,
-        "coveragePct": 0,
-        "file": "lib/v2/targets/scala-play/families/protocol-layer.mjs"
-      },
       "lib/v2/targets/scala-play/families/protocol-layer.mjs::usesOwnValues": {
         "crap": 42,
         "ccn": 6,
         "coveragePct": 0,
         "file": "lib/v2/targets/scala-play/families/protocol-layer.mjs"
-      },
-      "lib/v2/targets/scala-play/families/serialization-adapter.mjs::checkInput": {
-        "crap": 50.01,
-        "ccn": 50,
-        "coveragePct": 98.39,
-        "file": "lib/v2/targets/scala-play/families/serialization-adapter.mjs"
-      },
-      "lib/v2/targets/scala-play/families/value-object.mjs::checkInput": {
-        "crap": 30.5,
-        "ccn": 29,
-        "coveragePct": 87.88,
-        "file": "lib/v2/targets/scala-play/families/value-object.mjs"
       },
       "lib/v2/targets/scala-play/families/value-object.mjs::checkTypeTree": {
         "crap": 49.35,
@@ -819,46 +474,10 @@
         "file": "lib/v2/targets/scala-play/families/value-object.mjs"
       },
       "lib/v2/targets/scala-play/families/value-object.mjs::collectCrossImports": {
-        "crap": 83.45,
+        "crap": 51.01,
         "ccn": 12,
-        "coveragePct": 20.83,
+        "coveragePct": 35.29,
         "file": "lib/v2/targets/scala-play/families/value-object.mjs"
-      },
-      "lib/v2/targets/scala-play/orchestration.mjs::emitV1OrchestrationSuite": {
-        "crap": 95.01,
-        "ccn": 95,
-        "coveragePct": 98.98,
-        "file": "lib/v2/targets/scala-play/orchestration.mjs"
-      },
-      "lib/v2/targets/scala-play/orchestration.mjs::emitV1OrchestrationSuite > formatProtocolComments": {
-        "crap": 35.12,
-        "ccn": 35,
-        "coveragePct": 95.35,
-        "file": "lib/v2/targets/scala-play/orchestration.mjs"
-      },
-      "lib/v2/targets/scala-play/policy.mjs::collectRulePolicies": {
-        "crap": 33.02,
-        "ccn": 33,
-        "coveragePct": 97.37,
-        "file": "lib/v2/targets/scala-play/policy.mjs"
-      },
-      "lib/v2/targets/scala-play/readside.mjs::emitV1ReadsideSuite": {
-        "crap": 38.01,
-        "ccn": 38,
-        "coveragePct": 97.96,
-        "file": "lib/v2/targets/scala-play/readside.mjs"
-      },
-      "lib/v2/targets/scala-play/readside.mjs::jsDecodeExpr": {
-        "crap": 93.73,
-        "ccn": 21,
-        "coveragePct": 45.16,
-        "file": "lib/v2/targets/scala-play/readside.mjs"
-      },
-      "lib/v2/targets/scala-play/readside.mjs::jsEncodeExpr": {
-        "crap": 43.5,
-        "ccn": 18,
-        "coveragePct": 57.14,
-        "file": "lib/v2/targets/scala-play/readside.mjs"
       },
       "lib/v2/targets/scala-play/readside.mjs::literalDefaultScalaExpr": {
         "crap": 50.93,
@@ -866,46 +485,10 @@
         "coveragePct": 53.33,
         "file": "lib/v2/targets/scala-play/readside.mjs"
       },
-      "lib/v2/targets/scala-play/readside.mjs::resolveReadsideEventMappings": {
-        "crap": 83,
-        "ccn": 83,
-        "coveragePct": 99.11,
-        "file": "lib/v2/targets/scala-play/readside.mjs"
-      },
-      "lib/v2/targets/scala-play/readside.mjs::rsGetterExpr": {
-        "crap": 72.04,
-        "ccn": 25,
-        "coveragePct": 57.78,
-        "file": "lib/v2/targets/scala-play/readside.mjs"
-      },
-      "lib/v2/targets/scala-play/readside.mjs::sqlBindExpr": {
-        "crap": 41.22,
-        "ccn": 24,
-        "coveragePct": 68.97,
-        "file": "lib/v2/targets/scala-play/readside.mjs"
-      },
-      "lib/v2/targets/scala-play/readside.mjs::sqlColumnType": {
-        "crap": 75.85,
-        "ccn": 26,
-        "coveragePct": 58.06,
-        "file": "lib/v2/targets/scala-play/readside.mjs"
-      },
       "lib/v2/targets/scala-play/scala-domain.mjs::buildV1EventSlotProducer": {
         "crap": 53.56,
         "ccn": 11,
         "coveragePct": 29.41,
-        "file": "lib/v2/targets/scala-play/scala-domain.mjs"
-      },
-      "lib/v2/targets/scala-play/scala-domain.mjs::buildV1FoldAssignmentEntries > buildNestedCopy": {
-        "crap": 44.06,
-        "ccn": 30,
-        "coveragePct": 75,
-        "file": "lib/v2/targets/scala-play/scala-domain.mjs"
-      },
-      "lib/v2/targets/scala-play/scala-domain.mjs::generate": {
-        "crap": 55.59,
-        "ccn": 55,
-        "coveragePct": 94.19,
         "file": "lib/v2/targets/scala-play/scala-domain.mjs"
       },
       "lib/v2/targets/scala-play/scala-domain.mjs::inferHostArgScalaType": {
@@ -918,12 +501,6 @@
         "crap": 47.16,
         "ccn": 12,
         "coveragePct": 37.5,
-        "file": "lib/v2/targets/scala-play/scala-domain.mjs"
-      },
-      "lib/v2/targets/scala-play/scala-domain.mjs::toV1DefaultLiteral": {
-        "crap": 41.55,
-        "ccn": 31,
-        "coveragePct": 77.78,
         "file": "lib/v2/targets/scala-play/scala-domain.mjs"
       },
       "lib/v2/test-emitter/connector-protocol-tck.mjs::emitHttpPredicateTests": {

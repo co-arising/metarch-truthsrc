@@ -374,9 +374,7 @@ function emitFrameworkLayersForV2(canonicalV2, ctx) {
   writtenMap.set(hwBindingsRel, writeArtifact(root, hwBindingsRel, renderStarterHandwrittenBindings(packageName), { overwrite: overwriteCloze }));
 }
 
-function prunePreviousManifestArtifacts(root, prevManifest, currentScaffoldPaths, currentHandwrittenPaths, packageName) {
-  const prunedHandwrittenFiles = [];
-  const staleHandwrittenFiles = [];
+function pruneStaleScaffoldFiles(root, prevManifest, currentScaffoldPaths) {
   for (const oldRel of prevManifest.scaffoldPaths ?? []) {
     if (typeof oldRel !== 'string' || !oldRel.startsWith('generated-scaffold/') || currentScaffoldPaths.has(oldRel)) continue;
     const staleAbs = join(root, oldRel);
@@ -385,6 +383,11 @@ function prunePreviousManifestArtifacts(root, prevManifest, currentScaffoldPaths
       pruneEmptyAncestors(dirname(staleAbs), join(root, 'generated-scaffold'));
     }
   }
+}
+
+function pruneStaleHandwrittenFiles(root, prevManifest, currentHandwrittenPaths) {
+  const prunedHandwrittenFiles = [];
+  const staleHandwrittenFiles = [];
   for (const [oldHwRel, starterSha] of Object.entries(prevManifest.starterHandwrittenHashes ?? {})) {
     if (typeof oldHwRel !== 'string' || !oldHwRel.startsWith('handwritten/') || currentHandwrittenPaths.has(oldHwRel)) continue;
     const oldHwAbs = join(root, oldHwRel);
@@ -402,6 +405,12 @@ function prunePreviousManifestArtifacts(root, prevManifest, currentScaffoldPaths
       });
     }
   }
+  return { prunedHandwrittenFiles, staleHandwrittenFiles };
+}
+
+function prunePreviousManifestArtifacts(root, prevManifest, currentScaffoldPaths, currentHandwrittenPaths, packageName) {
+  pruneStaleScaffoldFiles(root, prevManifest, currentScaffoldPaths);
+  const { prunedHandwrittenFiles, staleHandwrittenFiles } = pruneStaleHandwrittenFiles(root, prevManifest, currentHandwrittenPaths);
   if (prevManifest.packageName && prevManifest.packageName !== packageName) {
     const staleManagedProtoDir = join(root, 'generated-scaffold', 'target', 'scala-2.13', 'src_managed', 'main', prevManifest.packageName.split('.').join('/'), 'infrastructure', 'proto');
     if (existsSync(staleManagedProtoDir)) rmSync(staleManagedProtoDir, { recursive: true, force: true });
