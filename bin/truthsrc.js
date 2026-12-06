@@ -88,6 +88,8 @@ Requires Node >=${MIN_NODE_VERSION}. Start with: truthsrc init-v2 my-service --t
   truthsrc scorecard-v2 [--root <dir>] [--canonical <file>] [--verify <file>] [--scoverage <xml>] [--junit-dir <dir>]
                         [--drift <file>] [--require-evidence] [--allow-unverified-externs] [--out-json <file>] [--out-md <file>] [--format human|json]
                                                            compute and gate the 5 executive quality-control & release-readiness KPIs + PR evidence pack
+  truthsrc completeness-v2 (--canonical <file> | --root <dir>) [--out-json <file>] [--out-md <file>] [--format human|json]
+                                                           read-only Layer 1 completeness report across commands, events, state fields, stories, readModels, waivers & debt (exit 0)
   truthsrc mock-externs-v2 [--root <dir>] [--canonical <file>] [--fixtures <dir>] [--validate-drift]
                            [--host <ip>] [--port <n>] [--fault none|http-500|malformed|unknown-code]
                                                            standalone mock externs HTTP server & independent counterparty fixture drift validator
@@ -310,6 +312,14 @@ switch (cmd) {
       const result = scorecardV2Cli(process.argv.slice(3));
       console.log(result.format === 'human' ? renderQualityScorecardMarkdown(result) : JSON.stringify(result, null, 2));
       if (!result.passed) process.exitCode = 2;
+    } catch (error) { die(`[FAIL] ${error.message}`); }
+    break;
+  }
+  case 'completeness-v2': {
+    try {
+      const { completenessV2Cli, renderCompletenessHumanV2 } = await import('../lib/v2/cli.mjs');
+      const result = completenessV2Cli(process.argv.slice(3));
+      console.log(result.format === 'human' ? renderCompletenessHumanV2(result) : JSON.stringify(result, null, 2));
     } catch (error) { die(`[FAIL] ${error.message}`); }
     break;
   }
