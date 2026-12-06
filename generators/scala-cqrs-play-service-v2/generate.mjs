@@ -105,22 +105,26 @@ function dedupStructuralChecked(canonicals, getter, kind, keyFn) {
   return out;
 }
 
-/**
- * Merge multiple subdomain canonical-v2.json documents assigned to a single Bounded Context
- * into one unified canonical model, deriving cross-BC external integrations from domainMap.
- */
-export function mergeCanonicalsForBc(canonicals, { bcName, domainMap = null } = {}) {
-  if (!Array.isArray(canonicals) || canonicals.length === 0) {
-    throw new Error('BC_MERGE_EMPTY: mergeCanonicalsForBc requires at least one canonical-v2 document');
-  }
-  const first = canonicals[0];
-  const system = domainMap?.system || first.system || 'app';
-  const context = bcName || first.context || first.subdomain || 'core';
-  const memberSubdomains = new Set(
-    canonicals.map(c => c.subdomain || c.context).filter(Boolean),
-  );
+function extractRelationEvents(rel, upstream) {
+  const defaultTargetAgg = rel.downstreamTarget ? String(rel.downstreamTarget).split('.')[0] : rel.targetAggregate;
+  let rawEvents = rel.events ?? [];
+  if (!rel.events && rel.upstreamEvent) rawEvents = [rel.upstreamEvent];
+  else if (!rel.events && rel.event) rawEvents = [rel.event];
+  return rawEvents.map(ev => {
+    const rawEvName = typeof ev === 'string' ? ev : ev.name;
+    const evName = String(rawEvName).includes('.') ? String(rawEvName).split('.').pop() : String(rawEvName);
+    const targetAgg = typeof ev === 'object' ? (ev.targetAggregate || defaultTargetAgg) : defaultTargetAgg;
+    return {
+      id: (rel.id || `${upstream}-${evName}`).toLowerCase().replace(/[^a-z0-9_-]+/gu, '-'),
+      fromContext: upstream,
+      event: evName,
+      targetAggregate: targetAgg,
+      pattern: rel.pattern || 'ACL',
+    };
+  });
+}
 
-  // Derive cross-BC inbound external integrations for #46 external-event-bridge
+function deriveCrossBcExternalIntegrations(domainMap, context, memberSubdomains) {
   const externalIntegrations = [];
   const rawIntegrations = domainMap?.integrations ?? domainMap?.contextMap ?? [];
   for (const rel of rawIntegrations) {
@@ -129,59 +133,40 @@ export function mergeCanonicalsForBc(canonicals, { bcName, domainMap = null } = 
     if (!downstream || !upstream) continue;
     const targetsThisBc = downstream === context || memberSubdomains.has(downstream);
     const fromOutsideThisBc = upstream !== context && !memberSubdomains.has(upstream);
-    if (targetsThisBc && fromOutsideThisBc) {
-      const defaultTargetAgg = rel.downstreamTarget ? String(rel.downstreamTarget).split('.')[0] : rel.targetAggregate;
-      const rawEvents = rel.events ?? (rel.upstreamEvent ? [rel.upstreamEvent] : (rel.event ? [rel.event] : []));
-      for (const ev of rawEvents) {
-        const rawEvName = typeof ev === 'string' ? ev : ev.name;
-        const evName = String(rawEvName).includes('.') ? String(rawEvName).split('.').pop() : String(rawEvName);
-        const targetAgg = typeof ev === 'object' ? (ev.targetAggregate || defaultTargetAgg) : defaultTargetAgg;
-        externalIntegrations.push({
-          id: (rel.id || `${upstream}-${evName}`).toLowerCase().replace(/[^a-z0-9_-]+/gu, '-'),
-          fromContext: upstream,
-          event: evName,
-          targetAggregate: targetAgg,
-          pattern: rel.pattern || 'ACL',
-        });
-      }
-    }
+    if (!targetsThisBc || !fromOutsideThisBc) continue;
+    externalIntegrations.push(...extractRelationEvents(rel, upstream));
   }
+  return externalIntegrations;
+}
 
-  // A4-01 fix: enforce structural conflict checks across ALL merged collections (behaviors, clozeSlots, sagas, effects, eventFolds, etc.)
-  const behaviors = dedupStructuralChecked(canonicals, c => c.behaviors, 'behavior', b => `${b.kind}:${b.target}`);
-  const clozeSlots = dedupStructuralChecked(canonicals, c => c.clozeSlots, 'clozeSlot', s => s.slotId || s.target);
-  const eventFolds = dedupStructuralChecked(canonicals, c => c.eventFolds, 'eventFold', f => `${f.aggregate}:${f.event}`);
-  const deterministicCount = behaviors.filter(b => b.theory?.codegenChannel === 'deterministic').length;
-  const clozeCount = behaviors.length - deterministicCount;
-  const firstSolver = canonicals.find(c => c.verificationSummary?.solver)?.verificationSummary?.solver || 'z3';
-
-  // A4-02 fix: preserve & merge top-level testing (strictest thresholds), readside, and lineage across subdomains
+function mergeBcTestingConfig(canonicals) {
   const testingCandidates = canonicals.map(c => c.testing).filter(Boolean);
-  let mergedTesting = null;
-  if (testingCandidates.length > 0) {
-    const maxOpt = vals => {
-      const nums = vals.filter(v => typeof v === 'number' && Number.isFinite(v));
-      return nums.length > 0 ? Math.max(...nums) : null;
-    };
-    const domainLayers = testingCandidates.map(t => t.layers?.domain).filter(Boolean);
-    const minLineCoverage = maxOpt(domainLayers.map(d => d.minLineCoverage));
-    const minBranchCoverage = maxOpt(domainLayers.map(d => d.minBranchCoverage));
-    const mutationGate = domainLayers.some(d => d.mutationGate === true);
-    mergedTesting = {
-      ...testingCandidates[0],
-      layers: {
-        ...(testingCandidates[0].layers ?? {}),
-        ...(domainLayers.length > 0 ? {
-          domain: {
-            ...domainLayers[0],
-            ...(minLineCoverage !== null ? { minLineCoverage } : {}),
-            ...(minBranchCoverage !== null ? { minBranchCoverage } : {}),
-            ...(mutationGate ? { mutationGate: true } : {}),
-          },
-        } : {}),
-      },
-    };
-  }
+  if (testingCandidates.length === 0) return null;
+  const maxOpt = vals => {
+    const nums = vals.filter(v => typeof v === 'number' && Number.isFinite(v));
+    return nums.length > 0 ? Math.max(...nums) : null;
+  };
+  const domainLayers = testingCandidates.map(t => t.layers?.domain).filter(Boolean);
+  const minLineCoverage = maxOpt(domainLayers.map(d => d.minLineCoverage));
+  const minBranchCoverage = maxOpt(domainLayers.map(d => d.minBranchCoverage));
+  const mutationGate = domainLayers.some(d => d.mutationGate === true);
+  return {
+    ...testingCandidates[0],
+    layers: {
+      ...(testingCandidates[0].layers ?? {}),
+      ...(domainLayers.length > 0 ? {
+        domain: {
+          ...domainLayers[0],
+          ...(minLineCoverage !== null ? { minLineCoverage } : {}),
+          ...(minBranchCoverage !== null ? { minBranchCoverage } : {}),
+          ...(mutationGate ? { mutationGate: true } : {}),
+        },
+      } : {}),
+    },
+  };
+}
+
+function mergeBcReadsideAndLineage(canonicals) {
   const readsideCandidates = canonicals.map(c => c.readside).filter(Boolean);
   const mergedReadside = readsideCandidates.length > 0
     ? {
@@ -212,7 +197,10 @@ export function mergeCanonicalsForBc(canonicals, { bcName, domainMap = null } = 
         ),
       }
     : null;
+  return { mergedReadside, mergedLineage };
+}
 
+function mergeBcStructures(canonicals, context) {
   const writeAuthorities = [...new Set(canonicals.map(c => c.structures?.writeAuthority).filter(Boolean))];
   if (writeAuthorities.length > 1) {
     throw new Error(`BC_MERGE_CONFLICT: bounded context "${context}" cannot mix writeAuthority values: ${writeAuthorities.join(', ')}`);
@@ -221,8 +209,47 @@ export function mergeCanonicalsForBc(canonicals, { bcName, domainMap = null } = 
   if (outboxTopics.length > 1) {
     throw new Error(`BC_MERGE_CONFLICT: bounded context "${context}" cannot mix outboxTopic values: ${outboxTopics.join(', ')}`);
   }
-  const mergedWriteAuthority = writeAuthorities[0] || null;
-  const mergedOutboxTopic = outboxTopics[0] || null;
+  return {
+    ...(writeAuthorities[0] ? { writeAuthority: writeAuthorities[0] } : {}),
+    ...(outboxTopics[0] ? { outboxTopic: outboxTopics[0] } : {}),
+    roles: dedupStructuralChecked(canonicals, c => c.structures?.roles, 'role', x => (typeof x === 'string' ? x : x.name)),
+    exactTypes: dedupStructuralChecked(canonicals, c => c.structures?.exactTypes, 'exactType', x => x.name),
+    valueObjects: dedupStructuralChecked(canonicals, c => c.structures?.valueObjects, 'valueObject', x => x.name),
+    readModels: dedupStructuralChecked(canonicals, c => c.structures?.readModels, 'readModel', x => x.name),
+    ports: dedupStructuralChecked(canonicals, c => c.structures?.ports, 'port', x => x.name),
+    externContracts: dedupStructuralChecked(canonicals, c => c.structures?.externContracts, 'externContract', x => `${x.ownerPort || ''}:${x.name}`),
+    aggregates: dedupStructuralChecked(canonicals, c => c.structures?.aggregates, 'aggregate', x => x.name),
+    stories: dedupStructuralChecked(canonicals, c => c.structures?.stories, 'story', x => x.name),
+    useCases: dedupStructuralChecked(canonicals, c => c.structures?.useCases, 'useCase', x => x.id || x.name),
+    journeys: dedupStructuralChecked(canonicals, c => c.structures?.journeys, 'journey', x => x.id || x.name),
+    compliance: dedupStructuralChecked(canonicals, c => c.structures?.compliance, 'compliance', x => x.id || x.name),
+    pipelines: dedupStructuralChecked(canonicals, c => c.structures?.pipelines ?? c.pipelines, 'pipeline', x => x.id || x.name),
+    sagas: dedupStructuralChecked(canonicals, c => c.structures?.sagas ?? c.sagas, 'saga', x => x.name),
+    effects: dedupStructuralChecked(canonicals, c => c.structures?.effects ?? c.effects, 'effect', x => x.name),
+  };
+}
+
+/**
+ * Merge multiple subdomain canonical-v2.json documents assigned to a single Bounded Context
+ * into one unified canonical model, deriving cross-BC external integrations from domainMap.
+ */
+export function mergeCanonicalsForBc(canonicals, { bcName, domainMap = null } = {}) {
+  if (!Array.isArray(canonicals) || canonicals.length === 0) {
+    throw new Error('BC_MERGE_EMPTY: mergeCanonicalsForBc requires at least one canonical-v2 document');
+  }
+  const first = canonicals[0];
+  const system = domainMap?.system || first.system || 'app';
+  const context = bcName || first.context || first.subdomain || 'core';
+  const memberSubdomains = new Set(canonicals.map(c => c.subdomain || c.context).filter(Boolean));
+  const externalIntegrations = deriveCrossBcExternalIntegrations(domainMap, context, memberSubdomains);
+
+  const behaviors = dedupStructuralChecked(canonicals, c => c.behaviors, 'behavior', b => `${b.kind}:${b.target}`);
+  const clozeSlots = dedupStructuralChecked(canonicals, c => c.clozeSlots, 'clozeSlot', s => s.slotId || s.target);
+  const eventFolds = dedupStructuralChecked(canonicals, c => c.eventFolds, 'eventFold', f => `${f.aggregate}:${f.event}`);
+  const deterministicCount = behaviors.filter(b => b.theory?.codegenChannel === 'deterministic').length;
+  const firstSolver = canonicals.find(c => c.verificationSummary?.solver)?.verificationSummary?.solver || 'z3';
+  const mergedTesting = mergeBcTestingConfig(canonicals);
+  const { mergedReadside, mergedLineage } = mergeBcReadsideAndLineage(canonicals);
 
   const merged = {
     schemaVersion: first.schemaVersion || 'co-arising.canonical/v2',
@@ -230,32 +257,8 @@ export function mergeCanonicalsForBc(canonicals, { bcName, domainMap = null } = 
     context,
     boundedContext: context,
     packagedSubdomains: [...memberSubdomains],
-    canonicalSha256: createHash('sha256')
-      .update(canonicals.map(c => c.canonicalSha256 || '').join(':'))
-      .digest('hex'),
-    structures: {
-      ...(mergedWriteAuthority ? { writeAuthority: mergedWriteAuthority } : {}),
-      ...(mergedOutboxTopic ? { outboxTopic: mergedOutboxTopic } : {}),
-      roles: dedupStructuralChecked(
-        canonicals,
-        c => c.structures?.roles,
-        'role',
-        x => (typeof x === 'string' ? x : x.name),
-      ),
-      exactTypes: dedupStructuralChecked(canonicals, c => c.structures?.exactTypes, 'exactType', x => x.name),
-      valueObjects: dedupStructuralChecked(canonicals, c => c.structures?.valueObjects, 'valueObject', x => x.name),
-      readModels: dedupStructuralChecked(canonicals, c => c.structures?.readModels, 'readModel', x => x.name),
-      ports: dedupStructuralChecked(canonicals, c => c.structures?.ports, 'port', x => x.name),
-      externContracts: dedupStructuralChecked(canonicals, c => c.structures?.externContracts, 'externContract', x => `${x.ownerPort || ''}:${x.name}`),
-      aggregates: dedupStructuralChecked(canonicals, c => c.structures?.aggregates, 'aggregate', x => x.name),
-      stories: dedupStructuralChecked(canonicals, c => c.structures?.stories, 'story', x => x.name),
-      useCases: dedupStructuralChecked(canonicals, c => c.structures?.useCases, 'useCase', x => x.id || x.name),
-      journeys: dedupStructuralChecked(canonicals, c => c.structures?.journeys, 'journey', x => x.id || x.name),
-      compliance: dedupStructuralChecked(canonicals, c => c.structures?.compliance, 'compliance', x => x.id || x.name),
-      pipelines: dedupStructuralChecked(canonicals, c => c.structures?.pipelines ?? c.pipelines, 'pipeline', x => x.id || x.name),
-      sagas: dedupStructuralChecked(canonicals, c => c.structures?.sagas ?? c.sagas, 'saga', x => x.name),
-      effects: dedupStructuralChecked(canonicals, c => c.structures?.effects ?? c.effects, 'effect', x => x.name),
-    },
+    canonicalSha256: createHash('sha256').update(canonicals.map(c => c.canonicalSha256 || '').join(':')).digest('hex'),
+    structures: mergeBcStructures(canonicals, context),
     behaviors,
     eventFolds,
     clozeSlots,
@@ -267,7 +270,7 @@ export function mergeCanonicalsForBc(canonicals, { bcName, domainMap = null } = 
       passed: true,
       behaviorCount: behaviors.length,
       deterministicCount,
-      clozeCount,
+      clozeCount: behaviors.length - deterministicCount,
     },
   };
 
@@ -288,6 +291,202 @@ function pruneEmptyAncestors(startDir, stopDir) {
   }
 }
 
+function writeStampedMap(root, fileMap, sha, writtenMap, { skipExistingComputations = false } = {}) {
+  for (const [rawPath, content] of Object.entries(fileMap ?? {})) {
+    const relPath = mapV1PathToV2Scaffold(rawPath);
+    if (skipExistingComputations && relPath.endsWith('Computations.scala') && writtenMap.has(relPath)) continue;
+    writtenMap.set(relPath, writeArtifact(root, relPath, stampGeneratedHeader(relPath, content, sha), { overwrite: true }));
+  }
+}
+
+function renderStarterHandwrittenBindings(packageName) {
+  return [
+    `// Handwritten DI bindings isolation zone for ${packageName}.`,
+    '// BootstrapModule automatically loads this module via installOptionalModule.',
+    '// GeneratedBindingsModule provides default bindings for Computations (L2 -> *Impl, L1-only -> Noop), ReadSide/ProjectionModule, ToolGates, Effects, *Impl handlers, and SagaCoordinatorBootstrap.',
+    '// Override or add custom infrastructure / DomainService bindings below; truthsrc generate-v2 will never overwrite this file.',
+    `package ${packageName}.modules`,
+    '',
+    'import com.google.inject.AbstractModule',
+    '',
+    'final class HandwrittenBindingsModule extends AbstractModule {',
+    '  override def configure(): Unit = {',
+    '    install(new GeneratedBindingsModule())',
+    '  }',
+    '}',
+    '',
+  ].join('\n');
+}
+
+function emitFrameworkLayersForV2(canonicalV2, ctx) {
+  const { root, sha, packageName, runtimeProfile, externalIntegrations, overwriteCloze, blockARes, writtenMap, allFamilies, syncedHandwrittenMethods, handwrittenDrift, generatorDiagnostics } = ctx;
+  const orchestration = emitV1OrchestrationSuite(canonicalV2, { packageName, runtimeProfile, externalIntegrations });
+  writeStampedMap(root, orchestration.files, sha, writtenMap);
+  for (const [rawPath, content] of Object.entries(orchestration.handwrittenFiles ?? {})) {
+    const relPath = rawPath.startsWith('app/') ? `handwritten/scala/${rawPath.slice('app/'.length)}` : rawPath;
+    if (writtenMap.has(relPath)) continue;
+    writtenMap.set(relPath, writeArtifact(root, relPath, stampGeneratedHeader(relPath, content, sha), { overwrite: false }));
+  }
+
+  const blockC = emitV1BlockC(canonicalV2, {
+    packageName,
+    runtimeProfile,
+    authorityAggs: orchestration.authorityAggs,
+    externalProducersByAgg: orchestration.externalProducersByAgg,
+  });
+  for (const f of blockC.familiesUsed) allFamilies.add(f);
+  writeStampedMap(root, blockC.files, sha, writtenMap, { skipExistingComputations: true });
+
+  const hwBindingsRel = `handwritten/scala/${packageName.split('.').join('/')}/modules/HandwrittenBindingsModule.scala`;
+  const hwBindingsAbs = join(root, hwBindingsRel);
+  const existingHwBindings = existsSync(hwBindingsAbs) ? readFileSync(hwBindingsAbs, 'utf8') : null;
+  const hwAlreadyInstallsProjection = Boolean(
+    existingHwBindings && /install\s*\(\s*new\s+[A-Za-z0-9_]+ProjectionModule\s*\(\s*\)\s*\)/u.test(existingHwBindings),
+  );
+  if (existingHwBindings && !/\bGeneratedBindingsModule\b/u.test(existingHwBindings)) {
+    handwrittenDrift.push({
+      path: hwBindingsRel,
+      code: 'HANDWRITTEN_BINDINGS_MISSING_GENERATED_MODULE',
+      message: 'existing HandwrittenBindingsModule does not install GeneratedBindingsModule; newly added bindings may not be wired at runtime',
+    });
+  }
+
+  const blockD = emitV1BlockD(canonicalV2, {
+    packageName,
+    runtimeProfile,
+    protoPaths: blockC.protoPaths,
+    orchestration,
+    externalIntegrations,
+    nonEmptyComputationsAggs: new Set(blockARes.nonEmptyComputationsAggs ?? []),
+    installProjectionInGeneratedBindings: !hwAlreadyInstallsProjection,
+  });
+  for (const f of blockD.familiesUsed) allFamilies.add(f);
+  for (const d of blockD.diagnostics ?? []) generatorDiagnostics.push(d);
+  writeStampedMap(root, blockD.files, sha, writtenMap);
+  for (const [hwPath, content] of Object.entries(blockD.handwrittenFiles ?? {})) {
+    const hwRec = writeArtifact(root, hwPath, content, { overwrite: overwriteCloze });
+    if (hwRec.skippedExisting && blockD.handwrittenMethodSpecs?.[hwPath]) {
+      const syncRes = syncMissingScalaMethods(hwRec.absPath, blockD.handwrittenMethodSpecs[hwPath]);
+      if (syncRes.synced) syncedHandwrittenMethods.push({ path: hwPath, addedMethods: syncRes.addedMethods });
+    }
+    writtenMap.set(hwPath, hwRec);
+  }
+  writtenMap.set(hwBindingsRel, writeArtifact(root, hwBindingsRel, renderStarterHandwrittenBindings(packageName), { overwrite: overwriteCloze }));
+}
+
+function prunePreviousManifestArtifacts(root, prevManifest, currentScaffoldPaths, currentHandwrittenPaths, packageName) {
+  const prunedHandwrittenFiles = [];
+  const staleHandwrittenFiles = [];
+  for (const oldRel of prevManifest.scaffoldPaths ?? []) {
+    if (typeof oldRel !== 'string' || !oldRel.startsWith('generated-scaffold/') || currentScaffoldPaths.has(oldRel)) continue;
+    const staleAbs = join(root, oldRel);
+    if (existsSync(staleAbs)) {
+      unlinkSync(staleAbs);
+      pruneEmptyAncestors(dirname(staleAbs), join(root, 'generated-scaffold'));
+    }
+  }
+  for (const [oldHwRel, starterSha] of Object.entries(prevManifest.starterHandwrittenHashes ?? {})) {
+    if (typeof oldHwRel !== 'string' || !oldHwRel.startsWith('handwritten/') || currentHandwrittenPaths.has(oldHwRel)) continue;
+    const oldHwAbs = join(root, oldHwRel);
+    if (!existsSync(oldHwAbs)) continue;
+    const curSha = createHash('sha256').update(readFileSync(oldHwAbs, 'utf8')).digest('hex');
+    if (curSha === starterSha) {
+      unlinkSync(oldHwAbs);
+      pruneEmptyAncestors(dirname(oldHwAbs), join(root, 'handwritten'));
+      prunedHandwrittenFiles.push(oldHwRel);
+    } else {
+      staleHandwrittenFiles.push({
+        path: oldHwRel,
+        code: 'STALE_HANDWRITTEN_FILE',
+        message: `handwritten file "${oldHwRel}" belongs to a removed package or symbol and has local edits; migrate or remove it manually`,
+      });
+    }
+  }
+  if (prevManifest.packageName && prevManifest.packageName !== packageName) {
+    const staleManagedProtoDir = join(root, 'generated-scaffold', 'target', 'scala-2.13', 'src_managed', 'main', prevManifest.packageName.split('.').join('/'), 'infrastructure', 'proto');
+    if (existsSync(staleManagedProtoDir)) rmSync(staleManagedProtoDir, { recursive: true, force: true });
+  }
+  return { prunedHandwrittenFiles, staleHandwrittenFiles };
+}
+
+function updateGeneratedScalaManifest(root, writtenMap, { packageName, emitCommonKernel, commonPkgDir }) {
+  const manifestRel = '.truthsrc/generated-scala-manifest.json';
+  const manifestAbs = join(root, manifestRel);
+  const currentScaffoldPaths = new Set([...writtenMap.keys()].filter(p => p.startsWith('generated-scaffold/')));
+  const currentHandwrittenPaths = new Set([...writtenMap.keys()].filter(p => p.startsWith('handwritten/')));
+  let prunedHandwrittenFiles = [];
+  let staleHandwrittenFiles = [];
+  let prevManifest = null;
+  if (existsSync(manifestAbs)) {
+    try {
+      prevManifest = JSON.parse(readFileSync(manifestAbs, 'utf8'));
+      ({ prunedHandwrittenFiles, staleHandwrittenFiles } = prunePreviousManifestArtifacts(
+        root,
+        prevManifest,
+        currentScaffoldPaths,
+        currentHandwrittenPaths,
+        packageName,
+      ));
+    } catch {
+      // ignore malformed prior manifest
+    }
+  }
+  if (!emitCommonKernel) {
+    for (const staleKernel of ['CommonTypes.scala', 'CborSerializable.scala']) {
+      const staleRel = `generated-scaffold/scala/${commonPkgDir}/${staleKernel}`;
+      if (!currentScaffoldPaths.has(staleRel) && existsSync(join(root, staleRel))) {
+        unlinkSync(join(root, staleRel));
+      }
+    }
+  }
+  const nextStarterHandwrittenHashes = {};
+  for (const hwRel of [...currentHandwrittenPaths].sort()) {
+    const rec = writtenMap.get(hwRel);
+    if (rec && !rec.skippedExisting && rec.sha256) nextStarterHandwrittenHashes[hwRel] = rec.sha256;
+    else if (prevManifest?.starterHandwrittenHashes?.[hwRel]) nextStarterHandwrittenHashes[hwRel] = prevManifest.starterHandwrittenHashes[hwRel];
+  }
+  writeArtifact(
+    root,
+    manifestRel,
+    `${JSON.stringify({ schemaVersion: 'co-arising.generated-scala-manifest/v1', packageName, scaffoldPaths: [...currentScaffoldPaths].sort(), starterHandwrittenHashes: nextStarterHandwrittenHashes }, null, 2)}\n`,
+    { overwrite: true },
+  );
+  return { currentScaffoldPaths, prunedHandwrittenFiles, staleHandwrittenFiles };
+}
+
+function auditOrSyncCoverageManifest(root, canonicalV2, currentScaffoldPaths, syncCoverageManifest) {
+  const coverageManifestRel = 'governance/coverage-manifest.json';
+  const coverageManifestAbs = join(root, coverageManifestRel);
+  if (!existsSync(coverageManifestAbs)) return { coverageManifestDrift: [], coverageManifestSync: null };
+  try {
+    const prevCoverage = JSON.parse(readFileSync(coverageManifestAbs, 'utf8'));
+    const drift = diffStrictScalaCoverage(prevCoverage, currentScaffoldPaths);
+    if (syncCoverageManifest && (drift.uncovered.length > 0 || drift.stale.length > 0)) {
+      const ctxName = canonicalV2.context || canonicalV2.subdomain || 'core';
+      const synced = syncStrictScalaCoverage(prevCoverage, currentScaffoldPaths, ctxName);
+      writeFileSync(coverageManifestAbs, `${JSON.stringify(synced.manifest, null, 2)}\n`, 'utf8');
+      return { coverageManifestDrift: [], coverageManifestSync: { file: coverageManifestRel, added: synced.added, removed: synced.removed } };
+    }
+    return {
+      coverageManifestDrift: [
+        ...drift.uncovered.map(path => ({
+          code: 'V2_UNCOVERED_FILE',
+          path,
+          message: `generated file "${path}" is not registered in ${coverageManifestRel}; re-run generate-v2 with --sync-coverage-manifest (generated entries only) or classify it manually`,
+        })),
+        ...drift.stale.map(path => ({
+          code: 'V2_STALE_MANIFEST_ENTRY',
+          path,
+          message: `${coverageManifestRel} still lists retired generated file "${path}"; re-run generate-v2 with --sync-coverage-manifest or remove the entry`,
+        })),
+      ],
+      coverageManifestSync: null,
+    };
+  } catch {
+    return { coverageManifestDrift: [], coverageManifestSync: null };
+  }
+}
+
 export function generateScalaCqrsPlayServiceV2(canonicalV2, {
   outDir,
   packageName = 'example.v2',
@@ -300,13 +499,10 @@ export function generateScalaCqrsPlayServiceV2(canonicalV2, {
 } = {}) {
   const root = resolve(outDir);
   const sha = canonicalV2.canonicalSha256 || 'unsigned';
-
   const emitCommonKernel = !includeFrameworkLayers && includeCommonKernel;
   const rp = resolveRuntimeProfile({ runtimeProfile });
   const commonPkgDir = rp.commonPackage.split('.').join('/');
 
-  // 1. Block A: 4 core 1.0 domain families (#1,#2,#3,#45 with real eventPostconditions) + Axioms + Application Ports + typed CallerContractSpec + *Impl.scala isolation zones
-  //    When emitting full Play/sbt layers, common-core JAR provides CborSerializable & CommonTypes, so omit duplicate CommonKernel sources.
   const blockARes = scalaStrictCodegenPlugin.generate(canonicalV2, {
     outDir: root,
     packageName,
@@ -315,15 +511,11 @@ export function generateScalaCqrsPlayServiceV2(canonicalV2, {
     includeCommonKernel: emitCommonKernel,
   });
 
-  // Stamp `// @generated by truthsrc scala-cqrs-play-service:2` on all generated-scaffold files from Block A
-  const written = [];
   const writtenMap = new Map();
   for (const rec of blockARes.files) {
     if (rec.path.startsWith('generated-scaffold/') && existsSync(rec.absPath)) {
-      const raw = readFileSync(rec.absPath, 'utf8');
-      const stamped = stampGeneratedHeader(rec.path, raw, sha);
-      const updated = writeArtifact(root, rec.path, stamped, { overwrite: true });
-      writtenMap.set(rec.path, updated);
+      const stamped = stampGeneratedHeader(rec.path, readFileSync(rec.absPath, 'utf8'), sha);
+      writtenMap.set(rec.path, writeArtifact(root, rec.path, stamped, { overwrite: true }));
     } else {
       writtenMap.set(rec.path, rec);
     }
@@ -332,249 +524,27 @@ export function generateScalaCqrsPlayServiceV2(canonicalV2, {
   const allFamilies = new Set(blockARes.familiesUsed ?? []);
   const syncedHandwrittenMethods = [...(blockARes.syncedHandwrittenMethods ?? [])];
   const handwrittenDrift = [];
-  // Generator-time readside findings (non-projectable folds, heuristic eventField propagation); surfaced
-  // in the result so a silently-degraded projection can never go unnoticed again.
   const generatorDiagnostics = [];
 
-  // 2. Block C & D: Pre-derive Orchestration (for ExternalAuthority propagation into Block C),
-  //    then emit Block C + full Block D (ReadSide, auth-core PlayController + HealthController, CommandDsl, conf/routes, Saga/Effect, service-runtime, project-scaffold)
   if (includeFrameworkLayers) {
-    const orchestration = emitV1OrchestrationSuite(canonicalV2, {
-      packageName,
-      runtimeProfile,
-      externalIntegrations,
+    emitFrameworkLayersForV2(canonicalV2, {
+      root, sha, packageName, runtimeProfile, externalIntegrations, overwriteCloze, blockARes,
+      writtenMap, allFamilies, syncedHandwrittenMethods, handwrittenDrift, generatorDiagnostics,
     });
-
-    // GL-11: the orchestration suite's files (saga modules, effect faces, process bootstraps,
-    // all under app/) were previously never written even though Block D's Guice loop emitted
-    // imports for orch.effectPorts — dangling references to non-existent classes.
-    // Write orchestration files (remapped app/ -> scala/) and handwritten skeletons here.
-    for (const [rawPath, content] of Object.entries(orchestration.files ?? {})) {
-      const relPath = mapV1PathToV2Scaffold(rawPath);
-      const stamped = stampGeneratedHeader(relPath, content, sha);
-      writtenMap.set(relPath, writeArtifact(root, relPath, stamped, { overwrite: true }));
-    }
-    for (const [rawPath, content] of Object.entries(orchestration.handwrittenFiles ?? {})) {
-      const relPath = rawPath.startsWith('app/')
-        ? `handwritten/scala/${rawPath.slice('app/'.length)}`
-        : rawPath;
-      if (writtenMap.has(relPath)) continue; // isolation zone: never clobber handwritten impls
-      const stamped = stampGeneratedHeader(relPath, content, sha);
-      writtenMap.set(relPath, writeArtifact(root, relPath, stamped, { overwrite: false }));
-    }
-
-    const blockC = emitV1BlockC(canonicalV2, {
-      packageName,
-      runtimeProfile,
-      authorityAggs: orchestration.authorityAggs,
-      externalProducersByAgg: orchestration.externalProducersByAgg,
-    });
-    for (const f of blockC.familiesUsed) allFamilies.add(f);
-    for (const [rawPath, content] of Object.entries(blockC.files)) {
-      const relPath = mapV1PathToV2Scaffold(rawPath);
-      // Preserve Block A's richer Computations trait (with Noop) if already emitted
-      if (relPath.endsWith('Computations.scala') && writtenMap.has(relPath)) continue;
-      const stamped = stampGeneratedHeader(relPath, content, sha);
-      writtenMap.set(relPath, writeArtifact(root, relPath, stamped, { overwrite: true }));
-    }
-
-    const pkgDir = packageName.split('.').join('/');
-    const hwBindingsRel = `handwritten/scala/${pkgDir}/modules/HandwrittenBindingsModule.scala`;
-    const hwBindingsAbs = join(root, hwBindingsRel);
-    const existingHwBindings = existsSync(hwBindingsAbs) ? readFileSync(hwBindingsAbs, 'utf8') : null;
-    const hwAlreadyInstallsProjection = Boolean(
-      existingHwBindings && /install\s*\(\s*new\s+[A-Za-z0-9_]+ProjectionModule\s*\(\s*\)\s*\)/u.test(existingHwBindings),
-    );
-    if (existingHwBindings && !/\bGeneratedBindingsModule\b/u.test(existingHwBindings)) {
-      handwrittenDrift.push({
-        path: hwBindingsRel,
-        code: 'HANDWRITTEN_BINDINGS_MISSING_GENERATED_MODULE',
-        message: 'existing HandwrittenBindingsModule does not install GeneratedBindingsModule; newly added bindings may not be wired at runtime',
-      });
-    }
-
-    const blockD = emitV1BlockD(canonicalV2, {
-      packageName,
-      runtimeProfile,
-      protoPaths: blockC.protoPaths,
-      orchestration,
-      externalIntegrations,
-      nonEmptyComputationsAggs: new Set(blockARes.nonEmptyComputationsAggs ?? []),
-      installProjectionInGeneratedBindings: !hwAlreadyInstallsProjection,
-    });
-    for (const f of blockD.familiesUsed) allFamilies.add(f);
-    for (const d of blockD.diagnostics ?? []) generatorDiagnostics.push(d);
-    for (const [rawPath, content] of Object.entries(blockD.files)) {
-      const relPath = mapV1PathToV2Scaffold(rawPath);
-      const stamped = stampGeneratedHeader(relPath, content, sha);
-      writtenMap.set(relPath, writeArtifact(root, relPath, stamped, { overwrite: true }));
-    }
-    for (const [hwPath, content] of Object.entries(blockD.handwrittenFiles ?? {})) {
-      const hwRec = writeArtifact(root, hwPath, content, { overwrite: overwriteCloze });
-      if (hwRec.skippedExisting && blockD.handwrittenMethodSpecs?.[hwPath]) {
-        const syncRes = syncMissingScalaMethods(hwRec.absPath, blockD.handwrittenMethodSpecs[hwPath]);
-        if (syncRes.synced) {
-          syncedHandwrittenMethods.push({ path: hwPath, addedMethods: syncRes.addedMethods });
-        }
-      }
-      writtenMap.set(hwPath, hwRec);
-    }
-
-    // Starter handwritten Guice bindings module (never overwritten once created) so
-    // BootstrapModule.installOptionalModule("<pkg>.modules.HandwrittenBindingsModule") wires
-    // GeneratedBindingsModule (which itself installs ProjectionModule when ReadModels exist) out of the box!
-    const hwBindingsContent = [
-      `// Handwritten DI bindings isolation zone for ${packageName}.`,
-      '// BootstrapModule automatically loads this module via installOptionalModule.',
-      '// GeneratedBindingsModule provides default bindings for Computations (L2 -> *Impl, L1-only -> Noop), ReadSide/ProjectionModule, ToolGates, Effects, *Impl handlers, and SagaCoordinatorBootstrap.',
-      '// Override or add custom infrastructure / DomainService bindings below; truthsrc generate-v2 will never overwrite this file.',
-      `package ${packageName}.modules`,
-      '',
-      'import com.google.inject.AbstractModule',
-      '',
-      'final class HandwrittenBindingsModule extends AbstractModule {',
-      '  override def configure(): Unit = {',
-      '    install(new GeneratedBindingsModule())',
-      '  }',
-      '}',
-      '',
-    ].join('\n');
-    writtenMap.set(hwBindingsRel, writeArtifact(root, hwBindingsRel, hwBindingsContent, { overwrite: overwriteCloze }));
   }
 
-  for (const rec of writtenMap.values()) written.push(rec);
-
-  // Prune stale compiler-owned scaffold files and untouched starter handwritten files from previous generations.
-  // Never deletes user-modified handwritten files; instead reports them in staleHandwrittenFiles.
-  const manifestRel = '.truthsrc/generated-scala-manifest.json';
-  const manifestAbs = join(root, manifestRel);
-  const currentScaffoldPaths = new Set(
-    [...writtenMap.keys()].filter(p => p.startsWith('generated-scaffold/')),
-  );
-  const currentHandwrittenPaths = new Set(
-    [...writtenMap.keys()].filter(p => p.startsWith('handwritten/')),
-  );
-  const prunedHandwrittenFiles = [];
-  const staleHandwrittenFiles = [];
-  let prevManifest = null;
-  if (existsSync(manifestAbs)) {
-    try {
-      prevManifest = JSON.parse(readFileSync(manifestAbs, 'utf8'));
-      for (const oldRel of prevManifest.scaffoldPaths ?? []) {
-        if (typeof oldRel === 'string' && oldRel.startsWith('generated-scaffold/') && !currentScaffoldPaths.has(oldRel)) {
-          const staleAbs = join(root, oldRel);
-          if (existsSync(staleAbs)) {
-            unlinkSync(staleAbs);
-            pruneEmptyAncestors(dirname(staleAbs), join(root, 'generated-scaffold'));
-          }
-        }
-      }
-      for (const [oldHwRel, starterSha] of Object.entries(prevManifest.starterHandwrittenHashes ?? {})) {
-        if (typeof oldHwRel !== 'string' || !oldHwRel.startsWith('handwritten/') || currentHandwrittenPaths.has(oldHwRel)) {
-          continue;
-        }
-        const oldHwAbs = join(root, oldHwRel);
-        if (!existsSync(oldHwAbs)) continue;
-        const curSha = createHash('sha256').update(readFileSync(oldHwAbs, 'utf8')).digest('hex');
-        if (curSha === starterSha) {
-          unlinkSync(oldHwAbs);
-          pruneEmptyAncestors(dirname(oldHwAbs), join(root, 'handwritten'));
-          prunedHandwrittenFiles.push(oldHwRel);
-        } else {
-          staleHandwrittenFiles.push({
-            path: oldHwRel,
-            code: 'STALE_HANDWRITTEN_FILE',
-            message: `handwritten file "${oldHwRel}" belongs to a removed package or symbol and has local edits; migrate or remove it manually`,
-          });
-        }
-      }
-      if (prevManifest.packageName && prevManifest.packageName !== packageName) {
-        const prevPkgDir = prevManifest.packageName.split('.').join('/');
-        const staleManagedProtoDir = join(
-          root,
-          'generated-scaffold',
-          'target',
-          'scala-2.13',
-          'src_managed',
-          'main',
-          prevPkgDir,
-          'infrastructure',
-          'proto',
-        );
-        if (existsSync(staleManagedProtoDir)) {
-          rmSync(staleManagedProtoDir, { recursive: true, force: true });
-        }
-      }
-    } catch {
-      // ignore malformed prior manifest
-    }
-  }
-  if (!emitCommonKernel) {
-    for (const staleKernel of ['CommonTypes.scala', 'CborSerializable.scala']) {
-      const staleRel = `generated-scaffold/scala/${commonPkgDir}/${staleKernel}`;
-      if (!currentScaffoldPaths.has(staleRel)) {
-        const staleAbs = join(root, staleRel);
-        if (existsSync(staleAbs)) unlinkSync(staleAbs);
-      }
-    }
-  }
-
-  const nextStarterHandwrittenHashes = {};
-  for (const hwRel of [...currentHandwrittenPaths].sort()) {
-    const rec = writtenMap.get(hwRel);
-    if (rec && !rec.skippedExisting && rec.sha256) {
-      nextStarterHandwrittenHashes[hwRel] = rec.sha256;
-    } else if (prevManifest?.starterHandwrittenHashes?.[hwRel]) {
-      nextStarterHandwrittenHashes[hwRel] = prevManifest.starterHandwrittenHashes[hwRel];
-    }
-  }
-  writeArtifact(
+  const written = [...writtenMap.values()];
+  const { currentScaffoldPaths, prunedHandwrittenFiles, staleHandwrittenFiles } = updateGeneratedScalaManifest(
     root,
-    manifestRel,
-    `${JSON.stringify({
-      schemaVersion: 'co-arising.generated-scala-manifest/v1',
-      packageName,
-      scaffoldPaths: [...currentScaffoldPaths].sort(),
-      starterHandwrittenHashes: nextStarterHandwrittenHashes,
-    }, null, 2)}\n`,
-    { overwrite: true },
+    writtenMap,
+    { packageName, emitCommonKernel, commonPkgDir },
   );
-
-  // governance/coverage-manifest.json is a governed artifact: by default it is checked but never rewritten here.
-  // Drift of the compiler-owned generated entries is reported with the audit's own codes (an upgrade that adds or
-  // retires generated files would otherwise only turn red at the next check-v2); syncCoverageManifest opts into
-  // re-aligning exactly those entries. Handwritten entries stay a human decision (zero gray-zone) either way.
-  const coverageManifestRel = 'governance/coverage-manifest.json';
-  const coverageManifestAbs = join(root, coverageManifestRel);
-  let coverageManifestDrift = [];
-  let coverageManifestSync = null;
-  if (existsSync(coverageManifestAbs)) {
-    try {
-      const prevCoverage = JSON.parse(readFileSync(coverageManifestAbs, 'utf8'));
-      const drift = diffStrictScalaCoverage(prevCoverage, currentScaffoldPaths);
-      if (syncCoverageManifest && (drift.uncovered.length > 0 || drift.stale.length > 0)) {
-        const ctxName = canonicalV2.context || canonicalV2.subdomain || 'core';
-        const synced = syncStrictScalaCoverage(prevCoverage, currentScaffoldPaths, ctxName);
-        writeFileSync(coverageManifestAbs, `${JSON.stringify(synced.manifest, null, 2)}\n`, 'utf8');
-        coverageManifestSync = { file: coverageManifestRel, added: synced.added, removed: synced.removed };
-      } else {
-        coverageManifestDrift = [
-          ...drift.uncovered.map(path => ({
-            code: 'V2_UNCOVERED_FILE',
-            path,
-            message: `generated file "${path}" is not registered in ${coverageManifestRel}; re-run generate-v2 with --sync-coverage-manifest (generated entries only) or classify it manually`,
-          })),
-          ...drift.stale.map(path => ({
-            code: 'V2_STALE_MANIFEST_ENTRY',
-            path,
-            message: `${coverageManifestRel} still lists retired generated file "${path}"; re-run generate-v2 with --sync-coverage-manifest or remove the entry`,
-          })),
-        ];
-      }
-    } catch {
-      // audit-coverage-v2 reports a malformed or unreadable manifest itself
-    }
-  }
+  const { coverageManifestDrift, coverageManifestSync } = auditOrSyncCoverageManifest(
+    root,
+    canonicalV2,
+    currentScaffoldPaths,
+    syncCoverageManifest,
+  );
 
   return {
     schemaVersion: 'co-arising.generate-v2/v1',
@@ -599,6 +569,13 @@ export function generateScalaCqrsPlayServiceV2(canonicalV2, {
   };
 }
 
+function selectBcCanonicals(canonicals, bcSpec) {
+  if (!bcSpec || !Array.isArray(bcSpec.subdomains) || bcSpec.subdomains.length === 0) return canonicals;
+  const allowed = new Set(bcSpec.subdomains);
+  const filtered = canonicals.filter(c => allowed.has(c.subdomain) || allowed.has(c.context));
+  return filtered.length > 0 ? filtered : canonicals;
+}
+
 /**
  * Multi-Subdomain -> Single Bounded Context packaging entrypoint.
  * Packages multiple subdomain canonical-v2 models assigned to one BC in domain-map.yaml
@@ -618,20 +595,14 @@ export function generateScalaCqrsPlayServiceV2ForBc({
   syncCoverageManifest = false,
 } = {}) {
   const isMonolith = packaging === 'monolith' || !domainMap;
-  const bcSpec = !isMonolith
-    ? ((domainMap?.boundedContexts ?? []).find(b => b.name === bcName) ?? null)
-    : null;
-  let selected = canonicals;
-  if (bcSpec && Array.isArray(bcSpec.subdomains) && bcSpec.subdomains.length > 0) {
-    const allowed = new Set(bcSpec.subdomains);
-    const filtered = canonicals.filter(c => allowed.has(c.subdomain) || allowed.has(c.context));
-    if (filtered.length > 0) selected = filtered;
-  }
+  const bcSpec = isMonolith ? null : ((domainMap?.boundedContexts ?? []).find(b => b.name === bcName) ?? null);
+  const selected = selectBcCanonicals(canonicals, bcSpec);
   const { mergedCanonical, externalIntegrations } = mergeCanonicalsForBc(selected, {
     bcName,
     domainMap: isMonolith ? null : domainMap,
   });
-  const effPkg = packageName || bcSpec?.package || `example.${String(bcName || mergedCanonical.context).replace(/[^a-z0-9_]/giu, '').toLowerCase()}`;
+  const bcLabel = bcName || mergedCanonical.context;
+  const effPkg = packageName || bcSpec?.package || `example.${String(bcLabel).replace(/[^a-z0-9_]/giu, '').toLowerCase()}`;
   const res = generateScalaCqrsPlayServiceV2(mergedCanonical, {
     outDir,
     packageName: effPkg,
@@ -643,11 +614,9 @@ export function generateScalaCqrsPlayServiceV2ForBc({
     syncCoverageManifest,
   });
 
-  // Persist merged BC canonical (both BC-specific and default .truthsrc/canonical-v2.json) & SQLite knowledge DB
-  // so tasks-v2 / emit-tests-v2 / verify-v2 / view-v2 work out of the box with zero flags!
   const root = resolve(outDir);
   const canonicalJsonText = `${JSON.stringify(mergedCanonical, null, 2)}\n`;
-  const mergedCanonicalRel = `.truthsrc/bc-${bcName || mergedCanonical.context}-canonical-v2.json`;
+  const mergedCanonicalRel = `.truthsrc/bc-${bcLabel}-canonical-v2.json`;
   writeArtifact(root, mergedCanonicalRel, canonicalJsonText, { overwrite: true });
   writeArtifact(root, '.truthsrc/canonical-v2.json', canonicalJsonText, { overwrite: true });
   const dbPath = join(root, '.truthsrc/knowledge.sqlite');
@@ -656,7 +625,7 @@ export function generateScalaCqrsPlayServiceV2ForBc({
   return {
     ...res,
     packaging: isMonolith ? 'monolith' : 'context-map',
-    boundedContext: bcName || mergedCanonical.context,
+    boundedContext: bcLabel,
     canonicalPath: join(root, '.truthsrc/canonical-v2.json'),
     mergedCanonicalPath: join(root, mergedCanonicalRel),
     dbPath,

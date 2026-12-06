@@ -15,32 +15,22 @@
   "summary": {
     "productFiles": 118,
     "toolingFiles": 8,
-    "totalFunctions": 3780,
+    "totalFunctions": 3851,
     "loadedProductFiles": 118,
     "unloadedProductFiles": [],
-    "linesFound": 54408,
-    "linesHit": 48878,
-    "lineCoveragePct": 89.84,
-    "branchesFound": 15998,
-    "branchesHit": 10533,
-    "branchCoveragePct": 65.84,
-    "functionsOverMaxCcn": 217,
-    "functionsOverMaxCrap": 205
+    "linesFound": 54487,
+    "linesHit": 49064,
+    "lineCoveragePct": 90.05,
+    "branchesFound": 16010,
+    "branchesHit": 10617,
+    "branchCoveragePct": 66.31,
+    "functionsOverMaxCcn": 212,
+    "functionsOverMaxCrap": 198
   },
   "exemptions": {
     "complexity": {
-      "generators/scala-cqrs-play-service-v2/generate.mjs::generateScalaCqrsPlayServiceV2": {
-        "ccn": 82,
-        "file": "generators/scala-cqrs-play-service-v2/generate.mjs",
-        "scope": "full"
-      },
       "generators/scala-cqrs-play-service-v2/generate.mjs::generateScalaCqrsPlayServiceV2ForBc": {
-        "ccn": 27,
-        "file": "generators/scala-cqrs-play-service-v2/generate.mjs",
-        "scope": "full"
-      },
-      "generators/scala-cqrs-play-service-v2/generate.mjs::mergeCanonicalsForBc": {
-        "ccn": 60,
+        "ccn": 21,
         "file": "generators/scala-cqrs-play-service-v2/generate.mjs",
         "scope": "full"
       },
@@ -489,11 +479,6 @@
         "file": "lib/v2/lineage.mjs",
         "scope": "full"
       },
-      "lib/v2/lineage.mjs::verifyV2DataLineage": {
-        "ccn": 264,
-        "file": "lib/v2/lineage.mjs",
-        "scope": "full"
-      },
       "lib/v2/locate-v2.mjs::buildTraceIndexV2": {
         "ccn": 103,
         "file": "lib/v2/locate-v2.mjs",
@@ -664,11 +649,6 @@
         "file": "lib/v2/structure-loader.mjs",
         "scope": "full"
       },
-      "lib/v2/structure-loader.mjs::normalizeExternProtocol": {
-        "ccn": 173,
-        "file": "lib/v2/structure-loader.mjs",
-        "scope": "full"
-      },
       "lib/v2/structure-loader.mjs::normalizeOperationAuthz": {
         "ccn": 63,
         "file": "lib/v2/structure-loader.mjs",
@@ -827,11 +807,6 @@
       "lib/v2/targets/scala-play/families/value-object.mjs::checkInput": {
         "ccn": 29,
         "file": "lib/v2/targets/scala-play/families/value-object.mjs",
-        "scope": "full"
-      },
-      "lib/v2/targets/scala-play/interfaces-authz-play.mjs::emitStrictInterfacesAndAuthz": {
-        "ccn": 181,
-        "file": "lib/v2/targets/scala-play/interfaces-authz-play.mjs",
         "scope": "full"
       },
       "lib/v2/targets/scala-play/orchestration.mjs::derivePipelineSpecs > <anon> > <anon>": {
@@ -1121,18 +1096,6 @@
         "ccn": 6,
         "coveragePct": 0,
         "file": "bin/truthsrc.js"
-      },
-      "generators/scala-cqrs-play-service-v2/generate.mjs::generateScalaCqrsPlayServiceV2": {
-        "crap": 121.72,
-        "ccn": 82,
-        "coveragePct": 81.92,
-        "file": "generators/scala-cqrs-play-service-v2/generate.mjs"
-      },
-      "generators/scala-cqrs-play-service-v2/generate.mjs::mergeCanonicalsForBc": {
-        "crap": 60.16,
-        "ccn": 60,
-        "coveragePct": 96.49,
-        "file": "generators/scala-cqrs-play-service-v2/generate.mjs"
       },
       "lib/ears/binder.mjs::bindApplicationStory": {
         "crap": 131.59,
@@ -1614,12 +1577,6 @@
         "coveragePct": 88.41,
         "file": "lib/v2/lineage.mjs"
       },
-      "lib/v2/lineage.mjs::verifyV2DataLineage": {
-        "crap": 281.02,
-        "ccn": 264,
-        "coveragePct": 93.75,
-        "file": "lib/v2/lineage.mjs"
-      },
       "lib/v2/locate-v2.mjs::buildTraceIndexV2": {
         "crap": 170.37,
         "ccn": 103,
@@ -1762,12 +1719,6 @@
         "crap": 42.21,
         "ccn": 21,
         "coveragePct": 63.64,
-        "file": "lib/v2/structure-loader.mjs"
-      },
-      "lib/v2/structure-loader.mjs::normalizeExternProtocol": {
-        "crap": 570.21,
-        "ccn": 173,
-        "coveragePct": 76.32,
         "file": "lib/v2/structure-loader.mjs"
       },
       "lib/v2/structure-loader.mjs::normalizeOperationAuthz": {
@@ -2015,24 +1966,6 @@
         "ccn": 12,
         "coveragePct": 20.83,
         "file": "lib/v2/targets/scala-play/families/value-object.mjs"
-      },
-      "lib/v2/targets/scala-play/interfaces-authz-play.mjs::emitStrictInterfacesAndAuthz": {
-        "crap": 193.64,
-        "ccn": 181,
-        "coveragePct": 92.72,
-        "file": "lib/v2/targets/scala-play/interfaces-authz-play.mjs"
-      },
-      "lib/v2/targets/scala-play/interfaces-authz-play.mjs::emitStrictInterfacesAndAuthz > <anon>#39": {
-        "crap": 55.97,
-        "ccn": 16,
-        "coveragePct": 46.15,
-        "file": "lib/v2/targets/scala-play/interfaces-authz-play.mjs"
-      },
-      "lib/v2/targets/scala-play/interfaces-authz-play.mjs::emitStrictInterfacesAndAuthz > dispVoFieldExpr": {
-        "crap": 31.28,
-        "ccn": 15,
-        "coveragePct": 58.33,
-        "file": "lib/v2/targets/scala-play/interfaces-authz-play.mjs"
       },
       "lib/v2/targets/scala-play/orchestration.mjs::emitV1OrchestrationSuite": {
         "crap": 95.01,
