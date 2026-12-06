@@ -15,138 +15,23 @@
   "summary": {
     "productFiles": 118,
     "toolingFiles": 8,
-    "totalFunctions": 4132,
+    "totalFunctions": 4505,
     "loadedProductFiles": 118,
     "unloadedProductFiles": [],
-    "linesFound": 53887,
-    "linesHit": 49294,
-    "lineCoveragePct": 91.48,
-    "branchesFound": 16143,
-    "branchesHit": 10947,
-    "branchCoveragePct": 67.81,
-    "functionsOverMaxCcn": 170,
-    "functionsOverMaxCrap": 157
+    "linesFound": 54102,
+    "linesHit": 49704,
+    "lineCoveragePct": 91.87,
+    "branchesFound": 16035,
+    "branchesHit": 10930,
+    "branchCoveragePct": 68.16,
+    "functionsOverMaxCcn": 115,
+    "functionsOverMaxCrap": 119
   },
   "exemptions": {
     "complexity": {
       "generators/scala-cqrs-play-service-v2/generate.mjs::generateScalaCqrsPlayServiceV2ForBc": {
         "ccn": 21,
         "file": "generators/scala-cqrs-play-service-v2/generate.mjs",
-        "scope": "full"
-      },
-      "lib/ears/binder.mjs::bindEarsSpec": {
-        "ccn": 62,
-        "file": "lib/ears/binder.mjs",
-        "scope": "full"
-      },
-      "lib/ears/binder.mjs::buildSymbolTableFromCompiled": {
-        "ccn": 43,
-        "file": "lib/ears/binder.mjs",
-        "scope": "full"
-      },
-      "lib/ears/binder.mjs::extractEmptinessFacts": {
-        "ccn": 28,
-        "file": "lib/ears/binder.mjs",
-        "scope": "full"
-      },
-      "lib/ears/binder.mjs::inferExprType": {
-        "ccn": 54,
-        "file": "lib/ears/binder.mjs",
-        "scope": "full"
-      },
-      "lib/ears/clarification-card.mjs::verifyEarsWithSmt": {
-        "ccn": 24,
-        "file": "lib/ears/clarification-card.mjs",
-        "scope": "full"
-      },
-      "lib/ears/normalize.mjs::expandExpr": {
-        "ccn": 23,
-        "file": "lib/ears/normalize.mjs",
-        "scope": "full"
-      },
-      "lib/ears/parser.mjs::EarsParser.parseAtomPred": {
-        "ccn": 29,
-        "file": "lib/ears/parser.mjs",
-        "scope": "full"
-      },
-      "lib/ears/project-ac.mjs::projectStyleE": {
-        "ccn": 21,
-        "file": "lib/ears/project-ac.mjs",
-        "scope": "full"
-      },
-      "lib/ears/project-ac.mjs::renderActionNatural": {
-        "ccn": 25,
-        "file": "lib/ears/project-ac.mjs",
-        "scope": "full"
-      },
-      "lib/ears/project-ac.mjs::renderRuleAc": {
-        "ccn": 22,
-        "file": "lib/ears/project-ac.mjs",
-        "scope": "full"
-      },
-      "lib/ears/smt-encoder.mjs::alphaExprKey": {
-        "ccn": 35,
-        "file": "lib/ears/smt-encoder.mjs",
-        "scope": "full"
-      },
-      "lib/ears/smt-encoder.mjs::createSmtContext": {
-        "ccn": 62,
-        "file": "lib/ears/smt-encoder.mjs",
-        "scope": "full"
-      },
-      "lib/ears/smt-encoder.mjs::createSmtContext > encodeExpr > encBool": {
-        "ccn": 47,
-        "file": "lib/ears/smt-encoder.mjs",
-        "scope": "full"
-      },
-      "lib/ears/smt-encoder.mjs::createSmtContext > encodeExpr > encVal": {
-        "ccn": 62,
-        "file": "lib/ears/smt-encoder.mjs",
-        "scope": "full"
-      },
-      "lib/ears/smt-encoder.mjs::createSmtContext > encodePostTransition": {
-        "ccn": 38,
-        "file": "lib/ears/smt-encoder.mjs",
-        "scope": "full"
-      },
-      "lib/ears/smt-encoder.mjs::createSmtContext > exprScale": {
-        "ccn": 26,
-        "file": "lib/ears/smt-encoder.mjs",
-        "scope": "full"
-      },
-      "lib/ears/smt-encoder.mjs::createSmtContext > registerExternProjection": {
-        "ccn": 32,
-        "file": "lib/ears/smt-encoder.mjs",
-        "scope": "full"
-      },
-      "lib/ears/smt-encoder.mjs::createSmtContext > registerScalar": {
-        "ccn": 23,
-        "file": "lib/ears/smt-encoder.mjs",
-        "scope": "full"
-      },
-      "lib/ears/smt-encoder.mjs::substituteBoundVar": {
-        "ccn": 22,
-        "file": "lib/ears/smt-encoder.mjs",
-        "scope": "full"
-      },
-      "lib/ears/test-ir.mjs::buildTestIr": {
-        "ccn": 30,
-        "file": "lib/ears/test-ir.mjs",
-        "scope": "full"
-      },
-      "lib/ears/type-compat.mjs::formatType": {
-        "ccn": 21,
-        "file": "lib/ears/type-compat.mjs",
-        "scope": "full"
-      },
-      "lib/ears/type-compat.mjs::isTypeCompatible": {
-        "ccn": 55,
-        "file": "lib/ears/type-compat.mjs",
-        "scope": "full"
-      },
-      "lib/ears/type-compat.mjs::validateDefaultValue": {
-        "ccn": 33,
-        "file": "lib/ears/type-compat.mjs",
         "scope": "full"
       },
       "lib/execution/compile-pure.mjs::createExecutionCompiler > validate": {
@@ -304,96 +189,6 @@
         "file": "lib/v2/coverage-audit.mjs",
         "scope": "full"
       },
-      "lib/v2/diagrams.mjs::buildAtlasBundle": {
-        "ccn": 29,
-        "file": "lib/v2/diagrams.mjs",
-        "scope": "full"
-      },
-      "lib/v2/diagrams.mjs::buildAuthzMatrixDiagram": {
-        "ccn": 35,
-        "file": "lib/v2/diagrams.mjs",
-        "scope": "full"
-      },
-      "lib/v2/diagrams.mjs::buildDeploymentTopologyDiagram": {
-        "ccn": 24,
-        "file": "lib/v2/diagrams.mjs",
-        "scope": "full"
-      },
-      "lib/v2/diagrams.mjs::buildDomainModelDiagram": {
-        "ccn": 47,
-        "file": "lib/v2/diagrams.mjs",
-        "scope": "full"
-      },
-      "lib/v2/diagrams.mjs::buildFieldLineageDiagram": {
-        "ccn": 61,
-        "file": "lib/v2/diagrams.mjs",
-        "scope": "full"
-      },
-      "lib/v2/diagrams.mjs::buildOnionArchitectureDiagram": {
-        "ccn": 32,
-        "file": "lib/v2/diagrams.mjs",
-        "scope": "full"
-      },
-      "lib/v2/diagrams.mjs::buildReadSideDiagram": {
-        "ccn": 24,
-        "file": "lib/v2/diagrams.mjs",
-        "scope": "full"
-      },
-      "lib/v2/diagrams.mjs::buildStoryMapDiagram": {
-        "ccn": 73,
-        "file": "lib/v2/diagrams.mjs",
-        "scope": "full"
-      },
-      "lib/v2/diagrams.mjs::buildSubdomainMapDiagram": {
-        "ccn": 44,
-        "file": "lib/v2/diagrams.mjs",
-        "scope": "full"
-      },
-      "lib/v2/diagrams.mjs::buildUseCasesDiagram": {
-        "ccn": 41,
-        "file": "lib/v2/diagrams.mjs",
-        "scope": "full"
-      },
-      "lib/v2/diagrams.mjs::normalizeSystemLineageForDiagrams > <anon>#4": {
-        "ccn": 29,
-        "file": "lib/v2/diagrams.mjs",
-        "scope": "full"
-      },
-      "lib/v2/event-matrix.mjs::extractEventMatrixFromIngestJson": {
-        "ccn": 26,
-        "file": "lib/v2/event-matrix.mjs",
-        "scope": "full"
-      },
-      "lib/v2/event-matrix.mjs::extractEventMatrixFromV1Tree": {
-        "ccn": 39,
-        "file": "lib/v2/event-matrix.mjs",
-        "scope": "full"
-      },
-      "lib/v2/event-matrix.mjs::normalizeMatrixFromRawNotes": {
-        "ccn": 50,
-        "file": "lib/v2/event-matrix.mjs",
-        "scope": "full"
-      },
-      "lib/v2/event-matrix.mjs::renderEventMatrixMarkdown": {
-        "ccn": 24,
-        "file": "lib/v2/event-matrix.mjs",
-        "scope": "full"
-      },
-      "lib/v2/first-hit-witness.mjs::assembleWitness": {
-        "ccn": 54,
-        "file": "lib/v2/first-hit-witness.mjs",
-        "scope": "full"
-      },
-      "lib/v2/first-hit-witness.mjs::collectProbeTerms > scanExpr > <anon>": {
-        "ccn": 46,
-        "file": "lib/v2/first-hit-witness.mjs",
-        "scope": "full"
-      },
-      "lib/v2/first-hit-witness.mjs::synthesizeFirstHitWitnesses": {
-        "ccn": 46,
-        "file": "lib/v2/first-hit-witness.mjs",
-        "scope": "full"
-      },
       "lib/v2/guard-write.mjs::evaluateWriteGuard": {
         "ccn": 33,
         "file": "lib/v2/guard-write.mjs",
@@ -402,16 +197,6 @@
       "lib/v2/init-v2.mjs::initV2Project": {
         "ccn": 37,
         "file": "lib/v2/init-v2.mjs",
-        "scope": "full"
-      },
-      "lib/v2/lineage.mjs::verifyAssignmentAgainstEvent": {
-        "ccn": 29,
-        "file": "lib/v2/lineage.mjs",
-        "scope": "full"
-      },
-      "lib/v2/lineage.mjs::verifyDispatchLineage": {
-        "ccn": 68,
-        "file": "lib/v2/lineage.mjs",
         "scope": "full"
       },
       "lib/v2/locate-v2.mjs::locateCodeLineV2": {
@@ -462,61 +247,6 @@
       "lib/v2/readside-binding.mjs::loadAndValidateReadsideBindings": {
         "ccn": 45,
         "file": "lib/v2/readside-binding.mjs",
-        "scope": "full"
-      },
-      "lib/v2/signoff.mjs::renderSignoffLineageMarkdown": {
-        "ccn": 83,
-        "file": "lib/v2/signoff.mjs",
-        "scope": "full"
-      },
-      "lib/v2/signoff.mjs::renderSignoffUseCasesMarkdown": {
-        "ccn": 46,
-        "file": "lib/v2/signoff.mjs",
-        "scope": "full"
-      },
-      "lib/v2/signoff.mjs::renderUseCaseMermaid": {
-        "ccn": 29,
-        "file": "lib/v2/signoff.mjs",
-        "scope": "full"
-      },
-      "lib/v2/structure-loader.mjs::normalizeAuthzEntitlements": {
-        "ccn": 30,
-        "file": "lib/v2/structure-loader.mjs",
-        "scope": "full"
-      },
-      "lib/v2/structure-loader.mjs::normalizeAuthzResource": {
-        "ccn": 34,
-        "file": "lib/v2/structure-loader.mjs",
-        "scope": "full"
-      },
-      "lib/v2/structure-loader.mjs::normalizeBindPrincipalEntry": {
-        "ccn": 21,
-        "file": "lib/v2/structure-loader.mjs",
-        "scope": "full"
-      },
-      "lib/v2/structure-loader.mjs::normalizeOperationAuthz": {
-        "ccn": 63,
-        "file": "lib/v2/structure-loader.mjs",
-        "scope": "full"
-      },
-      "lib/v2/structure-loader.mjs::normalizeStateApi": {
-        "ccn": 23,
-        "file": "lib/v2/structure-loader.mjs",
-        "scope": "full"
-      },
-      "lib/v2/structure-loader.mjs::parseFieldSpec": {
-        "ccn": 25,
-        "file": "lib/v2/structure-loader.mjs",
-        "scope": "full"
-      },
-      "lib/v2/structure-loader.mjs::parseTypeExpr": {
-        "ccn": 49,
-        "file": "lib/v2/structure-loader.mjs",
-        "scope": "full"
-      },
-      "lib/v2/structure-loader.mjs::validateSagas": {
-        "ccn": 23,
-        "file": "lib/v2/structure-loader.mjs",
         "scope": "full"
       },
       "lib/v2/targets/scala-play/aggregate-state-api.mjs::emitAggregateStateApi": {
@@ -839,11 +569,6 @@
         "file": "lib/v2/verify-gate.mjs",
         "scope": "full"
       },
-      "lib/v2/view-v2.mjs::describeNode": {
-        "ccn": 40,
-        "file": "lib/v2/view-v2.mjs",
-        "scope": "full"
-      },
       "lib/v2/yaml-parser.mjs::parseScalar": {
         "ccn": 21,
         "file": "lib/v2/yaml-parser.mjs",
@@ -887,24 +612,6 @@
         "coveragePct": 0,
         "file": "bin/truthsrc.js"
       },
-      "lib/ears/binder.mjs::bindEarsSpec": {
-        "crap": 86.03,
-        "ccn": 62,
-        "coveragePct": 81.58,
-        "file": "lib/ears/binder.mjs"
-      },
-      "lib/ears/binder.mjs::buildSymbolTableFromCompiled": {
-        "crap": 43.09,
-        "ccn": 43,
-        "coveragePct": 96.3,
-        "file": "lib/ears/binder.mjs"
-      },
-      "lib/ears/binder.mjs::inferExprType": {
-        "crap": 75.66,
-        "ccn": 54,
-        "coveragePct": 80.49,
-        "file": "lib/ears/binder.mjs"
-      },
       "lib/ears/cli.mjs::collectEarsFiles > walk": {
         "crap": 56,
         "ccn": 7,
@@ -917,95 +624,17 @@
         "coveragePct": 6.67,
         "file": "lib/ears/cli.mjs"
       },
-      "lib/ears/parser.mjs::EarsParser.parseAtomPred": {
-        "crap": 30.37,
-        "ccn": 29,
-        "coveragePct": 88.24,
-        "file": "lib/ears/parser.mjs"
-      },
-      "lib/ears/project-ac.mjs::formatExprCompact": {
-        "crap": 50.69,
-        "ccn": 19,
-        "coveragePct": 55.56,
-        "file": "lib/ears/project-ac.mjs"
-      },
-      "lib/ears/project-ac.mjs::renderActionNatural": {
-        "crap": 63.88,
-        "ccn": 25,
-        "coveragePct": 60.38,
-        "file": "lib/ears/project-ac.mjs"
-      },
-      "lib/ears/project-table.mjs::exprKey": {
-        "crap": 43.97,
-        "ccn": 20,
-        "coveragePct": 60.87,
-        "file": "lib/ears/project-table.mjs"
-      },
-      "lib/ears/smt-encoder.mjs::alphaExprKey": {
-        "crap": 35.04,
-        "ccn": 35,
-        "coveragePct": 96.77,
-        "file": "lib/ears/smt-encoder.mjs"
-      },
-      "lib/ears/smt-encoder.mjs::createSmtContext": {
-        "crap": 71.61,
-        "ccn": 62,
-        "coveragePct": 86.43,
-        "file": "lib/ears/smt-encoder.mjs"
-      },
-      "lib/ears/smt-encoder.mjs::createSmtContext > encodeExpr > encBool": {
-        "crap": 47.04,
-        "ccn": 47,
-        "coveragePct": 97.44,
-        "file": "lib/ears/smt-encoder.mjs"
-      },
-      "lib/ears/smt-encoder.mjs::createSmtContext > encodeExpr > encVal": {
-        "crap": 85.48,
-        "ccn": 62,
-        "coveragePct": 81.72,
-        "file": "lib/ears/smt-encoder.mjs"
-      },
-      "lib/ears/smt-encoder.mjs::createSmtContext > encodePostTransition": {
-        "crap": 94.75,
-        "ccn": 38,
-        "coveragePct": 66,
-        "file": "lib/ears/smt-encoder.mjs"
-      },
-      "lib/ears/smt-encoder.mjs::createSmtContext > registerExternProjection": {
-        "crap": 32.14,
-        "ccn": 32,
-        "coveragePct": 94.83,
-        "file": "lib/ears/smt-encoder.mjs"
-      },
       "lib/ears/smt-solver.mjs::runSmtJob": {
         "crap": 60.84,
         "ccn": 17,
         "coveragePct": 46.67,
         "file": "lib/ears/smt-solver.mjs"
       },
-      "lib/ears/test-ir.mjs::buildTestIr": {
-        "crap": 46.87,
-        "ccn": 30,
-        "coveragePct": 73.44,
-        "file": "lib/ears/test-ir.mjs"
-      },
       "lib/ears/test-ir.mjs::formatOutcomeSummary > <anon>": {
         "crap": 38.64,
         "ccn": 13,
         "coveragePct": 46.67,
         "file": "lib/ears/test-ir.mjs"
-      },
-      "lib/ears/type-compat.mjs::isTypeCompatible": {
-        "crap": 55.01,
-        "ccn": 55,
-        "coveragePct": 98.68,
-        "file": "lib/ears/type-compat.mjs"
-      },
-      "lib/ears/type-compat.mjs::validateDefaultValue": {
-        "crap": 33.07,
-        "ccn": 33,
-        "coveragePct": 96,
-        "file": "lib/ears/type-compat.mjs"
       },
       "lib/execution/compile-pure.mjs::createExecutionCompiler > sourceResolver > merge": {
         "crap": 49.11,
@@ -1169,54 +798,6 @@
         "coveragePct": 73.01,
         "file": "lib/v2/coverage-audit.mjs"
       },
-      "lib/v2/diagrams.mjs::buildAuthzMatrixDiagram": {
-        "crap": 35,
-        "ccn": 35,
-        "coveragePct": 100,
-        "file": "lib/v2/diagrams.mjs"
-      },
-      "lib/v2/diagrams.mjs::buildDomainModelDiagram": {
-        "crap": 47.74,
-        "ccn": 47,
-        "coveragePct": 93.07,
-        "file": "lib/v2/diagrams.mjs"
-      },
-      "lib/v2/diagrams.mjs::buildFieldLineageDiagram": {
-        "crap": 66.67,
-        "ccn": 61,
-        "coveragePct": 88.5,
-        "file": "lib/v2/diagrams.mjs"
-      },
-      "lib/v2/diagrams.mjs::buildFieldLineageDiagram > extractAstFields": {
-        "crap": 40.23,
-        "ccn": 19,
-        "coveragePct": 61.11,
-        "file": "lib/v2/diagrams.mjs"
-      },
-      "lib/v2/diagrams.mjs::buildOnionArchitectureDiagram": {
-        "crap": 33.35,
-        "ccn": 32,
-        "coveragePct": 89.02,
-        "file": "lib/v2/diagrams.mjs"
-      },
-      "lib/v2/diagrams.mjs::buildStoryMapDiagram": {
-        "crap": 98.73,
-        "ccn": 73,
-        "coveragePct": 83.1,
-        "file": "lib/v2/diagrams.mjs"
-      },
-      "lib/v2/diagrams.mjs::buildSubdomainMapDiagram": {
-        "crap": 44,
-        "ccn": 44,
-        "coveragePct": 100,
-        "file": "lib/v2/diagrams.mjs"
-      },
-      "lib/v2/diagrams.mjs::buildUseCasesDiagram": {
-        "crap": 46.05,
-        "ccn": 41,
-        "coveragePct": 85.57,
-        "file": "lib/v2/diagrams.mjs"
-      },
       "lib/v2/ears-lsp.mjs::checkLspPathLayer": {
         "crap": 50.66,
         "ccn": 17,
@@ -1228,36 +809,6 @@
         "ccn": 17,
         "coveragePct": 50.82,
         "file": "lib/v2/effect-tck.mjs"
-      },
-      "lib/v2/event-matrix.mjs::extractEventMatrixFromV1Tree": {
-        "crap": 39.69,
-        "ccn": 39,
-        "coveragePct": 92.31,
-        "file": "lib/v2/event-matrix.mjs"
-      },
-      "lib/v2/event-matrix.mjs::normalizeMatrixFromRawNotes": {
-        "crap": 53.35,
-        "ccn": 50,
-        "coveragePct": 88.98,
-        "file": "lib/v2/event-matrix.mjs"
-      },
-      "lib/v2/first-hit-witness.mjs::assembleWitness": {
-        "crap": 54.16,
-        "ccn": 54,
-        "coveragePct": 96.23,
-        "file": "lib/v2/first-hit-witness.mjs"
-      },
-      "lib/v2/first-hit-witness.mjs::collectProbeTerms > scanExpr > <anon>": {
-        "crap": 46.01,
-        "ccn": 46,
-        "coveragePct": 98.11,
-        "file": "lib/v2/first-hit-witness.mjs"
-      },
-      "lib/v2/first-hit-witness.mjs::synthesizeFirstHitWitnesses": {
-        "crap": 46.14,
-        "ccn": 46,
-        "coveragePct": 95.93,
-        "file": "lib/v2/first-hit-witness.mjs"
       },
       "lib/v2/guard-write.mjs::evaluateWriteGuard": {
         "crap": 88.33,
@@ -1272,15 +823,9 @@
         "file": "lib/v2/init-v2.mjs"
       },
       "lib/v2/lineage.mjs::verifyAssignmentAgainstEvent": {
-        "crap": 40.17,
-        "ccn": 29,
-        "coveragePct": 76.32,
-        "file": "lib/v2/lineage.mjs"
-      },
-      "lib/v2/lineage.mjs::verifyDispatchLineage": {
-        "crap": 75.19,
-        "ccn": 68,
-        "coveragePct": 88.41,
+        "crap": 34.13,
+        "ccn": 13,
+        "coveragePct": 50,
         "file": "lib/v2/lineage.mjs"
       },
       "lib/v2/locate-v2.mjs::locateCodeLineV2": {
@@ -1330,48 +875,6 @@
         "ccn": 45,
         "coveragePct": 79.01,
         "file": "lib/v2/readside-binding.mjs"
-      },
-      "lib/v2/signoff.mjs::renderSignoffLineageMarkdown": {
-        "crap": 83,
-        "ccn": 83,
-        "coveragePct": 100,
-        "file": "lib/v2/signoff.mjs"
-      },
-      "lib/v2/signoff.mjs::renderSignoffUseCasesMarkdown": {
-        "crap": 49.16,
-        "ccn": 46,
-        "coveragePct": 88.57,
-        "file": "lib/v2/signoff.mjs"
-      },
-      "lib/v2/structure-loader.mjs::normalizeAuthzEntitlements": {
-        "crap": 99.81,
-        "ccn": 30,
-        "coveragePct": 57.35,
-        "file": "lib/v2/structure-loader.mjs"
-      },
-      "lib/v2/structure-loader.mjs::normalizeAuthzResource": {
-        "crap": 70.16,
-        "ccn": 34,
-        "coveragePct": 68.49,
-        "file": "lib/v2/structure-loader.mjs"
-      },
-      "lib/v2/structure-loader.mjs::normalizeBindPrincipalEntry": {
-        "crap": 42.21,
-        "ccn": 21,
-        "coveragePct": 63.64,
-        "file": "lib/v2/structure-loader.mjs"
-      },
-      "lib/v2/structure-loader.mjs::normalizeOperationAuthz": {
-        "crap": 81.78,
-        "ccn": 63,
-        "coveragePct": 83.21,
-        "file": "lib/v2/structure-loader.mjs"
-      },
-      "lib/v2/structure-loader.mjs::parseTypeExpr": {
-        "crap": 61.63,
-        "ccn": 49,
-        "coveragePct": 82.61,
-        "file": "lib/v2/structure-loader.mjs"
       },
       "lib/v2/targets/scala-play/aggregate-state-api.mjs::emitAggregateStateApi": {
         "crap": 33,
@@ -1810,12 +1313,6 @@
         "ccn": 32,
         "coveragePct": 60.77,
         "file": "lib/v2/verify-gate.mjs"
-      },
-      "lib/v2/view-v2.mjs::describeNode": {
-        "crap": 40,
-        "ccn": 40,
-        "coveragePct": 100,
-        "file": "lib/v2/view-v2.mjs"
       },
       "lib/workshop/render.mjs::validateView": {
         "crap": 49,
