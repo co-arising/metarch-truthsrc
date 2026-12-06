@@ -15,17 +15,17 @@
   "summary": {
     "productFiles": 118,
     "toolingFiles": 8,
-    "totalFunctions": 4107,
+    "totalFunctions": 4132,
     "loadedProductFiles": 118,
     "unloadedProductFiles": [],
-    "linesFound": 53932,
-    "linesHit": 49137,
-    "lineCoveragePct": 91.11,
-    "branchesFound": 16071,
-    "branchesHit": 10844,
-    "branchCoveragePct": 67.48,
-    "functionsOverMaxCcn": 176,
-    "functionsOverMaxCrap": 165
+    "linesFound": 53887,
+    "linesHit": 49294,
+    "lineCoveragePct": 91.48,
+    "branchesFound": 16143,
+    "branchesHit": 10947,
+    "branchCoveragePct": 67.81,
+    "functionsOverMaxCcn": 170,
+    "functionsOverMaxCrap": 157
   },
   "exemptions": {
     "complexity": {
@@ -259,11 +259,6 @@
         "file": "lib/v2/codegen/scala.mjs",
         "scope": "full"
       },
-      "lib/v2/codegen/scala.mjs::compileValScala": {
-        "ccn": 26,
-        "file": "lib/v2/codegen/scala.mjs",
-        "scope": "full"
-      },
       "lib/v2/codegen/scala.mjs::resolveExprType": {
         "ccn": 22,
         "file": "lib/v2/codegen/scala.mjs",
@@ -446,11 +441,6 @@
       },
       "lib/v2/mutation-gate.mjs::runDomainMutationGate": {
         "ccn": 26,
-        "file": "lib/v2/mutation-gate.mjs",
-        "scope": "full"
-      },
-      "lib/v2/mutation-gate.mjs::runScalaDomainMutations": {
-        "ccn": 35,
         "file": "lib/v2/mutation-gate.mjs",
         "scope": "full"
       },
@@ -779,11 +769,6 @@
         "file": "lib/v2/test-emitter/interfaces-http.mjs",
         "scope": "full"
       },
-      "lib/v2/test-emitter/interfaces-http.mjs::emitStrictAuthzMatrixTests": {
-        "ccn": 33,
-        "file": "lib/v2/test-emitter/interfaces-http.mjs",
-        "scope": "full"
-      },
       "lib/v2/test-emitter/interfaces-http.mjs::emitTsAuthzMatrixTests": {
         "ccn": 33,
         "file": "lib/v2/test-emitter/interfaces-http.mjs",
@@ -824,11 +809,6 @@
         "file": "lib/v2/test-emitter/witness-materialize.mjs",
         "scope": "full"
       },
-      "lib/v2/test-emitter/witness-materialize.mjs::evalPostVal": {
-        "ccn": 53,
-        "file": "lib/v2/test-emitter/witness-materialize.mjs",
-        "scope": "full"
-      },
       "lib/v2/test-emitter/witness-materialize.mjs::evaluateDomainPostAssertions": {
         "ccn": 22,
         "file": "lib/v2/test-emitter/witness-materialize.mjs",
@@ -841,16 +821,6 @@
       },
       "lib/v2/test-emitter/witness-materialize.mjs::finalizeEvaluatedPostValue": {
         "ccn": 23,
-        "file": "lib/v2/test-emitter/witness-materialize.mjs",
-        "scope": "full"
-      },
-      "lib/v2/test-emitter/witness-materialize.mjs::readWitnessPath": {
-        "ccn": 90,
-        "file": "lib/v2/test-emitter/witness-materialize.mjs",
-        "scope": "full"
-      },
-      "lib/v2/test-emitter/witness-materialize.mjs::synthValidValue": {
-        "ccn": 24,
         "file": "lib/v2/test-emitter/witness-materialize.mjs",
         "scope": "full"
       },
@@ -1152,15 +1122,9 @@
         "file": "lib/v2/codegen/onion-ts.mjs"
       },
       "lib/v2/codegen/scala.mjs::compileBoolScala": {
-        "crap": 31.59,
+        "crap": 30.73,
         "ccn": 29,
-        "coveragePct": 85.45,
-        "file": "lib/v2/codegen/scala.mjs"
-      },
-      "lib/v2/codegen/scala.mjs::compileValScala": {
-        "crap": 103.46,
-        "ccn": 26,
-        "coveragePct": 51.43,
+        "coveragePct": 87.27,
         "file": "lib/v2/codegen/scala.mjs"
       },
       "lib/v2/codegen/typescript.mjs::compileBoolTs": {
@@ -1343,12 +1307,6 @@
         "coveragePct": 70.37,
         "file": "lib/v2/mutation-gate.mjs"
       },
-      "lib/v2/mutation-gate.mjs::runScalaDomainMutations": {
-        "crap": 103.92,
-        "ccn": 35,
-        "coveragePct": 61.68,
-        "file": "lib/v2/mutation-gate.mjs"
-      },
       "lib/v2/prd-coverage.mjs::evaluatePrdCoverage": {
         "crap": 98.34,
         "ccn": 88,
@@ -1504,12 +1462,6 @@
         "ccn": 6,
         "coveragePct": 6.25,
         "file": "lib/v2/targets/scala-play/families/aggregate-bootstrap.mjs"
-      },
-      "lib/v2/targets/scala-play/families/aggregate-invariant-rules.mjs::checkExpr": {
-        "crap": 101.65,
-        "ccn": 14,
-        "coveragePct": 23.53,
-        "file": "lib/v2/targets/scala-play/families/aggregate-invariant-rules.mjs"
       },
       "lib/v2/targets/scala-play/families/aggregate-invariant-rules.mjs::collectHosts": {
         "crap": 48.47,
@@ -1775,12 +1727,6 @@
         "coveragePct": 90.76,
         "file": "lib/v2/test-emitter/interfaces-http.mjs"
       },
-      "lib/v2/test-emitter/interfaces-http.mjs::emitStrictAuthzMatrixTests": {
-        "crap": 117.21,
-        "ccn": 33,
-        "coveragePct": 57.4,
-        "file": "lib/v2/test-emitter/interfaces-http.mjs"
-      },
       "lib/v2/test-emitter/interfaces-http.mjs::emitTsAuthzMatrixTests": {
         "crap": 33.57,
         "ccn": 33,
@@ -1829,12 +1775,6 @@
         "coveragePct": 92.31,
         "file": "lib/v2/test-emitter/witness-materialize.mjs"
       },
-      "lib/v2/test-emitter/witness-materialize.mjs::evalPostVal": {
-        "crap": 119.75,
-        "ccn": 53,
-        "coveragePct": 71.25,
-        "file": "lib/v2/test-emitter/witness-materialize.mjs"
-      },
       "lib/v2/test-emitter/witness-materialize.mjs::fillTypedValue": {
         "crap": 43.2,
         "ccn": 26,
@@ -1845,24 +1785,6 @@
         "crap": 36.83,
         "ccn": 20,
         "coveragePct": 65.22,
-        "file": "lib/v2/test-emitter/witness-materialize.mjs"
-      },
-      "lib/v2/test-emitter/witness-materialize.mjs::readWitnessPath": {
-        "crap": 123.18,
-        "ccn": 90,
-        "coveragePct": 84,
-        "file": "lib/v2/test-emitter/witness-materialize.mjs"
-      },
-      "lib/v2/test-emitter/witness-materialize.mjs::synthSequenceElement": {
-        "crap": 106.98,
-        "ccn": 16,
-        "coveragePct": 29.17,
-        "file": "lib/v2/test-emitter/witness-materialize.mjs"
-      },
-      "lib/v2/test-emitter/witness-materialize.mjs::synthValidValue": {
-        "crap": 112.56,
-        "ccn": 24,
-        "coveragePct": 46.43,
         "file": "lib/v2/test-emitter/witness-materialize.mjs"
       },
       "lib/v2/testing-binding.mjs::loadAndValidateTestingBindings": {
