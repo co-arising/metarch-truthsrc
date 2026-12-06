@@ -23,6 +23,7 @@ Use this skill whenever the user hands you a PRD, user story doc, meeting notes,
 | **`references/structures_and_bindings_schema.md`** | **Phase 1 & Phase 2** | Core YAML schemas for `structures/*.yaml`, `domain-map.yaml`, `bindings/*-{effects,readside,testing}.yaml`, authz PEP contracts, compliance, and complete compiling example |
 | **`references/contracts_and_pipelines.md`** | **Phase 1 & Phase 2** (whenever external APIs/SFTP/MQ, derived ReadModels, secondary queries, pipelines, or multi-slice/batch flows exist) | `externContracts[].{protocol (http/sftp/mq, description, anchor, verification), examples}`, `readModels[].{fields[].examples, queries, cross-agg sourceEvents}`, `stories[].parameters`, `pipelines[].steps`, multi-slice splitting, global `eventFlow` coordinates, and headless batch patterns |
 | **`references/ears_v2_grammar.md`** | **Phase 2 & Phase 3** | Exact EARS v2 grammar (`slice`, `story`, `expose ... as`, `succeed-empty`, `keep <boolExpr>`, `WHEN cmd AND`, `post:` rules, Z3/axiom tips) and verified diagnostic codes |
+| **`references/blind_back_translation.md`** | **Phase 3.2** (after `compile-v2` passes, before signoff/codegen) | **Layer 1 & Layer 2 Completeness Audit ("No Silent Gaps")**: `completeness-v2` structural audit + isolated blind back-translation (`back-translate-v2`) & 5-disposition delta adjudication |
 
 Also inspect any starter files already under `truth/<context>/` (created by `truthsrc init-v2`) to align naming and paths.
 
@@ -101,11 +102,17 @@ Read **`references/ears_v2_grammar.md`** before writing any `.ears` file.
    truthsrc atlas-v2 --canonicals a.json,b.json --domain-map truth/domain-map.yaml --out signoff/system-atlas.html --out-dir signoff
    ```
 
+### Phase 3.2 — Layer 1 & Layer 2 Completeness Audit (Blind Back-Translation Witness)
+Read **`references/blind_back_translation.md`** after Phase 3 `[PASS]` to surface unwritten or distorted requirements before signoff:
+1. **Layer 1 (Read-Only Structural Report)**: review `signoff/completeness-report.md` (or run `truthsrc completeness-v2 --canonical .truthsrc/canonical-v2.json --format human`) for unspecified commands, unemitted/orphan events, unwritten/dead state fields, unplaced stories, ReadModels with zero HTTP routes, and risky waivers.
+2. **Layer 2 (Isolated Blind Back-Translation)**: hand ONLY PRD-stripped `signoff/blind-prd-draft.md` (auto-emitted in `signoff/`, or via `truthsrc back-translate-v2 --canonical .truthsrc/canonical-v2.json --out-md signoff/blind-prd-draft.md`) to a **fresh isolated blind subagent** (zero access to `docs/prd.md` or chat history) to rewrite into `signoff/blind-prd.md`, then run `truthsrc back-translate-v2 --diff-prd docs/prd.md --blind-prd signoff/blind-prd.md --out-md signoff/back-translation-delta.md --format human` and adjudicate every `candidate-missing` / `needs-review` clause (`MISSING` / `DISTORTED` / `DEFERRED` / `OUT-OF-SCOPE` / `COVERED`). Fix confirmed `MISSING` / `DISTORTED` gaps in `truth/` and re-run Phase 3 before Phase 4.
+
 ### Phase 3.5 — Context Mapping & Bounded Context Packaging Decision Gate
 Before code generation, confirm Monolith (`--packaging monolith`) vs. Multi-BC split (`domain-map.yaml`) with the user/architect per **`references/discovery_and_uncertainty.md` §4**.
 
 ### Phase 4 — Business Signoff Showcase & Handoff to Implementation
-1. **Present the Guided Human Signoff Pack** (do NOT just dump terminal logs — hand the user/PM these 5 concrete files to open & review in plain language):
+1. **Present the Guided Human Signoff Pack** (do NOT just dump terminal logs — hand the user/PM these concrete files to open & review in plain language):
+   - **`signoff/completeness-report.md` + `signoff/back-translation-delta.md`**: Layer 1 structural completeness ("No Silent Gaps") + Layer 2 blind back-translation delta worksheet;
    - **`signoff/prd-coverage.md`**: PRD ↔ Truth bidirectional coverage %, uncovered/deferred requirements, orphan stories, and any unmapped PRD lines for 10-second human spot-check;
    - **`signoff/use-cases.md` + `signoff/story-map.csv`**: User Stories (Role / Goal / So That), User Journeys, and Mermaid sequence diagrams;
    - **`signoff/ac/*.md` + `signoff/tables/*.md`**: Deterministic Chinese/English Acceptance Criteria & DMN decision tables;

@@ -90,6 +90,9 @@ Requires Node >=${MIN_NODE_VERSION}. Start with: truthsrc init-v2 my-service --t
                                                            compute and gate the 5 executive quality-control & release-readiness KPIs + PR evidence pack
   truthsrc completeness-v2 (--canonical <file> | --root <dir>) [--out-json <file>] [--out-md <file>] [--format human|json]
                                                            read-only Layer 1 completeness report across commands, events, state fields, stories, readModels, waivers & debt (exit 0)
+  truthsrc back-translate-v2 (--canonical <file> | --root <dir>) [--diff-prd <prd.md> [--blind-prd <blind.md>]]
+                             [--out-json <file>] [--out-md <file>] [--format human|json]
+                                                           read-only Layer 2 blind back-translation: emit PRD-stripped reverse-PRD draft OR clause-by-clause PRD delta worksheet (exit 0)
   truthsrc mock-externs-v2 [--root <dir>] [--canonical <file>] [--fixtures <dir>] [--validate-drift]
                            [--host <ip>] [--port <n>] [--fault none|http-500|malformed|unknown-code]
                                                            standalone mock externs HTTP server & independent counterparty fixture drift validator
@@ -320,6 +323,14 @@ switch (cmd) {
       const { completenessV2Cli, renderCompletenessHumanV2 } = await import('../lib/v2/cli.mjs');
       const result = completenessV2Cli(process.argv.slice(3));
       console.log(result.format === 'human' ? renderCompletenessHumanV2(result) : JSON.stringify(result, null, 2));
+    } catch (error) { die(`[FAIL] ${error.message}`); }
+    break;
+  }
+  case 'back-translate-v2': {
+    try {
+      const { backTranslateV2Cli, renderBackTranslationHumanV2 } = await import('../lib/v2/cli.mjs');
+      const result = backTranslateV2Cli(process.argv.slice(3));
+      console.log(result.format === 'human' ? renderBackTranslationHumanV2(result) : JSON.stringify(result, null, 2));
     } catch (error) { die(`[FAIL] ${error.message}`); }
     break;
   }
