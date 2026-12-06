@@ -585,45 +585,55 @@ function selectBcCanonicals(canonicals, bcSpec) {
   return filtered.length > 0 ? filtered : canonicals;
 }
 
+function resolveBcGenerationOptions(opts = {}) {
+  const packaging = opts.packaging ?? 'auto';
+  const domainMap = opts.domainMap ?? null;
+  const isMonolith = packaging === 'monolith' || !domainMap;
+  const bcSpec = isMonolith
+    ? null
+    : ((domainMap?.boundedContexts ?? []).find(b => b.name === opts.bcName) ?? null);
+  return {
+    domainMap,
+    bcName: opts.bcName,
+    canonicals: opts.canonicals,
+    outDir: opts.outDir,
+    packageName: opts.packageName ?? null,
+    isMonolith,
+    bcSpec,
+    overwriteCloze: opts.overwriteCloze ?? false,
+    runtimeProfile: opts.runtimeProfile ?? null,
+    includeCommonKernel: opts.includeCommonKernel ?? true,
+    includeFrameworkLayers: opts.includeFrameworkLayers ?? true,
+    syncCoverageManifest: opts.syncCoverageManifest ?? false,
+  };
+}
+
 /**
  * Multi-Subdomain -> Single Bounded Context packaging entrypoint.
  * Packages multiple subdomain canonical-v2 models assigned to one BC in domain-map.yaml
  * into a single unified Play/sbt service with cross-BC ExternalEventBridge wiring.
  */
-export function generateScalaCqrsPlayServiceV2ForBc({
-  domainMap = null,
-  bcName,
-  canonicals,
-  outDir,
-  packageName = null,
-  packaging = 'auto',
-  overwriteCloze = false,
-  runtimeProfile = null,
-  includeCommonKernel = true,
-  includeFrameworkLayers = true,
-  syncCoverageManifest = false,
-} = {}) {
-  const isMonolith = packaging === 'monolith' || !domainMap;
-  const bcSpec = isMonolith ? null : ((domainMap?.boundedContexts ?? []).find(b => b.name === bcName) ?? null);
-  const selected = selectBcCanonicals(canonicals, bcSpec);
+export function generateScalaCqrsPlayServiceV2ForBc(options = {}) {
+  const cfg = resolveBcGenerationOptions(options);
+  const selected = selectBcCanonicals(cfg.canonicals, cfg.bcSpec);
   const { mergedCanonical, externalIntegrations } = mergeCanonicalsForBc(selected, {
-    bcName,
-    domainMap: isMonolith ? null : domainMap,
+    bcName: cfg.bcName,
+    domainMap: cfg.isMonolith ? null : cfg.domainMap,
   });
-  const bcLabel = bcName || mergedCanonical.context;
-  const effPkg = packageName || bcSpec?.package || `example.${String(bcLabel).replace(/[^a-z0-9_]/giu, '').toLowerCase()}`;
+  const bcLabel = cfg.bcName || mergedCanonical.context;
+  const effPkg = cfg.packageName || cfg.bcSpec?.package || `example.${String(bcLabel).replace(/[^a-z0-9_]/giu, '').toLowerCase()}`;
   const res = generateScalaCqrsPlayServiceV2(mergedCanonical, {
-    outDir,
+    outDir: cfg.outDir,
     packageName: effPkg,
-    overwriteCloze,
-    runtimeProfile,
-    includeCommonKernel,
-    includeFrameworkLayers,
+    overwriteCloze: cfg.overwriteCloze,
+    runtimeProfile: cfg.runtimeProfile,
+    includeCommonKernel: cfg.includeCommonKernel,
+    includeFrameworkLayers: cfg.includeFrameworkLayers,
     externalIntegrations,
-    syncCoverageManifest,
+    syncCoverageManifest: cfg.syncCoverageManifest,
   });
 
-  const root = resolve(outDir);
+  const root = resolve(cfg.outDir);
   const canonicalJsonText = `${JSON.stringify(mergedCanonical, null, 2)}\n`;
   const mergedCanonicalRel = `.truthsrc/bc-${bcLabel}-canonical-v2.json`;
   writeArtifact(root, mergedCanonicalRel, canonicalJsonText, { overwrite: true });
@@ -633,7 +643,7 @@ export function generateScalaCqrsPlayServiceV2ForBc({
 
   return {
     ...res,
-    packaging: isMonolith ? 'monolith' : 'context-map',
+    packaging: cfg.isMonolith ? 'monolith' : 'context-map',
     boundedContext: bcLabel,
     canonicalPath: join(root, '.truthsrc/canonical-v2.json'),
     mergedCanonicalPath: join(root, mergedCanonicalRel),

@@ -91,128 +91,98 @@ const ACTIVE_UNIFIED_EMITTERS = new Set([
   'lib/v2/targets/scala-play/families/projection-apply-event.mjs',
 ]);
 
+function checkLineHygiene(rel, lineNo, raw, trimmed, { seenImports, isEmitterFamily, isLayoutModule, isLibrary }) {
+  if (/^debugger\s*;?$/u.test(trimmed)) {
+    report(rel, lineNo, 'no-debugger', 'debugger statement is forbidden');
+  }
+  if (/^import\s+.*?\s+from\s+['"]([^'"]+)['"]/u.test(trimmed)) {
+    const m = trimmed.match(/from\s+['"]([^'"]+)['"]/u);
+    if (m) {
+      if (seenImports.has(m[1])) {
+        report(rel, lineNo, 'no-duplicate-imports', `duplicate import source ${JSON.stringify(m[1])}`);
+      }
+      seenImports.add(m[1]);
+    }
+  }
+  if (isEmitterFamily || isLayoutModule || rel === 'tools/lint.mjs') {
+    if (/^(?:export\s+)?var\s+[A-Za-z_$]/u.test(trimmed)) {
+      report(rel, lineNo, 'no-var', 'use const/let instead of var');
+    }
+    if (/^\t/u.test(raw)) {
+      report(rel, lineNo, 'no-tabs', 'use spaces instead of tabs');
+    }
+  }
+  if (isLibrary && /\bconsole\.log\s*\(/u.test(trimmed)) {
+    report(rel, lineNo, 'no-console-log', 'avoid console.log in library/emitter modules');
+  }
+}
+
+function checkEmitterAndGenericArch(rel, lineNo, trimmed, { isEmitterFamily, isGenericCore, isActiveUnifiedEmitter, inNegativesBattery }) {
+  if (isEmitterFamily) {
+    const isGoldenMeta = trimmed.includes('test/reference/') || trimmed.includes('EMISSION_FILES') ||
+      (rel === 'lib/v2/targets/scala-play/families/proto-schema.mjs' && trimmed.includes("startsWith('app/protobuf/')"));
+    if (!isGoldenMeta && /['"`]app\//u.test(trimmed)) {
+      report(rel, lineNo, 'arch/no-hardcoded-app-path', 'route Scala/Proto paths through lib/layout/layout-strategy.mjs instead of hardcoding app/');
+    }
+  }
+  const checkGeneric = isGenericCore || (isActiveUnifiedEmitter && !inNegativesBattery);
+  if (checkGeneric && FORBIDDEN_BUSINESS_NAMES.test(trimmed)) {
+    report(rel, lineNo, 'arch/no-business-names', 'generic generator/emitter code must not hardcode business identifiers or domain flip whitelists');
+  }
+  if (checkGeneric && rel !== 'lib/runtime-profile.mjs' && FORBIDDEN_RUNTIME_LITERAL.test(trimmed)) {
+    report(rel, lineNo, 'arch/no-hardcoded-runtime', 'route runtime package/organization coordinates through lib/runtime-profile.mjs');
+  }
+}
+
+function checkWave9AndSingleSourceRules(rel, lineNo, trimmed) {
+  if ((rel === 'lib/v2/targets/scala-play/api-auth.mjs' || rel.startsWith('generators/scala-cqrs-play-service-v2/')) &&
+      FORBIDDEN_WILDCARD_AUTHZ.test(trimmed)) {
+    report(rel, lineNo, 'arch/no-wildcard-authz', 'wildcard "*" role bypass is forbidden in authz templates (fail closed)');
+  }
+  if (rel === 'lib/v2/targets/scala-play/readside.mjs' && FORBIDDEN_SILENT_READSIDE_FALLBACK.test(trimmed)) {
+    report(rel, lineNo, 'arch/no-silent-readside-fallback', 'corrupt ReadSide columns must throw IllegalStateException instead of silently falling back to Zero/empty');
+  }
+  if (rel === 'lib/v2/targets/scala-play/block-d-bootstrap.mjs' && FORBIDDEN_NOOP_DLQ_BINDING.test(trimmed)) {
+    report(rel, lineNo, 'arch/no-noop-policy-dlq', 'PolicyDlqSink must bind to PolicyDlqBury rather than PolicyDlqSink.Noop');
+  }
+  if (rel.startsWith('lib/v2/') && FORBIDDEN_ORPHAN_HANDWRITTEN_APP.test(trimmed)) {
+    report(rel, lineNo, 'arch/no-orphan-handwritten-app-path', 'handwrittenFiles entries must target handwritten/scala/... rather than orphan app/...');
+  }
+  if (rel.startsWith('lib/v2/') && rel !== 'lib/v2/codegen/scala-type-system.mjs' && /^function\s+(?:buildNominalIndex|defaultScalaExpr|toV1TypeTree)\s*\(/u.test(trimmed)) {
+    report(rel, lineNo, 'arch/single-source-scala-types', 'import Scala type helpers from lib/v2/codegen/scala-type-system.mjs instead of duplicating (T01)');
+  }
+  if (rel.startsWith('lib/v2/') && rel !== 'lib/v2/scala-framework-filter.mjs' && /^const\s+SBT_FRAMEWORK_IMPORT_RE/u.test(trimmed)) {
+    report(rel, lineNo, 'arch/single-source-framework-filter', 'import framework import filters from lib/v2/scala-framework-filter.mjs instead of duplicating (T04)');
+  }
+  if (rel === 'generators/scala-cqrs-play-service-v2/generate.mjs' && /^function\s+dedupBy\s*\(/u.test(trimmed)) {
+    report(rel, lineNo, 'arch/no-silent-bc-merge-dedup', 'mergeCanonicalsForBc must use dedupStructuralChecked so conflicting definitions fail closed (T11)');
+  }
+}
+
 for (const rel of files) {
   const source = fs.readFileSync(path.join(ROOT, rel), 'utf8');
   const lines = source.split('\n');
-  const seenImports = new Set();
-  const isEmitterFamily = rel.startsWith('lib/v2/targets/scala-play/families/') && rel !== 'lib/v2/targets/scala-play/families/project-scaffold.mjs';
-  const isLayoutModule = rel.startsWith('lib/layout/') || rel === 'lib/derivation/value-object-package.mjs';
-  const isGenericCore = rel.startsWith('lib/') || rel.startsWith('bin/') || rel.startsWith('generators/scala-cqrs-play-service-v2/');
-  const isActiveUnifiedEmitter = ACTIVE_UNIFIED_EMITTERS.has(rel);
-  const isLibrary = (rel.startsWith('lib/') || rel.startsWith('generators/scala-cqrs-play-service-v2/')) &&
-    !rel.startsWith('lib/workshop/client.js');
+  const fileCtx = {
+    seenImports: new Set(),
+    isEmitterFamily: rel.startsWith('lib/v2/targets/scala-play/families/') && rel !== 'lib/v2/targets/scala-play/families/project-scaffold.mjs',
+    isLayoutModule: rel.startsWith('lib/layout/') || rel === 'lib/derivation/value-object-package.mjs',
+    isGenericCore: rel.startsWith('lib/') || rel.startsWith('bin/') || rel.startsWith('generators/scala-cqrs-play-service-v2/'),
+    isActiveUnifiedEmitter: ACTIVE_UNIFIED_EMITTERS.has(rel),
+    isLibrary: (rel.startsWith('lib/') || rel.startsWith('generators/scala-cqrs-play-service-v2/')) && !rel.startsWith('lib/workshop/client.js'),
+    inNegativesBattery: false,
+  };
 
-  let inNegativesBattery = false;
   lines.forEach((raw, idx) => {
     const lineNo = idx + 1;
     const trimmed = raw.trim();
     const isComment = trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*');
-    if (isActiveUnifiedEmitter && (/^(?:export\s+)?function\s+runNegatives\b/u.test(trimmed) || /^const\s+NEGATIVES\s*=/u.test(trimmed))) {
-      inNegativesBattery = true;
+    if (fileCtx.isActiveUnifiedEmitter && (/^(?:export\s+)?function\s+runNegatives\b/u.test(trimmed) || /^const\s+NEGATIVES\s*=/u.test(trimmed))) {
+      fileCtx.inNegativesBattery = true;
     }
-
-    if (!isComment && /^debugger\s*;?$/u.test(trimmed)) {
-      report(rel, lineNo, 'no-debugger', 'debugger statement is forbidden');
-    }
-
-    if (!isComment && /^import\s+.*?\s+from\s+['"]([^'"]+)['"]/u.test(trimmed)) {
-      const m = trimmed.match(/from\s+['"]([^'"]+)['"]/u);
-      if (m) {
-        if (seenImports.has(m[1])) {
-          report(rel, lineNo, 'no-duplicate-imports', `duplicate import source ${JSON.stringify(m[1])}`);
-        }
-        seenImports.add(m[1]);
-      }
-    }
-
-    if ((isEmitterFamily || isLayoutModule || rel === 'tools/lint.mjs') && !isComment) {
-      if (/^(?:export\s+)?var\s+[A-Za-z_$]/u.test(trimmed)) {
-        report(rel, lineNo, 'no-var', 'use const/let instead of var');
-      }
-      if (/^\t/u.test(raw)) {
-        report(rel, lineNo, 'no-tabs', 'use spaces instead of tabs');
-      }
-    }
-
-    if (isLibrary && !isComment && /\bconsole\.log\s*\(/u.test(trimmed)) {
-      report(rel, lineNo, 'no-console-log', 'avoid console.log in library/emitter modules');
-    }
-
-    // Architecture rule: emitter families must not hardcode `app/` Scala path assembly.
-    if (isEmitterFamily && !isComment) {
-      const isGoldenMeta = trimmed.includes('test/reference/') || trimmed.includes('EMISSION_FILES') ||
-        (rel === 'lib/v2/targets/scala-play/families/proto-schema.mjs' && trimmed.includes("startsWith('app/protobuf/')"));
-      if (!isGoldenMeta && /['"`]app\//u.test(trimmed)) {
-        report(rel, lineNo, 'arch/no-hardcoded-app-path', 'route Scala/Proto paths through lib/layout/layout-strategy.mjs instead of hardcoding app/');
-      }
-    }
-
-    // Architecture rule: generic core (lib/, bin/, play-service) and active
-    // unified emitter production code must never hardcode domain/business names
-    // or context flip whitelists.
-    if ((isGenericCore || (isActiveUnifiedEmitter && !inNegativesBattery)) && !isComment && FORBIDDEN_BUSINESS_NAMES.test(trimmed)) {
-      report(rel, lineNo, 'arch/no-business-names', 'generic generator/emitter code must not hardcode business identifiers or domain flip whitelists');
-    }
-
-    // Architecture rule: runtime organization/package literals must be routed
-    // through lib/runtime-profile.mjs instead of hardcoded across lib/ or active emitters.
-    if ((isGenericCore || (isActiveUnifiedEmitter && !inNegativesBattery)) &&
-        rel !== 'lib/runtime-profile.mjs' &&
-        !isComment &&
-        FORBIDDEN_RUNTIME_LITERAL.test(trimmed)) {
-      report(rel, lineNo, 'arch/no-hardcoded-runtime', 'route runtime package/organization coordinates through lib/runtime-profile.mjs');
-    }
-
-    // Wave-9 fail-fast rule: forbid wildcard "*" role bypass in v2 authz templates.
-    if ((rel === 'lib/v2/targets/scala-play/api-auth.mjs' || rel.startsWith('generators/scala-cqrs-play-service-v2/')) &&
-        !isComment &&
-        FORBIDDEN_WILDCARD_AUTHZ.test(trimmed)) {
-      report(rel, lineNo, 'arch/no-wildcard-authz', 'wildcard "*" role bypass is forbidden in authz templates (fail closed)');
-    }
-
-    // Wave-9 fail-fast rule: forbid silent Zero/empty fallbacks on corrupt ReadSide columns.
-    if (rel === 'lib/v2/targets/scala-play/readside.mjs' && !isComment && FORBIDDEN_SILENT_READSIDE_FALLBACK.test(trimmed)) {
-      report(rel, lineNo, 'arch/no-silent-readside-fallback', 'corrupt ReadSide columns must throw IllegalStateException instead of silently falling back to Zero/empty');
-    }
-
-    // Wave-9 fail-fast rule: forbid binding PolicyDlqSink to Noop in GeneratedBindingsModule.
-    if (rel === 'lib/v2/targets/scala-play/block-d-bootstrap.mjs' && !isComment && FORBIDDEN_NOOP_DLQ_BINDING.test(trimmed)) {
-      report(rel, lineNo, 'arch/no-noop-policy-dlq', 'PolicyDlqSink must bind to PolicyDlqBury rather than PolicyDlqSink.Noop');
-    }
-
-    // Wave-9 fail-fast rule: handwrittenFiles in v2 bridges must use handwritten/scala/... (never orphan app/...).
-    if (rel.startsWith('lib/v2/') && !isComment && FORBIDDEN_ORPHAN_HANDWRITTEN_APP.test(trimmed)) {
-      report(rel, lineNo, 'arch/no-orphan-handwritten-app-path', 'handwrittenFiles entries must target handwritten/scala/... rather than orphan app/...');
-    }
-
-    // Phase 1 T01 single-source gate: forbid duplicate Scala type/nominal index helpers outside scala-type-system.mjs.
-    if (
-      rel.startsWith('lib/v2/') &&
-      rel !== 'lib/v2/codegen/scala-type-system.mjs' &&
-      !isComment &&
-      /^function\s+(?:buildNominalIndex|defaultScalaExpr|toV1TypeTree)\s*\(/u.test(trimmed)
-    ) {
-      report(rel, lineNo, 'arch/single-source-scala-types', 'import Scala type helpers from lib/v2/codegen/scala-type-system.mjs instead of duplicating (T01)');
-    }
-
-    // Phase 1 T04 single-source gate: forbid duplicate SBT_FRAMEWORK_IMPORT_RE outside scala-framework-filter.mjs.
-    if (
-      rel.startsWith('lib/v2/') &&
-      rel !== 'lib/v2/scala-framework-filter.mjs' &&
-      !isComment &&
-      /^const\s+SBT_FRAMEWORK_IMPORT_RE/u.test(trimmed)
-    ) {
-      report(rel, lineNo, 'arch/single-source-framework-filter', 'import framework import filters from lib/v2/scala-framework-filter.mjs instead of duplicating (T04)');
-    }
-
-    // Phase 1 T11 fail-closed gate: forbid silent-drop dedupBy in BC monolith packaging.
-    if (
-      rel === 'generators/scala-cqrs-play-service-v2/generate.mjs' &&
-      !isComment &&
-      /^function\s+dedupBy\s*\(/u.test(trimmed)
-    ) {
-      report(rel, lineNo, 'arch/no-silent-bc-merge-dedup', 'mergeCanonicalsForBc must use dedupStructuralChecked so conflicting definitions fail closed (T11)');
-    }
+    if (isComment) return;
+    checkLineHygiene(rel, lineNo, raw, trimmed, fileCtx);
+    checkEmitterAndGenericArch(rel, lineNo, trimmed, fileCtx);
+    checkWave9AndSingleSourceRules(rel, lineNo, trimmed);
   });
 }
 

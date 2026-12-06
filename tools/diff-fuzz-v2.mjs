@@ -161,136 +161,154 @@ function toNum(v) {
   return NaN;
 }
 
+function evalCompareExpr(expr, env) {
+  const l = evalExpr(expr.left, env);
+  const r = evalExpr(expr.right, env);
+  if (expr.op === '==' || expr.op === '=') {
+    if (l === null && r === null) return true;
+    if (typeof l === 'number' || typeof r === 'number') return Math.abs(toNum(l) - toNum(r)) < 1e-9;
+    return l === r;
+  }
+  if (expr.op === '!=') {
+    if (l === null || r === null) return l !== r;
+    if (typeof l === 'number' || typeof r === 'number') return Math.abs(toNum(l) - toNum(r)) >= 1e-9;
+    return l !== r;
+  }
+  const ln = toNum(l);
+  const rn = toNum(r);
+  if (expr.op === '<') return ln < rn - 1e-12;
+  if (expr.op === '<=') return ln <= rn + 1e-12;
+  if (expr.op === '>') return ln > rn + 1e-12;
+  if (expr.op === '>=') return ln >= rn - 1e-12;
+  return false;
+}
+
+function evalInExpr(expr, env) {
+  const el = evalExpr(expr.element, env);
+  if (expr.target?.kind === 'interval') {
+    const x = toNum(el);
+    const lo = toNum(evalExpr(expr.target.min, env));
+    const hi = toNum(evalExpr(expr.target.max, env));
+    const okLo = expr.target.leftInclusive ? x >= lo - 1e-12 : x > lo + 1e-12;
+    const okHi = expr.target.rightInclusive ? x <= hi + 1e-12 : x < hi - 1e-12;
+    return okLo && okHi;
+  }
+  if (expr.target?.kind === 'set') {
+    const items = (expr.target.elements ?? []).map(e => evalExpr(e, env));
+    return items.some(it => it === el);
+  }
+  const col = evalExpr(expr.target, env);
+  if (Array.isArray(col)) return col.some(it => it === el);
+  if (col && typeof col === 'object') return Object.prototype.hasOwnProperty.call(col, String(el));
+  return false;
+}
+
+function evalCallExpr(expr, env) {
+  const arg = (expr.args ?? [])[0] ? evalExpr(expr.args[0], env) : undefined;
+  if (expr.name === 'len' || expr.name === 'count') {
+    if (Array.isArray(arg)) return arg.length;
+    if (arg && typeof arg === 'object') return Object.keys(arg).length;
+    if (typeof arg === 'string') return arg.length;
+    return 0;
+  }
+  if (expr.name === 'sum') {
+    return Array.isArray(arg) ? arg.reduce((acc, v) => acc + toNum(v), 0) : 0;
+  }
+  return undefined;
+}
+
+function evalArithExpr(expr, env) {
+  const l = toNum(evalExpr(expr.left, env));
+  const r = toNum(evalExpr(expr.right, env));
+  if (expr.op === '+') return l + r;
+  if (expr.op === '-') return l - r;
+  if (expr.op === '*') return l * r;
+  if (expr.op === '/') return r === 0 ? NaN : Math.trunc(l / r);
+  return NaN;
+}
+
+function evalHostExpr(expr, env) {
+  const argVals = (expr.args ?? []).map(a => evalExpr(a, env));
+  const key = `@host(${expr.name}(${argVals.join(',')}))`;
+  if (env.scalars && key in env.scalars) return env.scalars[key];
+  const simpleKey = `@host(${expr.name})`;
+  return env.scalars && simpleKey in env.scalars ? env.scalars[simpleKey] : undefined;
+}
+
+function evalVarExpr(expr, env) {
+  if (expr.name in env.locals) return env.locals[expr.name];
+  if (expr.name in env.cmd) return env.cmd[expr.name];
+  if (expr.name in env.state) return env.state[expr.name];
+  return env.aliases.has(expr.name) ? env.state : undefined;
+}
+
+function evalIndexExpr(expr, env) {
+  const col = evalExpr(expr.collection, env);
+  const idx = evalExpr(expr.index, env);
+  if (Array.isArray(col)) return col[Number(idx)];
+  return col && typeof col === 'object' ? (col[String(idx)] ?? 0) : undefined;
+}
+
+function evalLookupExpr(expr, env) {
+  if (expr.kind === 'host') return evalHostExpr(expr, env);
+  if (expr.kind === 'extern-ref') return Boolean(env.externs?.[expr.name ?? env.externNames?.[expr.index]]);
+  if (expr.kind === 'var') return evalVarExpr(expr, env);
+  if (expr.kind === 'member') {
+    const obj = evalExpr(expr.object, env);
+    return obj === null || obj === undefined ? undefined : obj[expr.field];
+  }
+  return evalIndexExpr(expr, env);
+}
+
+function evalEmptinessExpr(expr, env) {
+  const t = evalExpr(expr.target, env);
+  const isEmpty = t === null || t === undefined
+    || (Array.isArray(t) && t.length === 0)
+    || (typeof t === 'string' && t.length === 0)
+    || (typeof t === 'object' && Object.keys(t).length === 0);
+  return expr.check === 'empty' ? isEmpty : !isEmpty;
+}
+
+function evalQuantifierExpr(expr, env) {
+  const col = evalExpr(expr.collection, env);
+  const items = Array.isArray(col) ? col : [];
+  if (expr.quantifier === 'forall') {
+    return items.every(item => evalExpr(expr.body, { ...env, locals: { ...env.locals, [expr.variable]: item } }));
+  }
+  if (expr.quantifier === 'exists') {
+    return items.some(item => evalExpr(expr.body, { ...env, locals: { ...env.locals, [expr.variable]: item } }));
+  }
+  return false;
+}
+
+const EVAL_EXPR_HANDLERS = {
+  boolean: expr => Boolean(expr.value),
+  number: expr => Number(expr.value),
+  string: expr => String(expr.value),
+  none: () => null,
+  host: evalLookupExpr,
+  'extern-ref': evalLookupExpr,
+  var: evalLookupExpr,
+  member: evalLookupExpr,
+  index: evalLookupExpr,
+  not: (expr, env) => !evalExpr(expr.argument, env),
+  neg: (expr, env) => -toNum(evalExpr(expr.argument, env)),
+  binary: (expr, env) => {
+    if (expr.op === 'and') return Boolean(evalExpr(expr.left, env)) && Boolean(evalExpr(expr.right, env));
+    return expr.op === 'or' ? Boolean(evalExpr(expr.left, env)) || Boolean(evalExpr(expr.right, env)) : undefined;
+  },
+  arith: evalArithExpr,
+  compare: evalCompareExpr,
+  in: evalInExpr,
+  emptiness: evalEmptinessExpr,
+  call: evalCallExpr,
+  quantifier: evalQuantifierExpr,
+};
+
 function evalExpr(expr, env) {
   if (!expr) return true;
-  switch (expr.kind) {
-    case 'boolean': return Boolean(expr.value);
-    case 'number': return Number(expr.value);
-    case 'string': return String(expr.value);
-    case 'none': return null;
-    case 'host': {
-      const argVals = (expr.args ?? []).map(a => evalExpr(a, env));
-      const key = `@host(${expr.name}(${argVals.join(',')}))`;
-      if (env.scalars && key in env.scalars) return env.scalars[key];
-      const simpleKey = `@host(${expr.name})`;
-      if (env.scalars && simpleKey in env.scalars) return env.scalars[simpleKey];
-      return undefined;
-    }
-    case 'extern-ref': {
-      const name = expr.name ?? env.externNames?.[expr.index];
-      return Boolean(env.externs?.[name]);
-    }
-    case 'var': {
-      if (expr.name in env.locals) return env.locals[expr.name];
-      if (expr.name in env.cmd) return env.cmd[expr.name];
-      if (expr.name in env.state) return env.state[expr.name];
-      if (env.aliases.has(expr.name)) return env.state;
-      return undefined;
-    }
-    case 'member': {
-      const obj = evalExpr(expr.object, env);
-      if (obj === null || obj === undefined) return undefined;
-      return obj[expr.field];
-    }
-    case 'index': {
-      const col = evalExpr(expr.collection, env);
-      const idx = evalExpr(expr.index, env);
-      if (Array.isArray(col)) return col[Number(idx)];
-      if (col && typeof col === 'object') return col[String(idx)] ?? 0;
-      return undefined;
-    }
-    case 'not': return !evalExpr(expr.argument, env);
-    case 'neg': return -toNum(evalExpr(expr.argument, env));
-    case 'binary': {
-      if (expr.op === 'and') return Boolean(evalExpr(expr.left, env)) && Boolean(evalExpr(expr.right, env));
-      if (expr.op === 'or') return Boolean(evalExpr(expr.left, env)) || Boolean(evalExpr(expr.right, env));
-      return undefined;
-    }
-    case 'arith': {
-      const l = toNum(evalExpr(expr.left, env));
-      const r = toNum(evalExpr(expr.right, env));
-      if (expr.op === '+') return l + r;
-      if (expr.op === '-') return l - r;
-      if (expr.op === '*') return l * r;
-      if (expr.op === '/') return r === 0 ? NaN : Math.trunc(l / r);
-      return NaN;
-    }
-    case 'compare': {
-      const l = evalExpr(expr.left, env);
-      const r = evalExpr(expr.right, env);
-      if (expr.op === '==' || expr.op === '=') {
-        if (l === null && r === null) return true;
-        if (typeof l === 'number' || typeof r === 'number') return Math.abs(toNum(l) - toNum(r)) < 1e-9;
-        return l === r;
-      }
-      if (expr.op === '!=') {
-        if (l === null || r === null) return l !== r;
-        if (typeof l === 'number' || typeof r === 'number') return Math.abs(toNum(l) - toNum(r)) >= 1e-9;
-        return l !== r;
-      }
-      const ln = toNum(l);
-      const rn = toNum(r);
-      if (expr.op === '<') return ln < rn - 1e-12;
-      if (expr.op === '<=') return ln <= rn + 1e-12;
-      if (expr.op === '>') return ln > rn + 1e-12;
-      if (expr.op === '>=') return ln >= rn - 1e-12;
-      return false;
-    }
-    case 'in': {
-      const el = evalExpr(expr.element, env);
-      if (expr.target?.kind === 'interval') {
-        const x = toNum(el);
-        const lo = toNum(evalExpr(expr.target.min, env));
-        const hi = toNum(evalExpr(expr.target.max, env));
-        const okLo = expr.target.leftInclusive ? x >= lo - 1e-12 : x > lo + 1e-12;
-        const okHi = expr.target.rightInclusive ? x <= hi + 1e-12 : x < hi - 1e-12;
-        return okLo && okHi;
-      }
-      if (expr.target?.kind === 'set') {
-        const items = (expr.target.elements ?? []).map(e => evalExpr(e, env));
-        return items.some(it => it === el);
-      }
-      const col = evalExpr(expr.target, env);
-      if (Array.isArray(col)) return col.some(it => it === el);
-      if (col && typeof col === 'object') return Object.prototype.hasOwnProperty.call(col, String(el));
-      return false;
-    }
-    case 'emptiness': {
-      const t = evalExpr(expr.target, env);
-      const isEmpty = t === null || t === undefined
-        || (Array.isArray(t) && t.length === 0)
-        || (typeof t === 'string' && t.length === 0)
-        || (typeof t === 'object' && Object.keys(t).length === 0);
-      return expr.check === 'empty' ? isEmpty : !isEmpty;
-    }
-    case 'call': {
-      const arg = (expr.args ?? [])[0] ? evalExpr(expr.args[0], env) : undefined;
-      if (expr.name === 'len' || expr.name === 'count') {
-        if (Array.isArray(arg)) return arg.length;
-        if (arg && typeof arg === 'object') return Object.keys(arg).length;
-        if (typeof arg === 'string') return arg.length;
-        return 0;
-      }
-      if (expr.name === 'sum') {
-        if (Array.isArray(arg)) return arg.reduce((acc, v) => acc + toNum(v), 0);
-        return 0;
-      }
-      return undefined;
-    }
-    case 'quantifier': {
-      const col = evalExpr(expr.collection, env);
-      const items = Array.isArray(col) ? col : [];
-      if (expr.quantifier === 'forall') {
-        return items.every(item => evalExpr(expr.body, { ...env, locals: { ...env.locals, [expr.variable]: item } }));
-      }
-      if (expr.quantifier === 'exists') {
-        return items.some(item => evalExpr(expr.body, { ...env, locals: { ...env.locals, [expr.variable]: item } }));
-      }
-      return false;
-    }
-    default:
-      return undefined;
-  }
+  const handler = EVAL_EXPR_HANDLERS[expr.kind];
+  return handler ? handler(expr, env) : undefined;
 }
 
 function checkBalancedBraces(text) {
@@ -313,41 +331,8 @@ function checkBalancedBraces(text) {
   return depth === 0;
 }
 
-// Build a Domain-layer YAML + EARS case from a Pairwise tuple
-function buildDomainPairwiseCase(row, idx) {
-  const aggName = `PwDom${idx}`;
-  const cmdName = `ExecDom${idx}`;
-  const evName = `DomExecuted${idx}`;
-  const a = 'agg';
-
-  const exactTypes = [];
-  const valueObjects = [];
-  const stateFields = [];
-  const cmdParams = [];
-  const evFields = [];
-  const ruleRefs = [];
-  const axioms = [];
-  const rejectRules = [];
-  const okConds = [];
-  const posts = [];
-
-  // Dimension 1: numericType
-  const scale = row.numericType === 'decimal8' ? 8 : (row.numericType === 'decimal2' ? 2 : 0);
-  const numType = scale > 0 ? 'ScaledAmt' : 'Int';
-  const lit = n => (scale > 0 ? `"${n}.${'0'.repeat(scale)}"` : `${n}`);
-  if (scale > 0) {
-    exactTypes.push(`  - name: ScaledAmt\n    form: decimal\n    scale: ${scale}`);
-  }
-  stateFields.push(`      - minAmt: ${numType} = ${lit(1)}`);
-  stateFields.push(`      - maxAmt: ${numType} = ${lit(50)}`);
-  stateFields.push(`      - usedAmt: ${numType} = ${lit(0)}`);
-  stateFields.push(`      - capAmt: ${numType} = ${lit(200)}`);
-  cmdParams.push(`          - amt: ${numType}`);
-  evFields.push(`          - amt: ${numType}`);
-  axioms.push(`  [AX_NUM_1] ALWAYS ${a}.minAmt <= ${a}.maxAmt`);
-  axioms.push(`  [AX_NUM_2] ALWAYS ${a}.usedAmt <= ${a}.capAmt`);
-
-  // Dimension 4: guardOp
+function applyDomainGuardOp(row, a, ctx) {
+  const { stateFields, cmdParams, evFields, ruleRefs, rejectRules, okConds, posts } = ctx;
   if (row.guardOp === 'interval') {
     ruleRefs.push('      R_NUM: "amount in range"');
     rejectRules.push(`  [R_NUM] IF not (amt in [${a}.minAmt..${a}.maxAmt]) THEN SHALL reject request with R_NUM`);
@@ -358,15 +343,13 @@ function buildDomainPairwiseCase(row, idx) {
     rejectRules.push(`  [R_STATUS] IF ${a}.status in {"blocked", "frozen"} THEN SHALL reject request with R_STATUS`);
     okConds.push(`not (${a}.status in {"blocked", "frozen"})`);
   } else if (row.guardOp === 'demorgan_open_iv') {
-    stateFields.push('      - activeFlag: Bool = true');
-    stateFields.push('      - floorVal: Int = 0');
+    stateFields.push('      - activeFlag: Bool = true', '      - floorVal: Int = 0');
     cmdParams.push('          - bonus: Int');
     evFields.push('          - bonus: Int');
     ruleRefs.push('      R_DEMORGAN: "demorgan & open interval check"');
     rejectRules.push(`  [R_DEMORGAN] IF not (${a}.activeFlag == true and bonus in (${a}.floorVal..100)) or not (not (bonus < 0)) THEN SHALL reject request with R_DEMORGAN`);
     okConds.push(`(${a}.activeFlag == true and bonus in (${a}.floorVal..100)) and not (bonus < 0)`);
-    posts.push(`              ${a}.floorVal' = bonus - 1`);
-    posts.push(`              ${a}.activeFlag' = true`);
+    posts.push(`              ${a}.floorVal' = bonus - 1`, `              ${a}.activeFlag' = true`);
   } else if (row.guardOp === 'emptiness_check') {
     cmdParams.push('          - memoCode: String');
     evFields.push('          - memoCode: String');
@@ -381,129 +364,141 @@ function buildDomainPairwiseCase(row, idx) {
     rejectRules.push(`  [R_FROZEN] IF ${a}.frozen == true and forceAllow == false THEN SHALL reject request with R_FROZEN`);
     okConds.push(`not (${a}.frozen == true and forceAllow == false)`);
   }
+}
 
-  // Common cap guard + post update on usedAmt
-  ruleRefs.push('      R_CAP: "within cap"');
-  rejectRules.push(`  [R_CAP] IF ${a}.usedAmt + amt > ${a}.capAmt THEN SHALL reject request with R_CAP`);
-  okConds.push(`${a}.usedAmt + amt <= ${a}.capAmt`);
-  posts.push(`              ${a}.usedAmt' = ${a}.usedAmt + amt`);
-
-  // Dimension 2: collectionFeat
+function applyDomainCollectionFeat(row, a, ctx) {
+  const { valueObjects, stateFields, cmdParams, evFields, axioms, ruleRefs, rejectRules, okConds, posts } = ctx;
   if (row.collectionFeat === 'seq_in_len') {
     stateFields.push('      - tags: Seq[String]');
     cmdParams.push('          - tag: String');
     evFields.push('          - tag: String');
-    ruleRefs.push('      R_DUP_TAG: "no duplicate tag"');
-    ruleRefs.push('      R_MAX_TAG: "max tags"');
-    rejectRules.push(`  [R_DUP_TAG] IF tag in ${a}.tags THEN SHALL reject request with R_DUP_TAG`);
-    rejectRules.push(`  [R_MAX_TAG] IF len(${a}.tags) >= 3 THEN SHALL reject request with R_MAX_TAG`);
+    ruleRefs.push('      R_DUP_TAG: "no duplicate tag"', '      R_MAX_TAG: "max tags"');
+    rejectRules.push(`  [R_DUP_TAG] IF tag in ${a}.tags THEN SHALL reject request with R_DUP_TAG`, `  [R_MAX_TAG] IF len(${a}.tags) >= 3 THEN SHALL reject request with R_MAX_TAG`);
     okConds.push(`not (tag in ${a}.tags) and len(${a}.tags) < 3`);
   } else if (row.collectionFeat === 'seq_quant_sum') {
-    stateFields.push('      - scores: Seq[Int]');
-    stateFields.push('      - scoreLimit: Int = 100');
-    ruleRefs.push('      R_SCORE_LOW: "score floor"');
-    ruleRefs.push('      R_SCORE_SUM: "score sum cap"');
-    rejectRules.push(`  [R_SCORE_LOW] IF exists s in ${a}.scores: s < 1 THEN SHALL reject request with R_SCORE_LOW`);
-    rejectRules.push(`  [R_SCORE_SUM] IF sum(${a}.scores) > ${a}.scoreLimit THEN SHALL reject request with R_SCORE_SUM`);
+    stateFields.push('      - scores: Seq[Int]', '      - scoreLimit: Int = 100');
+    ruleRefs.push('      R_SCORE_LOW: "score floor"', '      R_SCORE_SUM: "score sum cap"');
+    rejectRules.push(`  [R_SCORE_LOW] IF exists s in ${a}.scores: s < 1 THEN SHALL reject request with R_SCORE_LOW`, `  [R_SCORE_SUM] IF sum(${a}.scores) > ${a}.scoreLimit THEN SHALL reject request with R_SCORE_SUM`);
     okConds.push(`(forall s in ${a}.scores: s >= 1) and sum(${a}.scores) <= ${a}.scoreLimit`);
   } else if (row.collectionFeat === 'map_index_post') {
-    stateFields.push('      - bucketMap: Map[String, Int]');
-    stateFields.push('      - bucketCap: Int = 40');
-    cmdParams.push('          - bucketKey: String');
-    cmdParams.push('          - bucketDelta: Int');
-    evFields.push('          - bucketKey: String');
-    evFields.push('          - bucketDelta: Int');
+    stateFields.push('      - bucketMap: Map[String, Int]', '      - bucketCap: Int = 40');
+    cmdParams.push('          - bucketKey: String', '          - bucketDelta: Int');
+    evFields.push('          - bucketKey: String', '          - bucketDelta: Int');
     axioms.push(`  [AX_MAP] ALWAYS ${a}.bucketMap[bucketKey] <= ${a}.bucketCap`);
-    ruleRefs.push('      R_MAP_NEG: "positive bucket delta"');
-    ruleRefs.push('      R_MAP_CAP: "bucket cap"');
-    rejectRules.push('  [R_MAP_NEG] IF bucketDelta <= 0 THEN SHALL reject request with R_MAP_NEG');
-    rejectRules.push(`  [R_MAP_CAP] IF ${a}.bucketMap[bucketKey] + bucketDelta > ${a}.bucketCap THEN SHALL reject request with R_MAP_CAP`);
+    ruleRefs.push('      R_MAP_NEG: "positive bucket delta"', '      R_MAP_CAP: "bucket cap"');
+    rejectRules.push('  [R_MAP_NEG] IF bucketDelta <= 0 THEN SHALL reject request with R_MAP_NEG', `  [R_MAP_CAP] IF ${a}.bucketMap[bucketKey] + bucketDelta > ${a}.bucketCap THEN SHALL reject request with R_MAP_CAP`);
     okConds.push(`bucketDelta > 0 and ${a}.bucketMap[bucketKey] + bucketDelta <= ${a}.bucketCap`);
     posts.push(`              ${a}.bucketMap'[bucketKey] = ${a}.bucketMap[bucketKey] + bucketDelta`);
   } else if (row.collectionFeat === 'nested_map_2d') {
-    stateFields.push('      - matrix: Map[String, Map[String, Int]]');
-    stateFields.push('      - cellCap: Int = 30');
-    stateFields.push('      - accCellDelta: Int = 0');
-    cmdParams.push('          - rowKey: String');
-    cmdParams.push('          - colKey: String');
-    cmdParams.push('          - cellDelta: Int');
-    evFields.push('          - rowKey: String');
-    evFields.push('          - colKey: String');
-    evFields.push('          - cellDelta: Int');
+    stateFields.push('      - matrix: Map[String, Map[String, Int]]', '      - cellCap: Int = 30', '      - accCellDelta: Int = 0');
+    cmdParams.push('          - rowKey: String', '          - colKey: String', '          - cellDelta: Int');
+    evFields.push('          - rowKey: String', '          - colKey: String', '          - cellDelta: Int');
     axioms.push(`  [AX_2D] ALWAYS ${a}.matrix[rowKey][colKey] <= ${a}.cellCap`);
-    ruleRefs.push('      R_2D_NEG: "positive cellDelta"');
-    ruleRefs.push('      R_2D_CAP: "2d cell cap"');
-    rejectRules.push('  [R_2D_NEG] IF cellDelta <= 0 THEN SHALL reject request with R_2D_NEG');
-    rejectRules.push(`  [R_2D_CAP] IF ${a}.matrix[rowKey][colKey] + cellDelta > ${a}.cellCap THEN SHALL reject request with R_2D_CAP`);
+    ruleRefs.push('      R_2D_NEG: "positive cellDelta"', '      R_2D_CAP: "2d cell cap"');
+    rejectRules.push('  [R_2D_NEG] IF cellDelta <= 0 THEN SHALL reject request with R_2D_NEG', `  [R_2D_CAP] IF ${a}.matrix[rowKey][colKey] + cellDelta > ${a}.cellCap THEN SHALL reject request with R_2D_CAP`);
     okConds.push(`cellDelta > 0 and ${a}.matrix[rowKey][colKey] + cellDelta <= ${a}.cellCap`);
     posts.push(`              ${a}.accCellDelta' = ${a}.accCellDelta + cellDelta`);
   } else if (row.collectionFeat === 'seq_record_quant') {
     valueObjects.push('  - name: LineItem\n    fields:\n      - qty: Int\n      - price: Int\n      - code: String');
     stateFields.push('      - lines: Seq[LineItem]');
-    ruleRefs.push('      R_BAD_LINE: "every line item must have valid qty and non-empty code"');
-    ruleRefs.push('      R_TOO_MANY: "max 5 lines"');
-    rejectRules.push(`  [R_BAD_LINE] IF exists li in ${a}.lines: not (li.qty in [1..50] and li.price >= 0 and li.code is not empty) THEN SHALL reject request with R_BAD_LINE`);
-    rejectRules.push(`  [R_TOO_MANY] IF count(${a}.lines) > 5 THEN SHALL reject request with R_TOO_MANY`);
+    ruleRefs.push('      R_BAD_LINE: "every line item must have valid qty and non-empty code"', '      R_TOO_MANY: "max 5 lines"');
+    rejectRules.push(`  [R_BAD_LINE] IF exists li in ${a}.lines: not (li.qty in [1..50] and li.price >= 0 and li.code is not empty) THEN SHALL reject request with R_BAD_LINE`, `  [R_TOO_MANY] IF count(${a}.lines) > 5 THEN SHALL reject request with R_TOO_MANY`);
     okConds.push(`(forall li in ${a}.lines: (li.qty in [1..50] and li.price >= 0 and li.code is not empty)) and count(${a}.lines) <= 5`);
   } else if (row.collectionFeat === 'map_record_subfield') {
     valueObjects.push('  - name: SlotRec\n    fields:\n      - used: Int\n      - limit: Int');
-    stateFields.push('      - slots: Map[String, SlotRec]');
-    stateFields.push('      - accSlotReq: Int = 0');
-    cmdParams.push('          - slotId: String');
-    cmdParams.push('          - slotReq: Int');
-    evFields.push('          - slotId: String');
-    evFields.push('          - slotReq: Int');
-    ruleRefs.push('      R_SLOT_NEG: "positive slotReq"');
-    ruleRefs.push('      R_SLOT_CAP: "slot limit exceeded"');
-    rejectRules.push('  [R_SLOT_NEG] IF slotReq <= 0 THEN SHALL reject request with R_SLOT_NEG');
-    rejectRules.push(`  [R_SLOT_CAP] IF ${a}.slots[slotId].used + slotReq > ${a}.slots[slotId].limit THEN SHALL reject request with R_SLOT_CAP`);
+    stateFields.push('      - slots: Map[String, SlotRec]', '      - accSlotReq: Int = 0');
+    cmdParams.push('          - slotId: String', '          - slotReq: Int');
+    evFields.push('          - slotId: String', '          - slotReq: Int');
+    ruleRefs.push('      R_SLOT_NEG: "positive slotReq"', '      R_SLOT_CAP: "slot limit exceeded"');
+    rejectRules.push('  [R_SLOT_NEG] IF slotReq <= 0 THEN SHALL reject request with R_SLOT_NEG', `  [R_SLOT_CAP] IF ${a}.slots[slotId].used + slotReq > ${a}.slots[slotId].limit THEN SHALL reject request with R_SLOT_CAP`);
     okConds.push(`slotReq > 0 and ${a}.slots[slotId].used + slotReq <= ${a}.slots[slotId].limit`);
     posts.push(`              ${a}.accSlotReq' = ${a}.accSlotReq + slotReq`);
   }
+}
 
-  // Dimension 3: optionalFeat
+function applyDomainOptionalFeat(row, a, ctx) {
+  const { valueObjects, stateFields, cmdParams, evFields, ruleRefs, rejectRules, okConds, posts } = ctx;
   if (row.optionalFeat === 'opt_scalar') {
     stateFields.push('      - noteCode: Optional[Int]');
     ruleRefs.push('      R_OPT_NONE: "noteCode required"');
     rejectRules.push(`  [R_OPT_NONE] IF ${a}.noteCode == none THEN SHALL reject request with R_OPT_NONE`);
     okConds.push(`${a}.noteCode != none`);
   } else if (row.optionalFeat === 'deep_record_copy') {
-    valueObjects.push('  - name: InnerLeaf\n    fields:\n      - label: String\n      - ver: Int');
-    valueObjects.push('  - name: OuterWrap\n    fields:\n      - leaf: InnerLeaf\n      - tag: String');
-    stateFields.push('      - wrap: OuterWrap');
-    stateFields.push('      - tempNote: Optional[String]');
+    valueObjects.push('  - name: InnerLeaf\n    fields:\n      - label: String\n      - ver: Int', '  - name: OuterWrap\n    fields:\n      - leaf: InnerLeaf\n      - tag: String');
+    stateFields.push('      - wrap: OuterWrap', '      - tempNote: Optional[String]');
     cmdParams.push('          - nextLabel: String');
     evFields.push('          - nextLabel: String');
     ruleRefs.push('      R_LEAF_VER: "leaf version must be non-negative"');
     rejectRules.push(`  [R_LEAF_VER] IF ${a}.wrap.leaf.ver < 0 THEN SHALL reject request with R_LEAF_VER`);
     okConds.push(`${a}.wrap.leaf.ver >= 0`);
-    posts.push(`              ${a}.wrap.leaf.label' = nextLabel`);
-    posts.push(`              ${a}.wrap.leaf.ver' = ${a}.wrap.leaf.ver + 1`);
-    posts.push(`              ${a}.tempNote' = none`);
+    posts.push(`              ${a}.wrap.leaf.label' = nextLabel`, `              ${a}.wrap.leaf.ver' = ${a}.wrap.leaf.ver + 1`, `              ${a}.tempNote' = none`);
   } else if (row.optionalFeat === 'opt_record_post') {
     valueObjects.push('  - name: OwnerMeta\n    fields:\n      - level: Int\n      - owner: String');
     stateFields.push('      - meta: Optional[OwnerMeta]');
     cmdParams.push('          - nextOwner: String');
     evFields.push('          - nextOwner: String');
-    ruleRefs.push('      R_META_NONE: "meta required"');
-    ruleRefs.push('      R_META_LVL: "meta level >= 1"');
-    rejectRules.push(`  [R_META_NONE] IF ${a}.meta == none THEN SHALL reject request with R_META_NONE`);
-    rejectRules.push(`  [R_META_LVL] IF ${a}.meta != none and ${a}.meta.level < 1 THEN SHALL reject request with R_META_LVL`);
+    ruleRefs.push('      R_META_NONE: "meta required"', '      R_META_LVL: "meta level >= 1"');
+    rejectRules.push(`  [R_META_NONE] IF ${a}.meta == none THEN SHALL reject request with R_META_NONE`, `  [R_META_LVL] IF ${a}.meta != none and ${a}.meta.level < 1 THEN SHALL reject request with R_META_LVL`);
     okConds.push(`${a}.meta != none and ${a}.meta.level >= 1`);
     posts.push(`              ${a}.meta.owner' = nextOwner`);
   }
+}
 
-  // Dimension 6: hostFeat (@host L2 cloze computation)
+// Build a Domain-layer YAML + EARS case from a Pairwise tuple
+function buildDomainPairwiseCase(row, idx) {
+  const aggName = `PwDom${idx}`;
+  const cmdName = `ExecDom${idx}`;
+  const evName = `DomExecuted${idx}`;
+  const a = 'agg';
+
+  const ctx = {
+    exactTypes: [],
+    valueObjects: [],
+    stateFields: [],
+    cmdParams: [],
+    evFields: [],
+    ruleRefs: [],
+    axioms: [],
+    rejectRules: [],
+    okConds: [],
+    posts: [],
+  };
+
+  let scale = 0;
+  if (row.numericType === 'decimal8') scale = 8;
+  else if (row.numericType === 'decimal2') scale = 2;
+  const numType = scale > 0 ? 'ScaledAmt' : 'Int';
+  const lit = n => (scale > 0 ? `"${n}.${'0'.repeat(scale)}"` : `${n}`);
+  if (scale > 0) ctx.exactTypes.push(`  - name: ScaledAmt\n    form: decimal\n    scale: ${scale}`);
+
+  ctx.stateFields.push(
+    `      - minAmt: ${numType} = ${lit(1)}`,
+    `      - maxAmt: ${numType} = ${lit(50)}`,
+    `      - usedAmt: ${numType} = ${lit(0)}`,
+    `      - capAmt: ${numType} = ${lit(200)}`,
+  );
+  ctx.cmdParams.push(`          - amt: ${numType}`);
+  ctx.evFields.push(`          - amt: ${numType}`);
+  ctx.axioms.push(`  [AX_NUM_1] ALWAYS ${a}.minAmt <= ${a}.maxAmt`, `  [AX_NUM_2] ALWAYS ${a}.usedAmt <= ${a}.capAmt`);
+
+  applyDomainGuardOp(row, a, ctx);
+  ctx.ruleRefs.push('      R_CAP: "within cap"');
+  ctx.rejectRules.push(`  [R_CAP] IF ${a}.usedAmt + amt > ${a}.capAmt THEN SHALL reject request with R_CAP`);
+  ctx.okConds.push(`${a}.usedAmt + amt <= ${a}.capAmt`);
+  ctx.posts.push(`              ${a}.usedAmt' = ${a}.usedAmt + amt`);
+
+  applyDomainCollectionFeat(row, a, ctx);
+  applyDomainOptionalFeat(row, a, ctx);
+
   if (row.hostFeat === 'host_l2') {
-    ruleRefs.push('      R_HOST_FEE: "host fee check"');
-    rejectRules.push(`  [R_HOST_FEE] IF @host(computeFee, amt) > ${a}.capAmt THEN SHALL reject request with R_HOST_FEE`);
-    okConds.push(`@host(computeFee, amt) <= ${a}.capAmt`);
+    ctx.ruleRefs.push('      R_HOST_FEE: "host fee check"');
+    ctx.rejectRules.push(`  [R_HOST_FEE] IF @host(computeFee, amt) > ${a}.capAmt THEN SHALL reject request with R_HOST_FEE`);
+    ctx.okConds.push(`@host(computeFee, amt) <= ${a}.capAmt`);
   }
 
-  // Dimension 5: readsideFeat
   let readModelsYaml = '';
   if (row.readsideFeat === 'reserved_col') {
-    stateFields.push('      - order: String = "default"');
+    ctx.stateFields.push('      - order: String = "default"');
     readModelsYaml = `
 readModels:
   - name: ${aggName}SummaryView
@@ -525,39 +520,86 @@ readModels:
   const yaml = `
 system: pwdom
 context: dom${idx}
-${exactTypes.length > 0 ? `exactTypes:\n${exactTypes.join('\n')}` : ''}
-${valueObjects.length > 0 ? `valueObjects:\n${valueObjects.join('\n')}` : ''}
+${ctx.exactTypes.length > 0 ? `exactTypes:\n${ctx.exactTypes.join('\n')}` : ''}
+${ctx.valueObjects.length > 0 ? `valueObjects:\n${ctx.valueObjects.join('\n')}` : ''}
 aggregates:
   - name: ${aggName}
     aliases: [${a}, state]
     stateFields:
-${stateFields.join('\n')}
+${ctx.stateFields.join('\n')}
     commands:
       - name: ${cmdName}
         parameters:
-${cmdParams.join('\n')}
+${ctx.cmdParams.join('\n')}
         produces: [${evName}]
     events:
       - name: ${evName}
         fields:
-${evFields.join('\n')}
+${ctx.evFields.join('\n')}
     ruleRefs:
-${ruleRefs.join('\n')}
+${ctx.ruleRefs.join('\n')}
 ${readModelsYaml}
 `;
 
   const ears = `
 slice ${aggName}.${cmdName}
 axioms:
-${axioms.join('\n')}
+${ctx.axioms.join('\n')}
 rules:
-${rejectRules.join('\n')}
-  [R_OK] WHILE ${okConds.join(' and ')} WHEN ${cmdName} SHALL emit ${evName}
+${ctx.rejectRules.join('\n')}
+  [R_OK] WHILE ${ctx.okConds.join(' and ')} WHEN ${cmdName} SHALL emit ${evName}
          post:
-${posts.join('\n')}
+${ctx.posts.join('\n')}
 `;
 
   return { layer: 'domain', label: JSON.stringify(row), aggName, cmdName, yaml, ears };
+}
+
+function buildAppAuthzYaml(authzMode, aggName) {
+  if (authzMode === 'external-pdp') {
+    return `        authz:\n          mode: external-pdp\n          policyRef: "pw.submit"\n          roles: [operator]\n          bindPrincipal:\n            - param: tenantId\n              from: principal.tenantId`;
+  }
+  if (authzMode === 'public-anon') {
+    return `        callerKind: anonymous\n        authz:\n          mode: public`;
+  }
+  if (authzMode === 'resource-policy') {
+    return `        authz:\n          mode: resource-policy\n          policyRef: "pw.owner"\n          allowedRoles: [operator]\n          resource:\n            type: ${aggName}\n            idFrom: param.reqId\n            ownerField: ownerId`;
+  }
+  return `        authz:\n          mode: static-roles\n          roles: [operator]`;
+}
+
+function buildAppStoryRules({ row, portName, opName, aggName, cmdName, zeroLit }) {
+  const storyRules = [
+    `  [ST_UNAUTH] IF not actorAuthorized(actor)\n              WHEN ${portName}.${opName}\n              THEN SHALL reject request with UNAUTHORIZED`,
+    `  [ST_BAD_QTY] IF qty <= ${zeroLit}\n               WHEN ${portName}.${opName} AND actorAuthorized(actor)\n               THEN SHALL reject request with INVALID_INPUT`,
+  ];
+  if (row.externPattern === 'dual_extern_and_or') {
+    if (row.actionCombo === 'pin_dispatch_forbid') {
+      storyRules.push(
+        `  [ST_NEW]    WHILE not alreadyRecorded(actor, reqId) and qty > ${zeroLit}\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL pin ReqOriginal from (actor, reqId)\n                AND dispatch ${aggName}.${cmdName}\n                AND respond StoryAck with ack.replayed == false and ack.accepted == true`,
+        `  [ST_REPLAY] WHILE alreadyRecorded(actor, reqId) and qty > ${zeroLit}\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL respond StoryAck with ack.replayed == true and ack.accepted == true\n                AND SHALL NOT dispatch ${aggName}.${cmdName}`,
+      );
+    } else if (row.actionCombo === 'readmodel_expose') {
+      storyRules.push(
+        `  [ST_NEW]    WHILE not alreadyRecorded(actor, reqId) and qty > ${zeroLit}\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL dispatch ${aggName}.${cmdName}\n                AND expose ${aggName}View as view`,
+        `  [ST_REPLAY] WHILE alreadyRecorded(actor, reqId) and qty > ${zeroLit}\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL expose ${aggName}View as view\n                AND SHALL NOT dispatch ${aggName}.${cmdName}`,
+      );
+    } else {
+      storyRules.push(
+        `  [ST_NEW]    WHILE not alreadyRecorded(actor, reqId) and qty > ${zeroLit}\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL dispatch ${aggName}.${cmdName}\n                AND respond StoryAck with ack.replayed == false and ack.accepted == true`,
+        `  [ST_REPLAY] WHILE alreadyRecorded(actor, reqId) and qty > ${zeroLit}\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL reject request with DUPLICATE_REQUEST`,
+      );
+    }
+    return storyRules;
+  }
+  if (row.actionCombo === 'pin_dispatch_forbid') {
+    storyRules.push(`  [ST_OK]     WHILE actorAuthorized(actor) and qty > ${zeroLit}\n              WHEN ${portName}.${opName}\n              SHALL pin ReqOriginal from (actor, reqId)\n                AND dispatch ${aggName}.${cmdName}\n                AND respond StoryAck with ack.replayed == false and ack.accepted == true`);
+  } else if (row.actionCombo === 'readmodel_expose') {
+    storyRules.push(`  [ST_OK]     WHILE actorAuthorized(actor) and qty > ${zeroLit}\n              WHEN ${portName}.${opName}\n              SHALL dispatch ${aggName}.${cmdName}\n                AND expose ${aggName}View as view`);
+  } else {
+    storyRules.push(`  [ST_OK]     WHILE actorAuthorized(actor) and qty > ${zeroLit}\n              WHEN ${portName}.${opName}\n              SHALL dispatch ${aggName}.${cmdName}\n                AND respond StoryAck with ack.replayed == false and ack.accepted == true`);
+  }
+  return storyRules;
 }
 
 // Build an Application / Story-layer YAML + EARS case from a Pairwise tuple
@@ -569,54 +611,20 @@ function buildAppPairwiseCase(row, idx) {
   const cmdName = `Reserve${idx}`;
   const evName = `Reserved${idx}`;
 
-  const authzYaml = row.authzMode === 'external-pdp'
-    ? `        authz:\n          mode: external-pdp\n          policyRef: "pw.submit"\n          roles: [operator]\n          bindPrincipal:\n            - param: tenantId\n              from: principal.tenantId`
-    : row.authzMode === 'public-anon'
-      ? `        callerKind: anonymous\n        authz:\n          mode: public`
-      : row.authzMode === 'resource-policy'
-        ? `        authz:\n          mode: resource-policy\n          policyRef: "pw.owner"\n          allowedRoles: [operator]\n          resource:\n            type: ${aggName}\n            idFrom: param.reqId\n            ownerField: ownerId`
-        : `        authz:\n          mode: static-roles\n          roles: [operator]`;
-
-  const extraParams = row.paramShape === 'decimal_and_seq'
-    ? '          - qty: AmtDec\n          - labels: Seq[String]'
-    : '          - qty: Int';
-  const qtyType = row.paramShape === 'decimal_and_seq' ? 'AmtDec' : 'Int';
-  const exactYaml = row.paramShape === 'decimal_and_seq'
-    ? 'exactTypes:\n  - name: AmtDec\n    form: decimal\n    scale: 2\n'
-    : '';
-
-  const externDecls = row.externPattern === 'dual_extern_and_or'
+  const authzYaml = buildAppAuthzYaml(row.authzMode, aggName);
+  const isDecSeq = row.paramShape === 'decimal_and_seq';
+  const extraParams = isDecSeq ? '          - qty: AmtDec\n          - labels: Seq[String]' : '          - qty: Int';
+  const qtyType = isDecSeq ? 'AmtDec' : 'Int';
+  const zeroLit = isDecSeq ? '0.00' : '0';
+  const exactYaml = isDecSeq ? 'exactTypes:\n  - name: AmtDec\n    form: decimal\n    scale: 2\n' : '';
+  const isDual = row.externPattern === 'dual_extern_and_or';
+  const externDecls = isDual
     ? `  - name: actorAuthorized\n    params:\n      - actor: String\n  - name: alreadyRecorded\n    params:\n      - actor: String\n      - reqId: String`
     : `  - name: actorAuthorized\n    params:\n      - actor: String`;
-
-  const whereExterns = row.externPattern === 'dual_extern_and_or'
+  const whereExterns = isDual
     ? '  extern actorAuthorized(actor)\n  extern alreadyRecorded(actor, reqId)'
     : '  extern actorAuthorized(actor)';
-
-  const storyRules = [];
-  storyRules.push(`  [ST_UNAUTH] IF not actorAuthorized(actor)\n              WHEN ${portName}.${opName}\n              THEN SHALL reject request with UNAUTHORIZED`);
-  storyRules.push(`  [ST_BAD_QTY] IF qty <= ${qtyType === 'AmtDec' ? '0.00' : '0'}\n               WHEN ${portName}.${opName} AND actorAuthorized(actor)\n               THEN SHALL reject request with INVALID_INPUT`);
-
-  if (row.externPattern === 'dual_extern_and_or') {
-    if (row.actionCombo === 'pin_dispatch_forbid') {
-      storyRules.push(`  [ST_NEW]    WHILE not alreadyRecorded(actor, reqId) and qty > ${qtyType === 'AmtDec' ? '0.00' : '0'}\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL pin ReqOriginal from (actor, reqId)\n                AND dispatch ${aggName}.${cmdName}\n                AND respond StoryAck with ack.replayed == false and ack.accepted == true`);
-      storyRules.push(`  [ST_REPLAY] WHILE alreadyRecorded(actor, reqId) and qty > ${qtyType === 'AmtDec' ? '0.00' : '0'}\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL respond StoryAck with ack.replayed == true and ack.accepted == true\n                AND SHALL NOT dispatch ${aggName}.${cmdName}`);
-    } else if (row.actionCombo === 'readmodel_expose') {
-      storyRules.push(`  [ST_NEW]    WHILE not alreadyRecorded(actor, reqId) and qty > ${qtyType === 'AmtDec' ? '0.00' : '0'}\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL dispatch ${aggName}.${cmdName}\n                AND expose ${aggName}View as view`);
-      storyRules.push(`  [ST_REPLAY] WHILE alreadyRecorded(actor, reqId) and qty > ${qtyType === 'AmtDec' ? '0.00' : '0'}\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL expose ${aggName}View as view\n                AND SHALL NOT dispatch ${aggName}.${cmdName}`);
-    } else {
-      storyRules.push(`  [ST_NEW]    WHILE not alreadyRecorded(actor, reqId) and qty > ${qtyType === 'AmtDec' ? '0.00' : '0'}\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL dispatch ${aggName}.${cmdName}\n                AND respond StoryAck with ack.replayed == false and ack.accepted == true`);
-      storyRules.push(`  [ST_REPLAY] WHILE alreadyRecorded(actor, reqId) and qty > ${qtyType === 'AmtDec' ? '0.00' : '0'}\n              WHEN ${portName}.${opName} AND actorAuthorized(actor)\n              SHALL reject request with DUPLICATE_REQUEST`);
-    }
-  } else {
-    if (row.actionCombo === 'pin_dispatch_forbid') {
-      storyRules.push(`  [ST_OK]     WHILE actorAuthorized(actor) and qty > ${qtyType === 'AmtDec' ? '0.00' : '0'}\n              WHEN ${portName}.${opName}\n              SHALL pin ReqOriginal from (actor, reqId)\n                AND dispatch ${aggName}.${cmdName}\n                AND respond StoryAck with ack.replayed == false and ack.accepted == true`);
-    } else if (row.actionCombo === 'readmodel_expose') {
-      storyRules.push(`  [ST_OK]     WHILE actorAuthorized(actor) and qty > ${qtyType === 'AmtDec' ? '0.00' : '0'}\n              WHEN ${portName}.${opName}\n              SHALL dispatch ${aggName}.${cmdName}\n                AND expose ${aggName}View as view`);
-    } else {
-      storyRules.push(`  [ST_OK]     WHILE actorAuthorized(actor) and qty > ${qtyType === 'AmtDec' ? '0.00' : '0'}\n              WHEN ${portName}.${opName}\n              SHALL dispatch ${aggName}.${cmdName}\n                AND respond StoryAck with ack.replayed == false and ack.accepted == true`);
-    }
-  }
+  const storyRules = buildAppStoryRules({ row, portName, opName, aggName, cmdName, zeroLit });
 
   const yaml = `
 system: pwapp
@@ -646,7 +654,7 @@ aggregates:
         type: String
         default: "owner"
         waiveLineage: seed-only
-      - total: ${qtyType} = ${qtyType === 'AmtDec' ? '"0.00"' : '0'}
+      - total: ${qtyType} = ${isDecSeq ? '"0.00"' : '0'}
     commands:
       - name: ${cmdName}
         parameters:
@@ -684,8 +692,8 @@ stories:
   const domainEars = `
 slice ${aggName}.${cmdName}
 rules:
-  [R_POS] IF qty <= ${qtyType === 'AmtDec' ? '0.00' : '0'} THEN SHALL reject request with R_POS
-  [R_OK]  WHILE qty > ${qtyType === 'AmtDec' ? '0.00' : '0'} WHEN ${cmdName} SHALL emit ${evName}
+  [R_POS] IF qty <= ${zeroLit} THEN SHALL reject request with R_POS
+  [R_OK]  WHILE qty > ${zeroLit} WHEN ${cmdName} SHALL emit ${evName}
           post:
             agg.total' = agg.total + qty
 `;
@@ -745,6 +753,34 @@ const stats = {
   solverErrors: [],
 };
 
+function executeScalaOracleForCase(outDir, caseTag) {
+  if (!scalaExecState.enabled || !scalaExecState.available || scalaExecState.executed >= SCALA_LIMIT) return;
+  const t0 = Date.now();
+  const res = runScalaOracleSuite(outDir, { strict: SCALA_STRICT, scalaClasspath: SCALA_CLASSPATH });
+  const elapsedMs = Date.now() - t0;
+  scalaExecState.executed += 1;
+  scalaExecState.totalElapsedMs += elapsedMs;
+  const isClozeOnlyFailure = !res.passed
+    && res.stage === 'scalatest'
+    && /CLOZE_NOT_IMPLEMENTED/u.test(String(res.stdout ?? ''))
+    && !/TestFailedException|AssertionError|MatchError|NullPointerException|IllegalArgumentException/u.test(String(res.stdout ?? ''));
+  if ((res.passed && !res.skipped) || isClozeOnlyFailure) {
+    scalaExecState.passed += 1;
+    const note = isClozeOnlyFailure ? 'PASS (scalac+domain ok; story @cloze stub)' : 'PASS';
+    process.stderr.write(`[diff-fuzz:scala] #${scalaExecState.executed} ${note} (${(elapsedMs / 1000).toFixed(1)}s) ${caseTag}\n`);
+  } else if (!res.passed) {
+    scalaExecState.failed += 1;
+    process.stderr.write(`[diff-fuzz:scala] #${scalaExecState.executed} FAIL (${res.stage}, ${(elapsedMs / 1000).toFixed(1)}s) ${caseTag}\n`);
+    scalaExecState.failures.push({
+      caseTag,
+      stage: res.stage,
+      exitCode: res.exitCode,
+      failedSpecIds: res.failedSpecIds ?? [],
+      stderr: String(res.stderr ?? '').slice(0, 800),
+    });
+  }
+}
+
 function verifyCodegenAndTests(canonical, outDir, pkg, caseTag) {
   generateScalaCqrsPlayServiceV2(canonical, { outDir, packageName: pkg });
   generateScalaCqrsPlayServiceV2(canonical, { outDir, packageName: pkg, overwriteCloze: false });
@@ -775,33 +811,7 @@ function verifyCodegenAndTests(canonical, outDir, pkg, caseTag) {
       stats.codegenCorruptions.push({ caseTag, file: rel, issue: 'unbalanced curly braces' });
     }
   }
-
-  if (scalaExecState.enabled && scalaExecState.available && scalaExecState.executed < SCALA_LIMIT) {
-    const t0 = Date.now();
-    const res = runScalaOracleSuite(outDir, { strict: SCALA_STRICT, scalaClasspath: SCALA_CLASSPATH });
-    const elapsedMs = Date.now() - t0;
-    scalaExecState.executed += 1;
-    scalaExecState.totalElapsedMs += elapsedMs;
-    const isClozeOnlyFailure = !res.passed
-      && res.stage === 'scalatest'
-      && /CLOZE_NOT_IMPLEMENTED/u.test(String(res.stdout ?? ''))
-      && !/TestFailedException|AssertionError|MatchError|NullPointerException|IllegalArgumentException/u.test(String(res.stdout ?? ''));
-    if ((res.passed && !res.skipped) || isClozeOnlyFailure) {
-      scalaExecState.passed += 1;
-      const note = isClozeOnlyFailure ? 'PASS (scalac+domain ok; story @cloze stub)' : 'PASS';
-      process.stderr.write(`[diff-fuzz:scala] #${scalaExecState.executed} ${note} (${(elapsedMs / 1000).toFixed(1)}s) ${caseTag}\n`);
-    } else if (!res.passed) {
-      scalaExecState.failed += 1;
-      process.stderr.write(`[diff-fuzz:scala] #${scalaExecState.executed} FAIL (${res.stage}, ${(elapsedMs / 1000).toFixed(1)}s) ${caseTag}\n`);
-      scalaExecState.failures.push({
-        caseTag,
-        stage: res.stage,
-        exitCode: res.exitCode,
-        failedSpecIds: res.failedSpecIds ?? [],
-        stderr: String(res.stderr ?? '').slice(0, 800),
-      });
-    }
-  }
+  executeScalaOracleForCase(outDir, caseTag);
 }
 
 try {
