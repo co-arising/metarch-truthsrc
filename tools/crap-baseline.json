@@ -15,17 +15,17 @@
   "summary": {
     "productFiles": 118,
     "toolingFiles": 8,
-    "totalFunctions": 3749,
+    "totalFunctions": 3780,
     "loadedProductFiles": 118,
     "unloadedProductFiles": [],
-    "linesFound": 54465,
-    "linesHit": 48337,
-    "lineCoveragePct": 88.75,
-    "branchesFound": 15674,
-    "branchesHit": 10191,
-    "branchCoveragePct": 65.02,
-    "functionsOverMaxCcn": 225,
-    "functionsOverMaxCrap": 215
+    "linesFound": 54408,
+    "linesHit": 48878,
+    "lineCoveragePct": 89.84,
+    "branchesFound": 15998,
+    "branchesHit": 10533,
+    "branchCoveragePct": 65.84,
+    "functionsOverMaxCcn": 217,
+    "functionsOverMaxCrap": 205
   },
   "exemptions": {
     "complexity": {
@@ -119,11 +119,6 @@
         "file": "lib/ears/smt-encoder.mjs",
         "scope": "full"
       },
-      "lib/ears/smt-encoder.mjs::createSmtContext > emitDeclarations": {
-        "ccn": 101,
-        "file": "lib/ears/smt-encoder.mjs",
-        "scope": "full"
-      },
       "lib/ears/smt-encoder.mjs::createSmtContext > encodeExpr > encBool": {
         "ccn": 47,
         "file": "lib/ears/smt-encoder.mjs",
@@ -149,11 +144,6 @@
         "file": "lib/ears/smt-encoder.mjs",
         "scope": "full"
       },
-      "lib/ears/smt-encoder.mjs::createSmtContext > registerMapSubfield": {
-        "ccn": 21,
-        "file": "lib/ears/smt-encoder.mjs",
-        "scope": "full"
-      },
       "lib/ears/smt-encoder.mjs::createSmtContext > registerScalar": {
         "ccn": 23,
         "file": "lib/ears/smt-encoder.mjs",
@@ -161,11 +151,6 @@
       },
       "lib/ears/smt-encoder.mjs::createSmtContext > scanExpr > <anon>#2": {
         "ccn": 105,
-        "file": "lib/ears/smt-encoder.mjs",
-        "scope": "full"
-      },
-      "lib/ears/smt-encoder.mjs::extractScalarLiteralBounds": {
-        "ccn": 37,
         "file": "lib/ears/smt-encoder.mjs",
         "scope": "full"
       },
@@ -196,11 +181,6 @@
       },
       "lib/execution/compile-pure.mjs::createExecutionCompiler > compileExecution": {
         "ccn": 60,
-        "file": "lib/execution/compile-pure.mjs",
-        "scope": "full"
-      },
-      "lib/execution/compile-pure.mjs::createExecutionCompiler > compileExecution > checkAwaitChild": {
-        "ccn": 35,
         "file": "lib/execution/compile-pure.mjs",
         "scope": "full"
       },
@@ -287,11 +267,6 @@
       "lib/v2/baseline-v2.mjs::collectRatchetableDebt": {
         "ccn": 26,
         "file": "lib/v2/baseline-v2.mjs",
-        "scope": "full"
-      },
-      "lib/v2/check-v2.mjs::renderCheckV2Human": {
-        "ccn": 42,
-        "file": "lib/v2/check-v2.mjs",
         "scope": "full"
       },
       "lib/v2/check-v2.mjs::runBrownfieldOnlyCheck": {
@@ -714,11 +689,6 @@
         "file": "lib/v2/structure-loader.mjs",
         "scope": "full"
       },
-      "lib/v2/structure-loader.mjs::validateReadModelLineage": {
-        "ccn": 57,
-        "file": "lib/v2/structure-loader.mjs",
-        "scope": "full"
-      },
       "lib/v2/structure-loader.mjs::validateSagas": {
         "ccn": 23,
         "file": "lib/v2/structure-loader.mjs",
@@ -884,11 +854,6 @@
         "file": "lib/v2/targets/scala-play/policy.mjs",
         "scope": "full"
       },
-      "lib/v2/targets/scala-play/readside.mjs::compileReadsideFoldExpr > compileRaw": {
-        "ccn": 56,
-        "file": "lib/v2/targets/scala-play/readside.mjs",
-        "scope": "full"
-      },
       "lib/v2/targets/scala-play/readside.mjs::emitV1ReadsideSuite": {
         "ccn": 38,
         "file": "lib/v2/targets/scala-play/readside.mjs",
@@ -935,7 +900,7 @@
         "scope": "full"
       },
       "lib/v2/targets/scala-play/scala-domain.mjs::renderScalaTypedSampleValue": {
-        "ccn": 60,
+        "ccn": 22,
         "file": "lib/v2/targets/scala-play/scala-domain.mjs",
         "scope": "full"
       },
@@ -1016,11 +981,6 @@
       },
       "lib/v2/test-emitter/readside-projection-tck.mjs::emitExecutableScalaReadsideProjectionTckSpecs": {
         "ccn": 45,
-        "file": "lib/v2/test-emitter/readside-projection-tck.mjs",
-        "scope": "full"
-      },
-      "lib/v2/test-emitter/readside-projection-tck.mjs::literalScalaExpr": {
-        "ccn": 28,
         "file": "lib/v2/test-emitter/readside-projection-tck.mjs",
         "scope": "full"
       },
@@ -1199,9 +1159,9 @@
         "file": "lib/ears/binder.mjs"
       },
       "lib/ears/binder.mjs::inferExprType": {
-        "crap": 90.27,
+        "crap": 75.66,
         "ccn": 54,
-        "coveragePct": 76.83,
+        "coveragePct": 80.49,
         "file": "lib/ears/binder.mjs"
       },
       "lib/ears/binder.mjs::simplifyValueType": {
@@ -1253,15 +1213,9 @@
         "file": "lib/ears/smt-encoder.mjs"
       },
       "lib/ears/smt-encoder.mjs::createSmtContext": {
-        "crap": 74.97,
+        "crap": 71.61,
         "ccn": 62,
-        "coveragePct": 85,
-        "file": "lib/ears/smt-encoder.mjs"
-      },
-      "lib/ears/smt-encoder.mjs::createSmtContext > emitDeclarations": {
-        "crap": 677.88,
-        "ccn": 101,
-        "coveragePct": 61.62,
+        "coveragePct": 86.43,
         "file": "lib/ears/smt-encoder.mjs"
       },
       "lib/ears/smt-encoder.mjs::createSmtContext > encodeExpr > encBool": {
@@ -1271,9 +1225,9 @@
         "file": "lib/ears/smt-encoder.mjs"
       },
       "lib/ears/smt-encoder.mjs::createSmtContext > encodeExpr > encVal": {
-        "crap": 120.15,
+        "crap": 85.48,
         "ccn": 62,
-        "coveragePct": 75.27,
+        "coveragePct": 81.72,
         "file": "lib/ears/smt-encoder.mjs"
       },
       "lib/ears/smt-encoder.mjs::createSmtContext > encodePostTransition": {
@@ -1288,28 +1242,10 @@
         "coveragePct": 94.83,
         "file": "lib/ears/smt-encoder.mjs"
       },
-      "lib/ears/smt-encoder.mjs::createSmtContext > registerMapSubfield": {
-        "crap": 413.05,
-        "ccn": 21,
-        "coveragePct": 3.85,
-        "file": "lib/ears/smt-encoder.mjs"
-      },
       "lib/ears/smt-encoder.mjs::createSmtContext > scanExpr > <anon>#2": {
-        "crap": 105.83,
+        "crap": 105.3,
         "ccn": 105,
-        "coveragePct": 95.78,
-        "file": "lib/ears/smt-encoder.mjs"
-      },
-      "lib/ears/smt-encoder.mjs::createSmtContext > traverseBoundRecord": {
-        "crap": 151.66,
-        "ccn": 14,
-        "coveragePct": 11.11,
-        "file": "lib/ears/smt-encoder.mjs"
-      },
-      "lib/ears/smt-encoder.mjs::extractScalarLiteralBounds": {
-        "crap": 389.79,
-        "ccn": 37,
-        "coveragePct": 36.36,
+        "coveragePct": 96.99,
         "file": "lib/ears/smt-encoder.mjs"
       },
       "lib/ears/smt-solver.mjs::runSmtJob": {
@@ -1343,15 +1279,9 @@
         "file": "lib/ears/type-compat.mjs"
       },
       "lib/execution/compile-pure.mjs::createExecutionCompiler > compileExecution": {
-        "crap": 205.36,
+        "crap": 187.58,
         "ccn": 60,
-        "coveragePct": 65.69,
-        "file": "lib/execution/compile-pure.mjs"
-      },
-      "lib/execution/compile-pure.mjs::createExecutionCompiler > compileExecution > checkAwaitChild": {
-        "crap": 1224.67,
-        "ccn": 35,
-        "coveragePct": 0.97,
+        "coveragePct": 67.15,
         "file": "lib/execution/compile-pure.mjs"
       },
       "lib/execution/compile-pure.mjs::createExecutionCompiler > compileExecution > checkSaga": {
@@ -1467,12 +1397,6 @@
         "ccn": 7,
         "coveragePct": 0,
         "file": "lib/v2/baseline-v2.mjs"
-      },
-      "lib/v2/check-v2.mjs::renderCheckV2Human": {
-        "crap": 405.97,
-        "ccn": 42,
-        "coveragePct": 40.91,
-        "file": "lib/v2/check-v2.mjs"
       },
       "lib/v2/check-v2.mjs::runCheckV2": {
         "crap": 188.97,
@@ -1643,15 +1567,15 @@
         "file": "lib/v2/event-matrix.mjs"
       },
       "lib/v2/first-hit-witness.mjs::assembleWitness": {
-        "crap": 102.19,
+        "crap": 54.16,
         "ccn": 54,
-        "coveragePct": 74.53,
+        "coveragePct": 96.23,
         "file": "lib/v2/first-hit-witness.mjs"
       },
       "lib/v2/first-hit-witness.mjs::collectProbeTerms > scanExpr > <anon>": {
-        "crap": 64.92,
+        "crap": 46.01,
         "ccn": 46,
-        "coveragePct": 79.25,
+        "coveragePct": 98.11,
         "file": "lib/v2/first-hit-witness.mjs"
       },
       "lib/v2/first-hit-witness.mjs::synthesizeFirstHitWitnesses": {
@@ -1856,12 +1780,6 @@
         "crap": 61.63,
         "ccn": 49,
         "coveragePct": 82.61,
-        "file": "lib/v2/structure-loader.mjs"
-      },
-      "lib/v2/structure-loader.mjs::validateReadModelLineage": {
-        "crap": 576.76,
-        "ccn": 57,
-        "coveragePct": 45.71,
         "file": "lib/v2/structure-loader.mjs"
       },
       "lib/v2/system-lineage.mjs::auditSystemLineageV2": {
@@ -2134,12 +2052,6 @@
         "coveragePct": 97.37,
         "file": "lib/v2/targets/scala-play/policy.mjs"
       },
-      "lib/v2/targets/scala-play/readside.mjs::compileReadsideFoldExpr > compileRaw": {
-        "crap": 371.54,
-        "ccn": 56,
-        "coveragePct": 53.49,
-        "file": "lib/v2/targets/scala-play/readside.mjs"
-      },
       "lib/v2/targets/scala-play/readside.mjs::emitV1ReadsideSuite": {
         "crap": 38.01,
         "ccn": 38,
@@ -2210,12 +2122,6 @@
         "crap": 49.13,
         "ccn": 15,
         "coveragePct": 46.67,
-        "file": "lib/v2/targets/scala-play/scala-domain.mjs"
-      },
-      "lib/v2/targets/scala-play/scala-domain.mjs::renderScalaTypedSampleValue": {
-        "crap": 966.95,
-        "ccn": 60,
-        "coveragePct": 36.84,
         "file": "lib/v2/targets/scala-play/scala-domain.mjs"
       },
       "lib/v2/targets/scala-play/scala-domain.mjs::renderV1SlotProducerScala": {
@@ -2308,16 +2214,10 @@
         "coveragePct": 98.06,
         "file": "lib/v2/test-emitter/readside-projection-tck.mjs"
       },
-      "lib/v2/test-emitter/readside-projection-tck.mjs::literalScalaExpr": {
-        "crap": 392.94,
-        "ccn": 28,
-        "coveragePct": 22.5,
-        "file": "lib/v2/test-emitter/readside-projection-tck.mjs"
-      },
       "lib/v2/test-emitter/readside-projection-tck.mjs::sampleScalaExpr": {
-        "crap": 174.08,
+        "crap": 84.4,
         "ccn": 23,
-        "coveragePct": 34.15,
+        "coveragePct": 51.22,
         "file": "lib/v2/test-emitter/readside-projection-tck.mjs"
       },
       "lib/v2/test-emitter/scala-scalatest.mjs::emitExecutableScalaApplicationSpec > emitCase > <anon>#8": {
