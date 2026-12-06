@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { generateScalaCqrsPlayServiceV2 } from '../generators/scala-cqrs-play-service-v2/generate.mjs';
+import { validateCounterpartyFixtureDrift } from '../lib/v2/mock-externs-v2.mjs';
+import { emitExecutableScalaConnectorProtocolTckSpecs } from '../lib/v2/test-emitter/connector-protocol-tck.mjs';
 import {
   dispVoFieldExpr,
   renderBridgeExternCallArg,
@@ -192,5 +194,136 @@ describe('Wave 3A debt coverage: manifest pruning and Scala bridge/dispatcher fi
       renderBridgeExternCallArg({ name: 'tag' }, null, null, nominals),
       'toStr(tag)',
     );
+  });
+
+  it('emitExecutableScalaConnectorProtocolTckSpecs emits local example tests for all parameter kinds', () => {
+    const canonical = {
+      context: 'demo',
+      structures: {
+        exactTypes: [{ name: 'Money', form: 'unit-decimal', units: ['CNY'] }],
+        valueObjects: [],
+        externContracts: [
+          {
+            name: 'verifyRisk',
+            ownerPort: 'RiskPort',
+            params: [
+              { name: 'amt', resolvedType: { kind: 'record', typeName: 'Money' } },
+              { name: 'count', resolvedType: { kind: 'int' } },
+              { name: 'vip', resolvedType: { kind: 'bool' } },
+              { name: 'rate', resolvedType: { kind: 'decimal' } },
+              { name: 'note', resolvedType: { kind: 'string' } },
+            ],
+            returns: 'Bool',
+            returnsResolvedType: { kind: 'bool' },
+            protocol: {
+              transport: 'http',
+              endpoint: { urlKey: 'risk.api.url', method: 'POST' },
+              wire: { format: 'json', envelope: [], bodyFields: [] },
+              outcomeMapping: [
+                { when: { field: 'code', eq: 'OK' }, result: 'true' },
+                { when: { default: true }, result: 'false' },
+              ],
+            },
+            examples: [
+              { label: 'allow "vip" case', args: ['ignored', 3, true, '1.25', 'ok'], expected: true },
+              { label: 'deny null note', args: ['ignored', 0, false, '0.00', null], expected: false },
+            ],
+          },
+        ],
+      },
+    };
+    const specs = emitExecutableScalaConnectorProtocolTckSpecs(canonical, 'com.acme.demo');
+    assert.equal(specs.length, 1);
+    const content = specs[0].content;
+    assert.ok(content.includes('local example #1: allow \'vip\' case'), 'escapes double quotes in example label');
+    assert.ok(content.includes('Money.create(BigDecimal("100.00"), "CNY").toOption.get'), 'uses nominal sample for record param');
+    assert.ok(content.includes('3L, true, BigDecimal("1.25"), "ok"'), 'formats int/bool/decimal/string example args');
+    assert.ok(content.includes('0L, false, BigDecimal("0.00"), ""'), 'formats false/null example args');
+    assert.ok(content.includes('assert(res == true'), 'emits true assertion');
+    assert.ok(content.includes('assert(res == false'), 'emits false assertion');
+  });
+
+  it('validateCounterpartyFixtureDrift reports all transport, endpoint, MQ, outcome, and responseField drift codes', () => {
+    const canonical = {
+      structures: {
+        externContracts: [
+          { name: 'bareExt' },
+          {
+            name: 'httpExt',
+            protocol: {
+              transport: 'http',
+              endpoint: { urlKey: 'partner.http.url', serviceCode: 'SVC_A' },
+              wire: { format: 'json', responseFields: ['receiptNo'] },
+              outcomeMapping: [
+                { when: { field: 'rc', eq: '0000' }, result: 'true' },
+                { when: { default: true }, result: 'false' },
+              ],
+            },
+          },
+          {
+            name: 'mqExt',
+            protocol: {
+              transport: 'mq',
+              mq: { channel: 'orders.v1' },
+              outcomeMapping: [
+                { when: { field: 'ack', eq: 'OK' }, result: 'ok' },
+                { when: { default: true }, result: 'false' },
+              ],
+            },
+          },
+          {
+            name: 'uncoveredExt',
+            protocol: { transport: 'http', endpoint: { urlKey: 'other.url' } },
+          },
+        ],
+      },
+    };
+    const fixtures = {
+      endpoints: [
+        { extern: '', _fixtureFile: 'bad.yaml' },
+        { extern: 'missingExt', _fixtureFile: 'bad.yaml' },
+        { extern: 'bareExt', _fixtureFile: 'bad.yaml' },
+        {
+          extern: 'httpExt',
+          transport: 'sftp',
+          urlKey: 'wrong.url',
+          match: { serviceCode: 'SVC_B' },
+          _fixtureFile: 'http.yaml',
+          responses: [
+            { name: 'skip-no-code', body: '{}' },
+            { name: 'unmapped-ok', outcome: 'ok', codeField: 'rc', codeValue: '9999', body: { status: 'no-receipt' } },
+            { name: 'bad-fail', outcome: false, codeField: 'rc', codeValue: '0000', body: '{}' },
+          ],
+        },
+        {
+          extern: 'mqExt',
+          transport: 'mq',
+          channel: 'orders.v2',
+          _fixtureFile: 'mq.yaml',
+          responses: [
+            { name: 'valid-ok', outcome: true, codeField: 'ack', codeValue: 'OK', body: '{}' },
+          ],
+        },
+      ],
+    };
+    const report = validateCounterpartyFixtureDrift(canonical, fixtures);
+    assert.equal(report.passed, false);
+    const codes = new Set(report.drifts.map(d => d.code));
+    for (const expectedCode of [
+      'MOCK_FIXTURE_MISSING_EXTERN',
+      'MOCK_FIXTURE_UNKNOWN_EXTERN',
+      'MOCK_FIXTURE_CONTRACT_WITHOUT_PROTOCOL',
+      'MOCK_FIXTURE_TRANSPORT_DRIFT',
+      'MOCK_FIXTURE_URLKEY_DRIFT',
+      'MOCK_FIXTURE_SERVICECODE_DRIFT',
+      'MOCK_FIXTURE_MQ_CHANNEL_DRIFT',
+      'MOCK_FIXTURE_SUCCESS_CODE_UNMAPPED',
+      'MOCK_FIXTURE_FAILURE_CODE_MAPPED_TRUE',
+      'MOCK_FIXTURE_RESPONSE_FIELD_MISSING',
+    ]) {
+      assert.ok(codes.has(expectedCode), `expected drift code ${expectedCode}, got [${[...codes].join(', ')}]`);
+    }
+    assert.equal(report.uncoveredCount, 1);
+    assert.equal(report.uncoveredContracts[0].extern, 'uncoveredExt');
   });
 });
