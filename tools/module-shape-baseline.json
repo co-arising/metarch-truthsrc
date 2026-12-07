@@ -123,8 +123,8 @@
       "maxExports": 8
     },
     "lib/v2/targets/scala-play/scala-domain.mjs": {
-      "maxLines": 1729,
-      "maxExports": 15
+      "maxLines": 1497,
+      "maxExports": 8
     },
     "lib/v2/test-emitter/connector-protocol-tck.mjs": {
       "maxLines": 645,
