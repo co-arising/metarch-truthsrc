@@ -163,8 +163,8 @@
       "maxExports": 8
     },
     "lib/v2/verify-gate.mjs": {
-      "maxLines": 1097,
-      "maxExports": 17
+      "maxLines": 775,
+      "maxExports": 10
     },
     "lib/v2/view-v2.mjs": {
       "maxLines": 1092,
