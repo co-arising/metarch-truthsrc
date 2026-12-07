@@ -28,6 +28,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { auditExcuseComments } from './check-excuse-comments.mjs';
+import { auditModuleDependencies } from './check-module-deps.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -255,6 +257,19 @@ for (const retiredDir of ['emitter', 'src', 'scaffold', 'lib/v2/bridge']) {
   if (fs.existsSync(path.join(ROOT, retiredDir))) {
     report(retiredDir, 1, 'arch/no-v1-legacy-resurrection', `retired v1 directory "${retiredDir}/" must not be reintroduced (v1 is frozen on branch/tag v1-legacy-lts)`);
   }
+}
+
+// 5. Excuse-comment ban (#23) and lib/ dependency layering & zero-cycle gate (#19).
+const excuseAudit = auditExcuseComments(ROOT);
+for (const v of excuseAudit.violations) {
+  report(v.file, v.line, v.rule, `${v.label}: ${v.excerpt}`);
+}
+const depAudit = auditModuleDependencies(ROOT);
+for (const c of depAudit.cycles) {
+  report(c[0], 1, 'arch/no-import-cycle', `import cycle detected: ${c.join(' -> ')}`);
+}
+for (const v of depAudit.layerViolations) {
+  report(v.from, 1, v.rule, v.message);
 }
 
 if (errors.length > 0) {
