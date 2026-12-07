@@ -35,9 +35,9 @@ NEVER put behavioral or v1 guard keys anywhere inside `structures/*.yaml`:
 | `readModels` | `array` | optional | **Logical** query views (CQRS Read Model) with `sourceAggregate`, `sourceEvents` (supports `<Agg>.<Event>`), per-field `source:`/`examples`, and `queries` |
 | `ports` | `array` | optional | Inbound application ports (`WHEN <Port>.<op>`) with `callerKind` and `authz` PEP contracts |
 | `externContracts` | `array` | optional | Declared external host predicates (`extern fn(a, b)`) with `params`, `ownerPort`, optional wire `protocol` (L3), and local `examples`; see `contracts_and_pipelines.md` |
-| `stories` | `array` | optional | Application stories + User Story narrative (`role`, `goal`, `soThat`, `release`, `coversUseCases`, `parameters`, `pins`, `responses`, `views`, `callerContract`) |
+| `stories` | `array` | optional | Application stories + User Story narrative (`role`, `goal`, `soThat`, `release`, `coversUseCases`, `parameters`, `pins`, `responses`, `views`, `readsViews`, `callerContract`); `readsViews` lists prerequisite decision-input ReadModels read before acting (validated via `V2_STORY_UNKNOWN_READS_VIEW`) |
 | `useCases` | `array` | optional | End-to-end causal business flows (`actor`, `beneficiary`, `intent`, `prdRefs`, `readEvidence`, `steps`, `extensions`; `kind: use-cases` also supported) |
-| `journeys` | `array` | optional | Story-Mapping journeys (`persona`, `goal`, `release`, `stages: [{ name, release, channel, emotionScore, painPoints, stories, useCases, screens }]`) |
+| `journeys` | `array` | optional | Story-Mapping journeys (`persona`, `goal`, `release`, `stages: [{ name, timeline, release, channel, emotionScore, painPoints, stories, useCases, screens }]`); `timeline` anchors a stage to an `eventFlow.timelines[].id` (validated via `V2_JOURNEY_STAGE_UNKNOWN_TIMELINE`) |
 | `eventFlow` | `object` | recommended | Stage #01 Big-Picture EventStorming timeline (`timelines: [{ id, name, events: [{ event, sequence, step, pivotal, description }] }]` + `hotspots: [{ id, question, linkedEvents, status, blocking, resolution }]`) |
 
 ### 2.2 Supported Type Expressions (`parseTypeExpr`)

@@ -1,7 +1,7 @@
 # `metarch-truthsrc` Open Issues 优先级评估与逐个消灭规划（#13–#26）
 
-> **文档基准**：`metarch-truthsrc` `main` @ `514aebdc`（2026-12-06）  
-> **适用范围**：GitHub 仓库 [co-arising/metarch-truthsrc](https://github.com/co-arising/metarch-truthsrc/issues) `#13`–`#26` 共 14 个 Issue（**已收口关闭 6 个**：`#16`、`#17`、`#22`、`#23`、`#24`、`#26`；**阶段核心已交付 4 个**：`#13` 13A+13B、`#14` Layer 4、`#19` 依赖/形态门禁、`#25` 统一禁令目录与 Scala 扫描器；**剩余待推进 4 个**：`#15`、`#20`、`#21`、`#18`）  
+> **文档基准**：`metarch-truthsrc` `main` @ `track-e`（2026-12-07）  
+> **适用范围**：GitHub 仓库 [co-arising/metarch-truthsrc](https://github.com/co-arising/metarch-truthsrc/issues) `#13`–`#26` 共 14 个 Issue（**已收口关闭 8 个**：`#16`、`#17`、`#20`、`#21`、`#22`、`#23`、`#24`、`#26`；**阶段核心已交付 4 个**：`#13` 13A+13B、`#14` Layer 4、`#19` 依赖/形态门禁、`#25` 统一禁令目录与 Scala 扫描器；**剩余待推进 2 个**：`#15`、`#18`）  
 > **使用方式**：本文档用于按序逐个讨论、拍板并消灭所有 Open Issues；每张执行卡片均附有“当前 `main` 实核修正”“前置决策清单”“建议落地切口”与“验收标准”。
 
 ---
@@ -30,7 +30,7 @@ flowchart LR
   end
 
   subgraph E["轨道 E：故事晋升 → 可执行 Demo → 释后 Fuzz"]
-    I20["#20 晋升保留事件序列与命令风暴<br/>Role×Stage 矩阵槽位"] --> I21["#21 Feature-map Demo Skill<br/>Role×Stage + Gherkin 执行 + 验收页"]
+    I20["#20 晋升保留事件序列与命令风暴<br/>CLOSED · readsViews + stage.timeline"] --> I21["#21 Feature-map Demo Skill<br/>CLOSED · feature-map-v2 + ScreenSpec + Acceptance"]
     I22 -.提供为何为空的因果链.-> I21
     I26 -.免全树重读查表.-> I21
     I21 --> I24["#24 释后真实用户 Fuzz 环路<br/>CLOSED · workflow+drafter+skill"]
@@ -63,9 +63,9 @@ flowchart LR
 | **PARTIAL** | — | P1 | **#25** | 显式禁令清单统一门禁（单 HTTP 适配器 / 无 `???` / 域纯净度） | **核心目录与 Scala 扫描器已落地**（`8dff456e`）：`lib/v2/banned-patterns.mjs`（4 条显式禁令，支持 `@cloze`/`MANUAL` 豁免与 strict/brownfield 模式，变异杀死率 **93.33%**），试点 `appssv-v2` 46 个 Scala 文件 0 错误 0 警告；剩余为与 `#14`/`#15` 下游生成项目 CI 接线。 | 与 `#14`/`#15` 对齐 | 核心已完成 |
 | **PARTIAL** | **1** | **P1** | **#14** | 生成 Scala 五层静态检查规范与生成器清理 | **Layer 4 已落地**（`230b7e45`）：零依赖 `tools/check-magic-literals.mjs`（支持 `allow.json`，试点 `appssv-v2` 46 文件测出 191 重复字符串 / 11 重复魔数）；剩余待人类拍板 `params ≤ 3` 作用域、`: Any` 边界与 sbt 插件版本实跑。 | `#15` 的硬前置 | 0.5–1 会话 |
 | **OPEN** | **2** | **P1** | **#15** | 静态检查随生成项目交付 + 生成器 CI 重生成对账 | 将 `#14` 套件（及 `#25` 扫描器）接入 `lib/v2/targets/scala-play/families/project-scaffold.mjs`（非已退役 `scaffold-static`）并在 `co_arising_v2_ci.yml` 增加参考服务重生成 + 静态检查 job。 | **强依赖 `#14`** | 1 会话 |
-| **OPEN** | **3** | **P1** | **#20** | 晋升保留故事线：事件序列 + 命令风暴 + Role×Stage 矩阵 | 解决 inbox 晋升到 `truth/` 时丢失“事件时序 + 命令风暴 + Role×Stage×ReadModel”叙事层的问题；为 `#21`（Demo Skill）与 `#13` 13C（状态×事件穷举）提供树上真源输入。 | 需对齐槽位 Schema | 1–2 会话 |
-| **OPEN** | **4** | **P1** | **#21** | Feature-map Demo Skill（Role×Stage 地图 + 可执行 Gherkin Demo + 验收页） | 通用能力（不硬编码单一业务上下文）：从真源生成 Role×Stage 地图，驱动已生成的 Gherkin 针对真实 API 执行“每写必读回”，首失败即停并产出独立证据验收页。 | 依赖 `#20`（`#22`/`#26` 已就绪） | 1–2 会话 |
-| **OPEN** | **5** | **P2** | **#18** | 高层反馈环路与不确定性转换器蓝图（Brownfield + Agent 互审实证） | 元方法论与实证研究：站在 `#13`–`#26` 之上汇总全链路不确定性转换器总表，并完成 Brownfield 蒸馏闭环 / Agent-to-Agent 领域事件互审的量化对照实验。 | 汇总 `#13`–`#26` 产物 | 1 调研/实验会话 |
+| **DONE** | — | P1 | **#20** | 晋升保留故事线：事件序列 + 命令风暴 + Role×Stage 矩阵 | **已关闭**：`lib/v2/story-wiring.mjs`（零破坏扩展 `stories[].readsViews` + `journeys[].stages[].timeline`，新增 `V2_STORY_UNKNOWN_READS_VIEW` / `V2_JOURNEY_STAGE_UNKNOWN_TIMELINE` 校验，变异杀死率 **90.91% 20/22**；`structure-loader.mjs` 0 新增变异点，保持 Tier 1 基线 93.33%）。 | — | 已完成 |
+| **DONE** | — | P1 | **#21** | Feature-map Demo Skill（Role×Stage 地图 + 可执行 Demo + 验收页） | **已关闭**：通用引擎 `lib/v2/feature-map.mjs`（Role×Stage 矩阵保留空格诊断、按 `eventFlow` 时序排序、自动化策略边+人工决策 `readsViews` 边、Screen Spec、`demoPlan` 与首失败即停 `buildDemoAcceptanceReportV2`）、CLI `truthsrc feature-map-v2`（33 CLI）、`signoff/feature-map.{json,md}` 与通用技能 `skills/coarising_feature_map_demo/SKILL.md`（11 Skills）；diff 变异 **86.52%（199/230）**，已在 `appssv-v2` 与 `bank-wealth-demo` 双试点验证。 | — | 已完成 |
+| **OPEN** | **3** | P2 | **#18** | 高层反馈环路与不确定性转换器蓝图（Brownfield + Agent 互审实证） | 元方法论与实证研究：站在 `#13`–`#26` 之上汇总全链路不确定性转换器总表，并完成 Brownfield 蒸馏闭环 / Agent-to-Agent 领域事件互审的量化对照实验。 | 汇总 `#13`–`#26` 产物 | 1 调研/实验会话 |
 
 ---
 
@@ -92,11 +92,14 @@ flowchart LR
 
 ## 4. 逐个 Issue 执行卡片（最新状态）
 
-### 已完成归档：`#17`、`#16`、`#26`、`#23`（CLOSED）
-- **`#17`**（`acdc5459`）：`tools/crap-gate.mjs` + `tools/crap-baseline.json` + ESLint `--max-warnings 0`，当前 316/316 PASS，Line **95.00%**，Branch **75.00%**，`0 CCN > 20`、`0 CRAP > 30`。
+### 已完成归档：`#17`、`#16`、`#26`、`#23`、`#22`、`#24`、`#20`、`#21`（CLOSED）
+- **`#17`**（`acdc5459`）：`tools/crap-gate.mjs` + `tools/crap-baseline.json` + ESLint `--max-warnings 0`，当前 332/332 PASS（73 文件），Line **95.08%**，Branch **75.60%**，`0 CCN > 20`、`0 CRAP > 30`。
 - **`#16`**（`643c33fd`）：`tools/js-mutation-*.mjs` + `tools/js-mutation-baseline.json`，Tier 1 基线 **90.00%（234/260）**，CI + `run-ring.sh` + `.githooks/pre-push` 三层自动执行。
 - **`#26`**（`3c0f0d94`）：`lib/v2/query-cli.mjs` + `truthsrc where-read` / `which-aggregates` / `which-stories`（默认单行输出 + `--format json`），已在 `appssv-v2` 与 `bank-wealth-demo` 试点通过，diff 变异杀死率 82.97%。
 - **`#23`**（`b23ea6cc`）：`tools/check-excuse-comments.mjs` 接入 `tools/lint.mjs`（Day-1 Error，全仓 0 违规，白名单豁免 `@knowledge`/`@cloze`/`TODO(intent)`/`#issue`）。
+- **`#22`**（`6a8ab958` + `e67c11ee`）：`lib/v2/readmodel-rationale.mjs` 规范化并校验可选 `readModels[].rationale` 4 字段，透出至 `completeness-v2`、`where-read`、`signoff/lineage.md` §4b 与 `feature-map-v2`。
+- **`#24`**（`514aebdc`）：`tools/post-release-fuzz-report.mjs` + `.github/workflows/post_release_fuzz.yml` + `skills/coarising_post_release_fuzz/SKILL.md`（仅提 Fix Issue 供人工裁决，严禁自动合并）。
+- **`#20` + `#21`**：`lib/v2/story-wiring.mjs`（`stories[].readsViews` + `journeys[].stages[].timeline` + `V2_STORY_UNKNOWN_READS_VIEW`/`V2_JOURNEY_STAGE_UNKNOWN_TIMELINE`）+ 通用 `lib/v2/feature-map.mjs` + `truthsrc feature-map-v2` + `signoff/feature-map.{json,md}` + `skills/coarising_feature_map_demo/SKILL.md`；diff 变异 **86.52%（199/230）**，已在 `appssv-v2`（3×5 矩阵、34 条自动化边、2/10 可运行 Demo 步骤）与 `bank-wealth-demo`（2×1 矩阵、2 个阻塞诊断）双试点实测通过。
 
 ---
 
