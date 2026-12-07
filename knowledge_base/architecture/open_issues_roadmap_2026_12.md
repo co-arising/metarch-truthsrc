@@ -1,7 +1,7 @@
 # `metarch-truthsrc` Open Issues 优先级评估与逐个消灭规划（#13–#26）
 
-> **文档基准**：`metarch-truthsrc` `main` @ `5ebae856`（2026-12-06 已推送远端 `origin/main`）  
-> **适用范围**：GitHub 仓库 [co-arising/metarch-truthsrc](https://github.com/co-arising/metarch-truthsrc/issues) `#13`–`#26` 共 14 个 Issue（已关闭 2 个：`#16`、`#17`；阶段完成 1 个：`#13` 13A/13B 已落地、13C 后置；待消灭 Open 11 个：`#14`、`#15`、`#18`、`#19`、`#20`、`#21`、`#22`、`#23`、`#24`、`#25`、`#26`）  
+> **文档基准**：`metarch-truthsrc` `main` @ `8dff456e`（2026-12-06）  
+> **适用范围**：GitHub 仓库 [co-arising/metarch-truthsrc](https://github.com/co-arising/metarch-truthsrc/issues) `#13`–`#26` 共 14 个 Issue（已收口关闭 4 个：`#16`、`#17`、`#23`、`#26`；阶段性核心交付 3 个：`#13` 13A+13B、`#19` 依赖/形态门禁、`#25` 统一禁令目录与 Scala 扫描器；剩余待推进 7 个：`#22`、`#14`、`#15`、`#20`、`#21`、`#24`、`#18`）  
 > **使用方式**：本文档用于按序逐个讨论、拍板并消灭所有 Open Issues；每张执行卡片均附有“当前 `main` 实核修正”“前置决策清单”“建议落地切口”与“验收标准”。
 
 ---
@@ -14,14 +14,14 @@
 flowchart LR
   subgraph A["轨道 A：编译器自身质量与架构闸门"]
     I17["#17 CRAP 门禁<br/>CLOSED · 0 CCN>20 · 0 CRAP>30"] --> I16["#16 JS 变异门禁<br/>CLOSED · Tier1 90% · 3层自动触发"]
-    I16 --> I23["#23 禁止借口注释门禁<br/>0 存量债务 · Day-1 Error"]
-    I16 --> I19["#19 深模块与依赖分层门禁<br/>117 lib/*.mjs · 0 循环 · 0 逆向边"]
-    I16 --> I25["#25 显式禁令清单统一门禁<br/>单适配器 · 无??? · 域纯净度"]
+    I16 --> I23["#23 禁止借口注释门禁<br/>CLOSED · tools/lint.mjs 强阻断"]
+    I16 --> I19["#19 深模块与依赖分层门禁<br/>GATE DONE · 0循环 · 0逆向边"]
+    I16 --> I25["#25 显式禁令清单统一门禁<br/>CORE DONE · 4规则目录+Scala扫描"]
   end
 
   subgraph B["轨道 B：需求/真源完备性与低 Token 查表"]
-    I13A["#13 完备性 L1/L2<br/>13A+13B DONE · 13C 后置"] --> I26["#26 真源小查询 CLI<br/>where-read / which-aggregates / which-stories"]
-    I13A --> I22["#22 ReadModel rationale 4字段<br/>question / decision / actor / events"]
+    I13A["#13 完备性 L1/L2<br/>13A+13B DONE · 13C 后置"] --> I26["#26 真源小查询 CLI<br/>CLOSED · where-read/which-*"]
+    I13A --> I22["#22 ReadModel rationale 4字段<br/>OPEN · question/decision/actor/events"]
   end
 
   subgraph C["轨道 C：生成 Scala 静态质量"]
@@ -52,20 +52,20 @@ flowchart LR
 
 | 状态 | 执行序 | 优先级 | Issue | 标题摘要 | 核心进展 / 排序理由 | 依赖关系 | 预估工作量 |
 | :---: | :---: | :---: | :---: | :--- | :--- | :--- | :---: |
-| **DONE** | — | P0 | **#17** | `truthsrc` 自身 CRAP 门禁 | **已关闭**（`acdc5459` / `643c33fd`）：305/305 PASS，Line **94.95%**，Branch **74.79%**，**0 `CCN > 20`**，**0 `CRAP > 30`**，ESLint `--max-warnings 0` 锁定。 | — | 已完成 |
+| **DONE** | — | P0 | **#17** | `truthsrc` 自身 CRAP 门禁 | **已关闭**（`acdc5459` / `643c33fd`）：316/316 PASS，Line **95.00%**，Branch **75.00%**，**0 `CCN > 20`**，**0 `CRAP > 30`**，ESLint `--max-warnings 0` 锁定。 | — | 已完成 |
 | **DONE** | — | P1 | **#16** | `truthsrc` 自身第三道闸门（JS 变异测试） | **已关闭**（`643c33fd`）：零依赖 AST JS 变异门禁，Tier 1 基线冻结 **90.00%（234/260）**，CI PR diff + `run-ring.sh` + `.githooks/pre-push` 三层自动阻断。 | — | 已完成 |
-| **PARTIAL** | — | P0 | **#13** | 完备性三层（L1 只读报告 + L2 盲回译；L3 后置） | **13A（`42f29b9f`）+ 13B（`5ebae856`）均已落地并试点**：`completeness-v2` + `signoff/completeness-report.{json,md}`（appssv 23 缺口 / bank 17 缺口）；`back-translate-v2` + `signoff/blind-prd-draft.md` + `skills/coarising_distill/` 盲回译协议。仅 **13C（状态×事件穷举）** 受 `DEF-21` 与 `#20` 阻塞后置。 | 13C 依赖 `DEF-21` + `#20` | 13A/13B 已完成 |
-| **OPEN** | **1** | **P0** | **#26** | 真源小查询 CLI（`where-read` / `which-aggregates` / `which-stories`） | **极高 ROI、零前置、立刻降 Token 2–3x**。直接复用 `canonical-v2.json` 索引，单行/短 JSON 回答“事件在哪被读回 / 策略触及哪些聚合 / 聚合归属哪些故事”，同步支撑 `#21`/`#22`。 | 可直接开工 | 0.5 会话 |
-| **OPEN** | **2** | **P1** | **#23** | 禁止“借口注释”的确定性 Lint 门禁 | **极快闭环、当前 `main` 实测 0 存量命中**。直接在 `tools/lint.mjs` 落地可配置禁止短语门禁（`暂时` / `先绕过` / `以后再说` / `workaround` / 无 Issue 号裸 `TODO`），白名单豁免 `@knowledge` / `@cloze` / `TODO(intent)`。 | 无前置 | 0.5 会话 |
-| **OPEN** | **3** | **P1** | **#19** | `truthsrc` 自身深模块与依赖分层门禁 | **当前 `main` 实测 117 个 `lib/*.mjs`、0 循环依赖、0 逆向边**。先落地模块宽/深度统计 + `lib/` 分层 DAG & 零循环门禁（锁死现行干净拓扑），再分小切片深模块重构大文件。 | 已满足 `#17`/`#16` | 0.5–1 会话 |
-| **OPEN** | **4** | **P1** | **#25** | 显式禁令清单统一门禁（单 HTTP 适配器 / 无 `???` / 域纯净度） | 与 `#14`/`#23`/`#19` 同属机械防线：`tools/lint.mjs` 已有单 HTTP 适配器不变量，补齐统一禁令注册表（生成/手写 Scala 域层禁直连 DB、非 `@cloze`/`MANUAL` 禁 `???`、domain/application `throw`/`require` 审计与可选阻断）。 | 与 `#14` 协同 | 0.5–1 会话 |
-| **OPEN** | **5** | **P1** | **#22** | ReadModel 承载设计理由 `rationale`（query-first ADR 4 字段） | 给 `readModels` 增加可选 `rationale: { question, decision, actor, sourceEvents }` 槽位，在 `completeness-v2`、`where-read`（`#26`）与 `signoff/lineage.md` 中透出，消除“只见名词不见因果”的盲区。 | 与 `#26` 协同 | 0.5–1 会话 |
-| **OPEN** | **6** | **P1** | **#14** | 生成 Scala 五层静态检查规范与生成器清理 | **`#15` 的硬前置**。敲定 Compiler `-Werror/-Xlint`、WartRemover、Scapegoat + Scalafix + scalafmt、`check-magic-literals.mjs`、参数个数作用域，并清理生成器 53 处 `: Any` 中的域/应用层泄漏。 | 建议与 `#25` 规则对齐 | 1 会话 |
-| **OPEN** | **7** | **P1** | **#15** | 静态检查随生成项目交付 + 生成器 CI 重生成对账 | 将 `#14` 套件接入 `lib/v2/targets/scala-play/families/project-scaffold.mjs`（非已退役 `scaffold-static`）并在 `co_arising_v2_ci.yml` 增加参考服务重生成 + 静态检查 job。 | **强依赖 `#14`** | 1 会话 |
-| **OPEN** | **8** | **P1** | **#20** | 晋升保留故事线：事件序列 + 命令风暴 + Role×Stage 矩阵 | 解决 inbox 晋升到 `truth/` 时丢失“事件时序 + 命令风暴 + Role×Stage×ReadModel”叙事层的问题；为 `#21`（Demo Skill）与 `#13` 13C（状态×事件穷举）提供树上真源输入。 | 需对齐槽位 Schema | 1–2 会话 |
-| **OPEN** | **9** | **P1** | **#21** | Feature-map Demo Skill（Role×Stage 地图 + 可执行 Gherkin Demo + 验收页） | 通用能力（不硬编码单一业务上下文）：从真源生成 Role×Stage 地图，驱动已生成的 Gherkin 针对真实 API 执行“每写必读回”，首失败即停并产出独立证据验收页。 | 依赖 `#20` + `#22` + `#26` | 1–2 会话 |
-| **OPEN** | **10** | **P2** | **#24** | 释后真实用户 Fuzz 环路（自动提修复 Issue、人工裁决） | `tools/diff-fuzz-v2.mjs`、`stateful-trace-fuzz-v2.mjs`、`e2e-play-smoke.mjs` 驱动已就绪；本项负责补发布后 CI Job 接线 + 失败自动生成带复现步骤/期望读回的 Fix Issue Skill（严禁自动合并）。 | 受益于 `#21` + `#22` | 1 会话 |
-| **OPEN** | **11** | **P2** | **#18** | 高层反馈环路与不确定性转换器蓝图（Brownfield + Agent 互审实证） | 元方法论与实证研究：站在 `#13`–`#26` 之上汇总全链路不确定性转换器总表，并完成 Brownfield 蒸馏闭环 / Agent-to-Agent 领域事件互审的量化对照实验。 | 汇总 `#13`–`#26` 产物 | 1 调研/实验会话 |
+| **DONE** | — | P0 | **#26** | 真源小查询 CLI（`where-read` / `which-aggregates` / `which-stories`） | **已关闭**（`3c0f0d94`）：`lib/v2/query-cli.mjs` + 3 个只读单行/短 JSON 子命令接入 `bin/truthsrc.js`（共 32 个 CLI 命令），已在 `appssv-v2` 与 `bank-wealth-demo` 实测单行秒级返回；`query-cli.mjs` 变异杀死率 82.97%。 | — | 已完成 |
+| **DONE** | — | P1 | **#23** | 禁止“借口注释”的确定性 Lint 门禁 | **已关闭**（`b23ea6cc`）：`tools/check-excuse-comments.mjs` 接入 `tools/lint.mjs`（Day-1 Error，全仓 0 违规），拦截中/英文绕过借口与无 Issue 裸 TODO，白名单放行 `@knowledge`/`@cloze`/`TODO(intent)`/`#issue`。 | — | 已完成 |
+| **PARTIAL** | — | P0 | **#13** | 完备性三层（L1 只读报告 + L2 盲回译；L3 后置） | **13A（`42f29b9f`）+ 13B（`5ebae856`）均已落地并试点**：`completeness-v2` + `signoff/completeness-report.{json,md}`；`back-translate-v2` + `signoff/blind-prd-draft.md` + `skills/coarising_distill/` 盲回译协议。仅 **13C（状态×事件穷举）** 受 `DEF-21` 与 `#20` 阻塞后置。 | 13C 依赖 `DEF-21` + `#20` | 13A/13B 已完成 |
+| **PARTIAL** | — | P1 | **#19** | `truthsrc` 自身深模块与依赖分层门禁 | **门禁与形态度量已落地**（`b23ea6cc`）：`tools/check-module-deps.mjs` 接入 `tools/lint.mjs`，锁定 119+ `lib/**/*.mjs` **0 循环依赖、0 跨层逆向边**并输出最宽/最大重构候选；剩余工作为按切片渐进深模块重构大文件。 | 剩余切片持续演进 | 门禁已完成 |
+| **PARTIAL** | — | P1 | **#25** | 显式禁令清单统一门禁（单 HTTP 适配器 / 无 `???` / 域纯净度） | **核心目录与 Scala 扫描器已落地**（`8dff456e`）：`lib/v2/banned-patterns.mjs`（4 条显式禁令，支持 `@cloze`/`MANUAL` 豁免与 strict/brownfield 模式，变异杀死率 **93.33%**），试点 `appssv-v2` 46 个 Scala 文件 0 错误 0 警告；剩余为与 `#14`/`#15` 下游生成项目 CI 接线。 | 与 `#14`/`#15` 对齐 | 核心已完成 |
+| **OPEN** | **1** | **P1** | **#22** | ReadModel 承载设计理由 `rationale`（query-first ADR 4 字段） | 给 `readModels` 增加可选 `rationale: { question, decision, actor, sourceEvents }` 槽位（`where-read` 已预留 `rm.rationale` 透出字段），补齐 `structure-loader.mjs` 规范化与 `completeness-v2` / `signoff/lineage.md` 展示。 | 与 `#26` 已对接 | 0.5–1 会话 |
+| **OPEN** | **2** | **P1** | **#14** | 生成 Scala 五层静态检查规范与生成器清理 | **`#15` 的硬前置**。敲定 Compiler `-Werror/-Xlint`、WartRemover、Scapegoat + Scalafix + scalafmt、`check-magic-literals.mjs`、参数个数作用域，并清理生成器 53 处 `: Any` 中的域/应用层泄漏。 | 与 `#25` 规则对齐 | 1 会话 |
+| **OPEN** | **3** | **P1** | **#15** | 静态检查随生成项目交付 + 生成器 CI 重生成对账 | 将 `#14` 套件（及 `#25` 扫描器）接入 `lib/v2/targets/scala-play/families/project-scaffold.mjs`（非已退役 `scaffold-static`）并在 `co_arising_v2_ci.yml` 增加参考服务重生成 + 静态检查 job。 | **强依赖 `#14`** | 1 会话 |
+| **OPEN** | **4** | **P1** | **#20** | 晋升保留故事线：事件序列 + 命令风暴 + Role×Stage 矩阵 | 解决 inbox 晋升到 `truth/` 时丢失“事件时序 + 命令风暴 + Role×Stage×ReadModel”叙事层的问题；为 `#21`（Demo Skill）与 `#13` 13C（状态×事件穷举）提供树上真源输入。 | 需对齐槽位 Schema | 1–2 会话 |
+| **OPEN** | **5** | **P1** | **#21** | Feature-map Demo Skill（Role×Stage 地图 + 可执行 Gherkin Demo + 验收页） | 通用能力（不硬编码单一业务上下文）：从真源生成 Role×Stage 地图，驱动已生成的 Gherkin 针对真实 API 执行“每写必读回”，首失败即停并产出独立证据验收页。 | 依赖 `#20` + `#22`（`#26` 已就绪） | 1–2 会话 |
+| **OPEN** | **6** | **P2** | **#24** | 释后真实用户 Fuzz 环路（自动提修复 Issue、人工裁决） | `tools/diff-fuzz-v2.mjs`、`stateful-trace-fuzz-v2.mjs`、`e2e-play-smoke.mjs` 驱动已就绪；本项负责补发布后 CI Job 接线 + 失败自动生成带复现步骤/期望读回的 Fix Issue Skill（严禁自动合并）。 | 受益于 `#21` + `#22` | 1 会话 |
+| **OPEN** | **7** | **P2** | **#18** | 高层反馈环路与不确定性转换器蓝图（Brownfield + Agent 互审实证） | 元方法论与实证研究：站在 `#13`–`#26` 之上汇总全链路不确定性转换器总表，并完成 Brownfield 蒸馏闭环 / Agent-to-Agent 领域事件互审的量化对照实验。 | 汇总 `#13`–`#26` 产物 | 1 调研/实验会话 |
 
 ---
 
@@ -92,59 +92,23 @@ flowchart LR
 
 ## 4. 逐个 Issue 执行卡片（最新状态）
 
-### 已完成归档：`#17`（CLOSED）与 `#16`（CLOSED）
-- **`#17`**：`tools/crap-gate.mjs` + `tools/crap-baseline.json` + ESLint Tier 1/2 收紧（`acdc5459`），`0 CCN > 20`、`0 CRAP > 30`。
-- **`#16`**：`tools/js-mutation-{ast,hooks,register,bail-reporter,gate}.mjs` + `tools/js-mutation-baseline.json`（`643c33fd`），Tier 1 基线 **90.00%（234/260）**，CI + `run-ring.sh` + `.githooks/pre-push` 自动执行。
+### 已完成归档：`#17`、`#16`、`#26`、`#23`（CLOSED）
+- **`#17`**（`acdc5459`）：`tools/crap-gate.mjs` + `tools/crap-baseline.json` + ESLint `--max-warnings 0`，当前 316/316 PASS，Line **95.00%**，Branch **75.00%**，`0 CCN > 20`、`0 CRAP > 30`。
+- **`#16`**（`643c33fd`）：`tools/js-mutation-*.mjs` + `tools/js-mutation-baseline.json`，Tier 1 基线 **90.00%（234/260）**，CI + `run-ring.sh` + `.githooks/pre-push` 三层自动执行。
+- **`#26`**（`3c0f0d94`）：`lib/v2/query-cli.mjs` + `truthsrc where-read` / `which-aggregates` / `which-stories`（默认单行输出 + `--format json`），已在 `appssv-v2` 与 `bank-wealth-demo` 试点通过，diff 变异杀死率 82.97%。
+- **`#23`**（`b23ea6cc`）：`tools/check-excuse-comments.mjs` 接入 `tools/lint.mjs`（Day-1 Error，全仓 0 违规，白名单豁免 `@knowledge`/`@cloze`/`TODO(intent)`/`#issue`）。
 
 ---
 
-### 进行中（13A + 13B 已完成，13C 后置）：`#13` — 完备性三层
-- **链接**：<https://github.com/co-arising/metarch-truthsrc/issues/13>
-- **已完成**：
-  - **Phase 13A（`42f29b9f`）**：`lib/v2/completeness.mjs` + `truthsrc completeness-v2` + `signoff/completeness-report.{json,md}`（6 张覆盖矩阵 + Open Debt + 具名缺口清单；试点 `appssv-v2` 23 缺口、`bank-wealth-demo` 17 缺口；diff 变异杀死率 87.03%）。
-  - **Phase 13B（`5ebae856`）**：`lib/v2/back-translation.mjs` + `truthsrc back-translate-v2`（Mode A 零泄漏盲回译草稿 + Mode B 中英文逐句差集审计表）+ `signoff/blind-prd-draft.md` + `skills/coarising_distill/references/blind_back_translation.md` & `SKILL.md` Phase 3.2（diff 变异杀死率 86.18%）。
-- **剩余**：**Phase 13C（Layer 3 状态×事件穷举）** 依赖 `DEF-21`（fold 一等函数化与有限状态枚举）及 `#20`（事件序列晋升），不阻塞主线。
-
----
-
-### 卡片 1（P0 · 第 1 顺位）：`#26` — 真源小查询 CLI（止血 Agent 全树重读）
-- **链接**：<https://github.com/co-arising/metarch-truthsrc/issues/26>
-- **目标**：提供一组只读、零副作用的单问题查表子命令，问一个问题返回一行（或短 JSON），替代 Agent 每轮重读整棵真源树：
-  - `truthsrc where-read --event <Event> [--canonical <file> | --root <dir>] [--format line|json]`：事件 → 订阅 ReadModel + 映射字段 + fold 状态字段 + 可达 HTTP 路由 + 所属测试文件/规则 ID +（若存在 `#22`）`rationale`。
-  - `truthsrc which-aggregates (--policy <Name> | --story <Name>) [--canonical <file> | --root <dir>] [--format line|json]`：策略/故事 → 触发事件与 dispatch 触及的聚合/命令清单。
-  - `truthsrc which-stories --aggregate <Agg> [--canonical <file> | --root <dir>] [--format line|json]`：聚合 → 涉及它的所有应用层 Story、Journey 阶段与 HTTP 入口。
-- **核心落地切口**：`lib/v2/query-cli.mjs` + `lib/v2/cli.mjs` + `bin/truthsrc.js` + `lib/v2/surface-registry.mjs` + `test/v2-query-cli.test.mjs`。
-- **完成标准**：在 `appssv-v2` 与 `bank-wealth-demo` 上实测单行输出精准命中；全量 `pre-pr` + 增量 JS 变异 ≥ 80%。
-
----
-
-### 卡片 2（P1 · 第 2 顺位）：`#23` — 禁止“借口注释”的确定性 Lint 门禁
-- **链接**：<https://github.com/co-arising/metarch-truthsrc/issues/23>
-- **目标**：拦截注释中的绕过辩解语（`暂时` / `先绕过` / `以后再说` / `workaround` / `hack for now` / `fix later` / 未挂 `#<issue>` 的裸 `TODO` / `FIXME`），迫使 Agent 要么修根因、要么沉淀为确定性测试/门禁。
-- **白名单豁免**：`@knowledge` 溯源注释、`@cloze` / `MANUAL` 区域内的 `TODO(intent)` 与挂有 `#<数字>` Issue 编号的追踪条目。
-- **核心落地切口**：`tools/check-excuse-comments.mjs`（独立模块可单测 + 支持扫描 JS/MJS 与 Scala 源码）接入 `tools/lint.mjs`；新增 `test/v2-excuse-comment-gate.test.mjs`。
-- **完成标准**：`npm run lint` 对当前 `main` 0 违规通过；注入借口注释必红、白名单注释必绿。
-
----
-
-### 卡片 3（P1 · 第 3 顺位）：`#19` — `truthsrc` 自身深模块与依赖分层门禁
-- **链接**：<https://github.com/co-arising/metarch-truthsrc/issues/19>
-- **目标**：将“深模块（窄接口、深封装）+ 分层依赖检查 + 小步迭代”落地到 `metarch-truthsrc` 自身：
-  1. **模块形状度量**：输出所有 `lib/**/*.mjs` 的行数、导出接口宽度（export 数）、深宽比（LOC/export），公布最宽/最浅模块清单。
-  2. **确定性依赖分层与零循环门禁**：新增 `tools/check-module-deps.mjs` 并接入 `tools/lint.mjs`，冻结当前实测的干净 DAG（0 循环依赖、`ears`/`layout`/`root`/`workshop` 零逆向依赖、禁止任何低层反向 import `lib/v2/`）。
-  3. **小步深模块重构切片**：按模块边界逐个切片瘦身（优先候选：`lib/v2/structure-loader.mjs`、`lib/products/contract-schemas.mjs`、`lib/v2/cli.mjs`），每次切片独立绿灯过 CRAP + JS 变异门禁。
-- **完成标准**：`tools/check-module-deps.mjs` 接入 `npm run lint` 且 0 违规通过；构造模拟循环依赖或 `ears → v2` 逆向 import 必红（单测验证）。
-
----
-
-### 卡片 4（P1 · 第 4 顺位）：`#25` — 显式禁令清单统一门禁
-- **链接**：<https://github.com/co-arising/metarch-truthsrc/issues/25>
-- **目标**：用一份显式禁令清单 + 一个确定性门禁把已拍板的架构红线锁死（不再靠人工 Review 逐次抓）：
-  1. **单一 HTTP 适配器**：禁止 Play 之外再造第二/第三路由（复用并统一 `tools/lint.mjs` 现有 `PLAY_RUNTIME_INVARIANTS`）。
-  2. **非 `@cloze`/`MANUAL` 区域禁 `???`**：在 `verify-gate.mjs` / Scala 扫描器拦截生成区与非手写占位符中的 `???`。
-  3. **Domain 层禁直连数据库**：`domain/` 禁止出现 `java.sql` / `javax.sql` / `slick` / `jdbc` / `mongodb` / `play.api.db` 导入。
-  4. **Domain / Application 层 `throw` / `require` 纯净度检查**：提供统一检查器（支持基线/告警与严格阻断模式，与 `#14` WartRemover/Scalafix 对齐）。
-- **核心落地切口**：`lib/v2/banned-patterns.mjs`（单一权威禁令清单 + 扫描器，覆盖生成器静态不变量与生成/手写 Scala 源码），接入 `tools/lint.mjs` 与 `lib/v2/verify-gate.mjs`；配套 `test/v2-banned-patterns.test.mjs`。
+### 阶段核心已完成（剩余增量持续推进）：`#13`、`#19`、`#25`
+- **`#13`（13A `42f29b9f` + 13B `5ebae856` 完成；13C 后置）**：
+  - **Phase 13A**：`lib/v2/completeness.mjs` + `truthsrc completeness-v2` + `signoff/completeness-report.{json,md}`（6 张覆盖矩阵 + Open Debt + 具名缺口清单；试点 `appssv-v2` 23 缺口、`bank-wealth-demo` 17 缺口；diff 变异 87.03%）。
+  - **Phase 13B**：`lib/v2/back-translation.mjs` + `truthsrc back-translate-v2`（Mode A 零泄漏盲回译草稿 + Mode B 中英文逐句差集审计表）+ `signoff/blind-prd-draft.md` + `skills/coarising_distill/references/blind_back_translation.md` & `SKILL.md` Phase 3.2（diff 变异 86.18%）。
+  - **剩余（Phase 13C）**：状态×事件穷举，受 `DEF-21` 与 `#20` 阻塞后置。
+- **`#19`（依赖/形态门禁 `b23ea6cc` 完成；大文件切片持续推进）**：
+  - 已落地 `tools/check-module-deps.mjs` 并接入 `tools/lint.mjs`，锁定 119+ `lib/**/*.mjs` **0 循环依赖、0 逆向边**并输出最宽/最大模块重构候选；后续按小切片瘦身 `contract-schemas.mjs` / `structure-loader.mjs` / `cli.mjs`。
+- **`#25`（核心目录与 Scala 扫描器 `8dff456e` 完成；下游脚手架接线随 `#14`/`#15`）**：
+  - 已落地 `lib/v2/banned-patterns.mjs`（4 条显式禁令：`single-http-adapter`、`no-unimplemented-outside-manual`、`no-db-access-in-domain`、`no-throw-or-require-in-domain-app`，支持 `@cloze`/`MANUAL` 豁免与 strict/brownfield 模式，变异杀死率 **93.33%**），在 `appssv-v2` 46 个 Scala 文件实测 0 错误 0 警告。
 
 ---
 
