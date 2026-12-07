@@ -8,15 +8,7 @@ import { fileURLToPath } from 'node:url';
 import {
   SCALA_STATIC_PLUGIN_VERSIONS,
   buildStaticQualityScaffoldEntries,
-  renderCheckBannedPatternsScript,
-  renderCheckMagicLiteralsScript,
-  renderCheckScalaComplexityScript,
-  renderChecksSbt,
-  renderDefaultMagicLiteralsAllowJson,
   renderGeneratedServiceCiWorkflow,
-  renderPluginsSbt,
-  renderScalafixConf,
-  renderScalafmtConf,
 } from '../lib/v2/targets/scala-play/static-quality-suite.mjs';
 import { runRegenParityCheck } from '../tools/check-regen-parity.mjs';
 import { generateScalaCqrsPlayServiceV2 } from '../generators/scala-cqrs-play-service-v2/generate.mjs';
@@ -31,29 +23,34 @@ describe('generated Scala 5-layer static quality suite & regen parity (#14, #15,
     assert.equal(SCALA_STATIC_PLUGIN_VERSIONS.scalafix, '0.13.0');
     assert.equal(SCALA_STATIC_PLUGIN_VERSIONS.scalafmt, '3.8.6');
 
-    const plugins = renderPluginsSbt();
+    const entries = buildStaticQualityScaffoldEntries([{ document: 'd', pointer: '/s' }]);
+    assert.equal(entries.length, 8);
+    assert.ok(entries.every(e => e.kind === 'build' && e.content.length > 0));
+    const byPath = new Map(entries.map(e => [e.path, e.content]));
+
+    const plugins = byPath.get('project/plugins.sbt');
     assert.match(plugins, /sbt-wartremover" % "3\.2\.5"/u);
     assert.match(plugins, /sbt-scapegoat" % "1\.2\.13"/u);
     assert.match(plugins, /sbt-scalafix" % "0\.13\.0"/u);
     assert.match(plugins, /sbt-scalafmt" % "2\.5\.4"/u);
 
-    const checks = renderChecksSbt();
+    const checks = byPath.get('checks.sbt');
     assert.match(checks, /scapegoatVersion := "3\.1\.2"/u);
     assert.match(checks, /wartremoverErrors \+\+= Seq/u);
     assert.match(checks, /Wart\.OptionPartial/u);
     assert.match(checks, /wartremoverExcluded \+\+=/u);
 
-    assert.match(renderScalafixConf(), /DisableSyntax\.noVars = true/u);
-    assert.match(renderScalafmtConf(), /version = 3\.8\.6/u);
+    assert.match(byPath.get('.scalafix.conf'), /DisableSyntax\.noVars = true/u);
+    assert.match(byPath.get('.scalafmt.conf'), /version = 3\.8\.6/u);
 
-    const allow = JSON.parse(renderDefaultMagicLiteralsAllowJson());
+    const allow = JSON.parse(byPath.get('scripts/magic-literals-allow.json'));
     assert.equal(allow.schemaVersion, 'co-arising.magic-literals-allow/v1');
     assert.ok(allow.allowedNumbers.includes('403'));
     assert.ok(allow.allowedStrings.includes('UNAUTHORIZED'));
 
-    assert.match(renderCheckMagicLiteralsScript(), /magic-literals:/u);
-    assert.match(renderCheckBannedPatternsScript(), /banned\/no-db-access-in-domain/u);
-    assert.match(renderCheckScalaComplexityScript(), /scala-complexity:/u);
+    assert.match(byPath.get('scripts/check-magic-literals.mjs'), /magic-literals:/u);
+    assert.match(byPath.get('scripts/check-banned-patterns.mjs'), /banned\/no-db-access-in-domain/u);
+    assert.match(byPath.get('scripts/check-scala-complexity.mjs'), /scala-complexity:/u);
 
     const ciYml = renderGeneratedServiceCiWorkflow('demo-core');
     assert.match(ciYml, /name: demo-core-static-quality-ci/u);
@@ -62,10 +59,6 @@ describe('generated Scala 5-layer static quality suite & regen parity (#14, #15,
     assert.match(ciYml, /check-magic-literals\.mjs/u);
     assert.match(ciYml, /check-scala-complexity\.mjs/u);
     assert.match(ciYml, /scapegoat/u);
-
-    const entries = buildStaticQualityScaffoldEntries([{ document: 'd', pointer: '/s' }]);
-    assert.equal(entries.length, 8);
-    assert.ok(entries.every(e => e.kind === 'build' && e.content.length > 0));
   });
 
   it('emits static quality suite + root CI workflow, eliminates generator Scapegoat/Wart violations, and catches injected defects', () => {

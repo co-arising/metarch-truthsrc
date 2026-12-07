@@ -4,12 +4,8 @@
     "maxLines": 600,
     "maxExports": 8
   },
-  "grandfatheredCount": 41,
+  "grandfatheredCount": 37,
   "grandfathered": {
-    "lib/derivation/value-object-package.mjs": {
-      "maxLines": 600,
-      "maxExports": 10
-    },
     "lib/ears/binder.mjs": {
       "maxLines": 1346,
       "maxExports": 8
@@ -24,14 +20,6 @@
     },
     "lib/execution/compile-pure.mjs": {
       "maxLines": 859,
-      "maxExports": 8
-    },
-    "lib/layout/layout-strategy.mjs": {
-      "maxLines": 600,
-      "maxExports": 16
-    },
-    "lib/products/contract-schemas.mjs": {
-      "maxLines": 3197,
       "maxExports": 8
     },
     "lib/saga/compile-pure.mjs": {
@@ -145,10 +133,6 @@
     "lib/v2/targets/scala-play/scala-domain.mjs": {
       "maxLines": 1729,
       "maxExports": 15
-    },
-    "lib/v2/targets/scala-play/static-quality-suite.mjs": {
-      "maxLines": 600,
-      "maxExports": 11
     },
     "lib/v2/test-emitter/connector-protocol-tck.mjs": {
       "maxLines": 645,
