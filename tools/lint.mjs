@@ -271,6 +271,15 @@ for (const c of depAudit.cycles) {
 for (const v of depAudit.layerViolations) {
   report(v.from, 1, v.rule, v.message);
 }
+for (const v of depAudit.encapsulationViolations ?? []) {
+  report(v.from, 1, v.rule, v.message);
+}
+for (const v of depAudit.v2SublayerViolations ?? []) {
+  report(v.from, 1, v.rule, v.message);
+}
+for (const v of depAudit.shapeViolations ?? []) {
+  report(v.file, 1, v.rule, v.message);
+}
 
 if (errors.length > 0) {
   for (const e of errors) {

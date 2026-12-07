@@ -1,0 +1,174 @@
+{
+  "schemaVersion": "co-arising.module-shape-baseline/v1",
+  "limits": {
+    "maxLines": 600,
+    "maxExports": 8
+  },
+  "grandfatheredCount": 41,
+  "grandfathered": {
+    "lib/derivation/value-object-package.mjs": {
+      "maxLines": 600,
+      "maxExports": 10
+    },
+    "lib/ears/binder.mjs": {
+      "maxLines": 1346,
+      "maxExports": 8
+    },
+    "lib/ears/parser.mjs": {
+      "maxLines": 782,
+      "maxExports": 8
+    },
+    "lib/ears/smt-encoder.mjs": {
+      "maxLines": 1708,
+      "maxExports": 8
+    },
+    "lib/execution/compile-pure.mjs": {
+      "maxLines": 859,
+      "maxExports": 8
+    },
+    "lib/layout/layout-strategy.mjs": {
+      "maxLines": 600,
+      "maxExports": 16
+    },
+    "lib/products/contract-schemas.mjs": {
+      "maxLines": 3197,
+      "maxExports": 8
+    },
+    "lib/saga/compile-pure.mjs": {
+      "maxLines": 745,
+      "maxExports": 8
+    },
+    "lib/v2/api-contracts-v2.mjs": {
+      "maxLines": 922,
+      "maxExports": 8
+    },
+    "lib/v2/atlas-viewer.mjs": {
+      "maxLines": 1478,
+      "maxExports": 8
+    },
+    "lib/v2/back-translation.mjs": {
+      "maxLines": 686,
+      "maxExports": 8
+    },
+    "lib/v2/cli.mjs": {
+      "maxLines": 885,
+      "maxExports": 40
+    },
+    "lib/v2/codegen/onion-scala.mjs": {
+      "maxLines": 646,
+      "maxExports": 8
+    },
+    "lib/v2/codegen/onion-ts.mjs": {
+      "maxLines": 811,
+      "maxExports": 8
+    },
+    "lib/v2/codegen/scala.mjs": {
+      "maxLines": 747,
+      "maxExports": 8
+    },
+    "lib/v2/codegen/typescript.mjs": {
+      "maxLines": 1123,
+      "maxExports": 8
+    },
+    "lib/v2/compiler.mjs": {
+      "maxLines": 710,
+      "maxExports": 8
+    },
+    "lib/v2/completeness.mjs": {
+      "maxLines": 1007,
+      "maxExports": 8
+    },
+    "lib/v2/diagrams.mjs": {
+      "maxLines": 1417,
+      "maxExports": 12
+    },
+    "lib/v2/effect-tck.mjs": {
+      "maxLines": 622,
+      "maxExports": 8
+    },
+    "lib/v2/event-matrix.mjs": {
+      "maxLines": 772,
+      "maxExports": 8
+    },
+    "lib/v2/feature-map.mjs": {
+      "maxLines": 855,
+      "maxExports": 8
+    },
+    "lib/v2/first-hit-witness.mjs": {
+      "maxLines": 794,
+      "maxExports": 8
+    },
+    "lib/v2/init-v2.mjs": {
+      "maxLines": 771,
+      "maxExports": 8
+    },
+    "lib/v2/lineage.mjs": {
+      "maxLines": 1328,
+      "maxExports": 8
+    },
+    "lib/v2/locate-v2.mjs": {
+      "maxLines": 716,
+      "maxExports": 8
+    },
+    "lib/v2/mutation-gate.mjs": {
+      "maxLines": 700,
+      "maxExports": 8
+    },
+    "lib/v2/structure-loader.mjs": {
+      "maxLines": 2701,
+      "maxExports": 8
+    },
+    "lib/v2/system-lineage.mjs": {
+      "maxLines": 623,
+      "maxExports": 8
+    },
+    "lib/v2/targets/scala-play/block-c-persistence.mjs": {
+      "maxLines": 634,
+      "maxExports": 8
+    },
+    "lib/v2/targets/scala-play/families/service-runtime.mjs": {
+      "maxLines": 885,
+      "maxExports": 8
+    },
+    "lib/v2/targets/scala-play/interfaces-authz-play.mjs": {
+      "maxLines": 1117,
+      "maxExports": 8
+    },
+    "lib/v2/targets/scala-play/orchestration.mjs": {
+      "maxLines": 1347,
+      "maxExports": 8
+    },
+    "lib/v2/targets/scala-play/readside.mjs": {
+      "maxLines": 1303,
+      "maxExports": 8
+    },
+    "lib/v2/targets/scala-play/scala-domain.mjs": {
+      "maxLines": 1729,
+      "maxExports": 15
+    },
+    "lib/v2/targets/scala-play/static-quality-suite.mjs": {
+      "maxLines": 600,
+      "maxExports": 11
+    },
+    "lib/v2/test-emitter/connector-protocol-tck.mjs": {
+      "maxLines": 645,
+      "maxExports": 8
+    },
+    "lib/v2/test-emitter/interfaces-http.mjs": {
+      "maxLines": 1327,
+      "maxExports": 8
+    },
+    "lib/v2/test-emitter/witness-materialize.mjs": {
+      "maxLines": 854,
+      "maxExports": 8
+    },
+    "lib/v2/verify-gate.mjs": {
+      "maxLines": 1097,
+      "maxExports": 17
+    },
+    "lib/v2/view-v2.mjs": {
+      "maxLines": 1092,
+      "maxExports": 8
+    }
+  }
+}
