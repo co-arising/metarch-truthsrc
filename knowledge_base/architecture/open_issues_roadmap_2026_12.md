@@ -1,7 +1,7 @@
 # `metarch-truthsrc` Open Issues 优先级评估与逐个消灭规划（#13–#26）
 
-> **文档基准**：`metarch-truthsrc` `main` @ `track-c`（2026-12-07）  
-> **适用范围**：GitHub 仓库 [co-arising/metarch-truthsrc](https://github.com/co-arising/metarch-truthsrc/issues) `#13`–`#26` 共 14 个 Issue（**已收口关闭 11 个**：`#14`、`#15`、`#16`、`#17`、`#20`、`#21`、`#22`、`#23`、`#24`、`#25`、`#26`；**阶段核心已交付 2 个**：`#13` 13A+13B、`#19` 依赖/形态门禁；**剩余待推进 1 个**：`#18` 元蓝图汇总与实证）  
+> **文档基准**：`metarch-truthsrc` `main` @ `track-d`（2026-12-07）  
+> **适用范围**：GitHub 仓库 [co-arising/metarch-truthsrc](https://github.com/co-arising/metarch-truthsrc/issues) `#13`–`#26` 共 14 个 Issue（**已收口关闭 12 个**：`#14`、`#15`、`#16`、`#17`、`#18`、`#20`、`#21`、`#22`、`#23`、`#24`、`#25`、`#26`；**阶段核心已交付 2 个**：`#13` 13A+13B（仅 13C 受 `DEF-21` 后置）、`#19` 依赖/形态门禁（大文件按切片渐进演进））  
 > **使用方式**：本文档用于按序逐个讨论、拍板并消灭所有 Open Issues；每张执行卡片均附有“当前 `main` 实核修正”“前置决策清单”“建议落地切口”与“验收标准”。
 
 ---
@@ -37,7 +37,7 @@ flowchart LR
   end
 
   subgraph D["轨道 D：高层不确定性转换器元蓝图"]
-    I18["#18 高层反馈环路蓝图<br/>全链路转换器总表 + Brownfield/互审实证"]
+    I18["#18 高层反馈环路蓝图<br/>CLOSED · 18类不确定性总表 + 双环设计 + 盲审实证(0/8全自动存活)"]
   end
 
   I13A -.模型层转换器.-> I18
@@ -65,7 +65,7 @@ flowchart LR
 | **DONE** | — | P1 | **#15** | 静态检查随生成项目交付 + 生成器 CI 重生成对账 | **已关闭**：`lib/v2/targets/scala-play/static-quality-suite.mjs` 随每个 `scala-cqrs-play-service-v2` 发射 8 个受管门禁文件 + 根 `.github/workflows/ci.yml`；新增 `tools/check-regen-parity.mjs` 接入 `co_arising_v2_ci.yml`（Ring 2 确定性零 diff + Ring 4 `--with-sbt` 实跑 WartRemover/Scapegoat），75 受管文件 0 漂移、`e2e-play-smoke.mjs --require-sbt` 全绿。 | — | 已完成 |
 | **DONE** | — | P1 | **#20** | 晋升保留故事线：事件序列 + 命令风暴 + Role×Stage 矩阵 | **已关闭**：`lib/v2/story-wiring.mjs`（零破坏扩展 `stories[].readsViews` + `journeys[].stages[].timeline`，新增 `V2_STORY_UNKNOWN_READS_VIEW` / `V2_JOURNEY_STAGE_UNKNOWN_TIMELINE` 校验，变异杀死率 **90.91% 20/22**；`structure-loader.mjs` 0 新增变异点，保持 Tier 1 基线 93.33%）。 | — | 已完成 |
 | **DONE** | — | P1 | **#21** | Feature-map Demo Skill（Role×Stage 地图 + 可执行 Demo + 验收页） | **已关闭**：通用引擎 `lib/v2/feature-map.mjs`（Role×Stage 矩阵保留空格诊断、按 `eventFlow` 时序排序、自动化策略边+人工决策 `readsViews` 边、Screen Spec、`demoPlan` 与首失败即停 `buildDemoAcceptanceReportV2`）、CLI `truthsrc feature-map-v2`（33 CLI）、`signoff/feature-map.{json,md}` 与通用技能 `skills/coarising_feature_map_demo/SKILL.md`（11 Skills）；diff 变异 **86.52%（199/230）**，已在 `appssv-v2` 与 `bank-wealth-demo` 双试点验证。 | — | 已完成 |
-| **OPEN** | **3** | P2 | **#18** | 高层反馈环路与不确定性转换器蓝图（Brownfield + Agent 互审实证） | 元方法论与实证研究：站在 `#13`–`#26` 之上汇总全链路不确定性转换器总表，并完成 Brownfield 蒸馏闭环 / Agent-to-Agent 领域事件互审的量化对照实验。 | 汇总 `#13`–`#26` 产物 | 1 调研/实验会话 |
+| **DONE** | — | P2 | **#18** | 高层反馈环路与不确定性转换器蓝图（Brownfield + Agent 互审实证） | **已关闭**：沉淀 [uncertainty_converters_blueprint_2026_12.md](uncertainty_converters_blueprint_2026_12.md)——覆盖全链路 18 类不确定性转换器总表（14 已激活、1 部分、2 显式 `NO LOOP YET`）、Brownfield 蒸馏闭环 + 双轮对抗式领域事件互审转换器形式化设计，以及 `appssv-v2` + `bank-wealth-demo` 真实盲审实验实证（Round 1 80% 缺陷发现重合度，Round 2 0/8 全自动闭环存活，拦截 3 类真实不变量/IDOR/1:N 回归，证实“双轮互审压缩决策面 + 人类终裁”范式）。 | — | 已完成 |
 
 ---
 
@@ -92,7 +92,7 @@ flowchart LR
 
 ## 4. 逐个 Issue 执行卡片（最新状态）
 
-### 已完成归档：`#17`、`#16`、`#26`、`#23`、`#22`、`#24`、`#20`、`#21`、`#14`、`#15`、`#25`（CLOSED）
+### 已完成归档：`#17`、`#16`、`#26`、`#23`、`#22`、`#24`、`#20`、`#21`、`#14`、`#15`、`#25`、`#18`（CLOSED）
 - **`#17`**（`acdc5459`）：`tools/crap-gate.mjs` + `tools/crap-baseline.json` + ESLint `--max-warnings 0`，当前 335/335 PASS（74 文件），Line **95.13%**，Branch **75.63%**，`0 CCN > 20`、`0 CRAP > 30`。
 - **`#16`**（`643c33fd`）：`tools/js-mutation-*.mjs` + `tools/js-mutation-baseline.json`，Tier 1 基线 **90.00%（234/260）**，CI + `run-ring.sh` + `.githooks/pre-push` 三层自动执行。
 - **`#26`**（`3c0f0d94`）：`lib/v2/query-cli.mjs` + `truthsrc where-read` / `which-aggregates` / `which-stories`（默认单行输出 + `--format json`），已在 `appssv-v2` 与 `bank-wealth-demo` 试点通过，diff 变异杀死率 82.97%。
@@ -100,7 +100,8 @@ flowchart LR
 - **`#22`**（`6a8ab958` + `e67c11ee`）：`lib/v2/readmodel-rationale.mjs` 规范化并校验可选 `readModels[].rationale` 4 字段，透出至 `completeness-v2`、`where-read`、`signoff/lineage.md` §4b 与 `feature-map-v2`。
 - **`#24`**（`514aebdc`）：`tools/post-release-fuzz-report.mjs` + `.github/workflows/post_release_fuzz.yml` + `skills/coarising_post_release_fuzz/SKILL.md`（仅提 Fix Issue 供人工裁决，严禁自动合并）。
 - **`#20` + `#21`**（`67a59a70`）：`lib/v2/story-wiring.mjs`（`stories[].readsViews` + `journeys[].stages[].timeline`）+ 通用 `lib/v2/feature-map.mjs` + `truthsrc feature-map-v2` + `signoff/feature-map.{json,md}` + `skills/coarising_feature_map_demo/SKILL.md`；diff 变异 **86.52%（199/230）**，双仓试点通过。
-- **`#14` + `#15` + `#25`**：`lib/v2/targets/scala-play/static-quality-suite.mjs` 随每个生成服务交付完整五层静态检查套件（WartRemover 3.2.5 + Scapegoat 1.2.13/3.1.2 + Scalafix 0.13.0 + Scalafmt 2.5.4/3.8.6 + `check-magic-literals.mjs` + `check-banned-patterns.mjs` + `check-scala-complexity.mjs` + `.github/workflows/ci.yml`）；直接清理生成器 5 处 Scapegoat 错误、3 处 `Wart.Var` 与 1 处领域层 `mutable.ListBuffer`；新增 `tools/check-regen-parity.mjs` 接入 `co_arising_v2_ci.yml`（75 受管文件 0 漂移、`sbt Compile/compile; Test/compile; scapegoat` 0 错误、`e2e-play-smoke.mjs --require-sbt` 全绿、diff 变异 **100% 3/3**）。
+- **`#14` + `#15` + `#25`**（`7e0e285b`）：`lib/v2/targets/scala-play/static-quality-suite.mjs` 随每个生成服务交付完整五层静态检查套件（WartRemover 3.2.5 + Scapegoat 1.2.13/3.1.2 + Scalafix 0.13.0 + Scalafmt 2.5.4/3.8.6 + `check-magic-literals.mjs` + `check-banned-patterns.mjs` + `check-scala-complexity.mjs` + `.github/workflows/ci.yml`）；直接清理生成器 5 处 Scapegoat 错误、3 处 `Wart.Var` 与 1 处领域层 `mutable.ListBuffer`；新增 `tools/check-regen-parity.mjs` 接入 `co_arising_v2_ci.yml`（75 受管文件 0 漂移、`sbt Compile/compile; Test/compile; scapegoat` 0 错误、`e2e-play-smoke.mjs --require-sbt` 全绿、diff 变异 **100% 3/3**）。
+- **`#18`**：产出 [uncertainty_converters_blueprint_2026_12.md](uncertainty_converters_blueprint_2026_12.md)，完整交付 18 类不确定性转换器总表、Brownfield 蒸馏闭环与双轮对抗式领域事件互审转换器形式化设计，并在 `appssv-v2` 与 `bank-wealth-demo` 上完成真实双盲互审实验（Round 1 80% 重合度，Round 2 0/8 无人类全自动闭环存活），以实证回答开放问题。
 
 ---
 
