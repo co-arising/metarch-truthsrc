@@ -1,7 +1,7 @@
 # `metarch-truthsrc` Open Issues 优先级评估与逐个消灭规划（#13–#26）
 
-> **文档基准**：`metarch-truthsrc` `main` @ `53909e0b`（2026-12-07）  
-> **适用范围**：GitHub 仓库 [co-arising/metarch-truthsrc](https://github.com/co-arising/metarch-truthsrc/issues) `#13`–`#26` 共 14 个 Issue（**已收口关闭 13 个**：`#14`、`#15`、`#16`、`#17`、`#18`、`#19`、`#20`、`#21`、`#22`、`#23`、`#24`、`#25`、`#26`；**阶段核心已交付 1 个**：`#13` 13A+13B（仅 13C 受 `DEF-21` 后置））  
+> **文档基准**：`metarch-truthsrc` `main` @ `#13C`（2026-12-07）  
+> **适用范围**：GitHub 仓库 [co-arising/metarch-truthsrc](https://github.com/co-arising/metarch-truthsrc/issues) `#13`–`#26` 共 14 个 Issue（**已全部收口关闭 14/14**：`#13`、`#14`、`#15`、`#16`、`#17`、`#18`、`#19`、`#20`、`#21`、`#22`、`#23`、`#24`、`#25`、`#26`，**Open Issues = 0**）  
 > **使用方式**：本文档用于按序逐个讨论、拍板并消灭所有 Open Issues；每张执行卡片均附有“当前 `main` 实核修正”“前置决策清单”“建议落地切口”与“验收标准”。
 
 ---
@@ -20,7 +20,7 @@ flowchart LR
   end
 
   subgraph B["轨道 B：需求/真源完备性与低 Token 查表"]
-    I13A["#13 完备性 L1/L2<br/>13A+13B DONE · 13C 后置"] --> I26["#26 真源小查询 CLI<br/>CLOSED · where-read/which-*"]
+    I13A["#13 完备性三层 L1/L2/L3<br/>CLOSED · 13A+13B+13C State×Event 穷举"] --> I26["#26 真源小查询 CLI<br/>CLOSED · where-read/which-*"]
     I13A --> I22["#22 ReadModel rationale 4字段<br/>CLOSED · loader/completeness/where-read/signoff"]
   end
 
@@ -58,7 +58,7 @@ flowchart LR
 | **DONE** | — | P1 | **#23** | 禁止“借口注释”的确定性 Lint 门禁 | **已关闭**（`b23ea6cc`）：`tools/check-excuse-comments.mjs` 接入 `tools/lint.mjs`（Day-1 Error，全仓 0 违规），拦截中/英文绕过借口与无 Issue 裸 TODO，白名单放行 `@knowledge`/`@cloze`/`TODO(intent)`/`#issue`。 | — | 已完成 |
 | **DONE** | — | P1 | **#22** | ReadModel 承载设计理由 `rationale`（query-first ADR 4 字段） | **已关闭**（`6a8ab958`）：`structure-loader.mjs` 规范化并校验可选 `readModels[].rationale`（`question`/`decision`/`actor`/`sourceEvents`），全链路透出至 `completeness-v2`、`where-read`（`{why:...}`）与 `signoff/lineage.md` §4b；diff 变异杀死率 **100%（27/27）**。 | — | 已完成 |
 | **DONE** | — | P2 | **#24** | 释后真实用户 Fuzz 环路（自动提修复 Issue、人工裁决） | **已关闭**（`514aebdc`）：新增 `tools/post-release-fuzz-report.mjs`、`.github/workflows/post_release_fuzz.yml`（release / nightly / manual，严禁自动合并）与 `skills/coarising_post_release_fuzz/SKILL.md`（10 个 Skill 全部过契约检查）。 | — | 已完成 |
-| **PARTIAL** | — | P0 | **#13** | 完备性三层（L1 只读报告 + L2 盲回译；L3 后置） | **13A（`42f29b9f`）+ 13B（`5ebae856`）均已落地并试点**：`completeness-v2` + `signoff/completeness-report.{json,md}`；`back-translate-v2` + `signoff/blind-prd-draft.md` + `skills/coarising_distill/` 盲回译协议。仅 **13C（状态×事件穷举）** 受 `DEF-21` 与 `#20` 阻塞后置。 | 13C 依赖 `DEF-21` + `#20` | 13A/13B 已完成 |
+| **DONE** | — | P0 | **#13** | 完备性三层（L1 只读报告 + L2 盲回译 + L3 State×Event 穷举） | **已关闭**（13A `42f29b9f` + 13B `5ebae856` + 13C）：`completeness-v2` + `back-translate-v2` + `state-matrix-v2`（`lib/v2/state-event-matrix.mjs` + `_internal/render.mjs`，三值 Kleene 守卫偏求值 + `eventFolds` 转移抽取 + BFS 可达性/非终态死胡同审计 + `signoff/state-event-matrix.{json,md}`）；`appssv-v2` 实测 551/551（100%）覆盖并检出 12 个不可达/死胡同缺口，`bank-wealth-demo` 检出 23 个缺口；diff 变异 **89.45%（246/275）**。 | — | 已完成 |
 | **DONE** | — | P1 | **#19** | `truthsrc` 自身深模块与依赖分层门禁 | **已关闭**（`b23ea6cc` → `6413e520` → `77b8fb29` → `6e8be1a4` → `371bde90` → `0615db74` → `53909e0b`）：落地 `_internal/` 强封装门禁 + `lib/v2/` 6 阶段子层 DAG + `tools/module-shape-baseline.json` 单向形态棘轮（新模块强制 `≤600` 行 / `≤8` 导出），并完成 6 个小步深模块切片（`contract-schemas.mjs` 3,197→10 行、`atlas-viewer.mjs` 1,477→121 行、`cli.mjs` 885/40→364/8、`verify-gate.mjs` 1,097/17→775/10、`diagrams.mjs` 1,416/12→991/4、`scala-domain.mjs` 1,729/15→1,497/8、`layout-strategy`/`static-quality-suite`/`value-object-package` 全数脱表），豁免模块 `41 → 35`（全仓 134 模块 0 循环、0 分层/封装/阶段/形态违规，347/347 PASS，Branch 76.84%）。 | — | 已完成 |
 | **DONE** | — | P1 | **#25** | 显式禁令清单统一门禁（单 HTTP 适配器 / 无 `???` / 域纯净度） | **已关闭**：`lib/v2/banned-patterns.mjs`（4 规则目录，变异 93.33%）+ 生成服务受管脚本 `generated-scaffold/scripts/check-banned-patterns.mjs` 随每个服务与 `.github/workflows/ci.yml` 交付，并在 `check-regen-parity.mjs` 持续门禁。 | — | 已完成 |
 | **DONE** | — | P1 | **#14** | 生成 Scala 五层静态检查规范与生成器清理 | **已关闭**：完整五层静态套件实跑验证通过（Play 2.8.18 + Scala 2.13.14 + sbt 1.9.9 + WartRemover 3.2.5 + Scapegoat 1.2.13/3.1.2 + Scalafix 0.13.0 + Scalafmt 2.5.4/3.8.6 + 零依赖 `check-magic-literals.mjs` + `check-scala-complexity.mjs`）；直接修复生成器中 5 处 Scapegoat Error、3 处 `Wart.Var` 与 1 处领域层 `mutable.ListBuffer`（0 错误通过）。 | — | 已完成 |
@@ -92,8 +92,8 @@ flowchart LR
 
 ## 4. 逐个 Issue 执行卡片（最新状态）
 
-### 已完成归档：`#17`、`#16`、`#26`、`#23`、`#22`、`#24`、`#20`、`#21`、`#14`、`#15`、`#25`、`#18`、`#19`（CLOSED）
-- **`#17`**（`acdc5459`）：`tools/crap-gate.mjs` + `tools/crap-baseline.json` + ESLint `--max-warnings 0`，当前 347/347 PASS（78 文件），Line **94.87%**，Branch **76.84%**，`0 CCN > 20`、`0 CRAP > 30`。
+### 全部完成归档（14/14 CLOSED，0 Open Issues）：`#13`–`#26`
+- **`#17`**（`acdc5459`）：`tools/crap-gate.mjs` + `tools/crap-baseline.json` + ESLint `--max-warnings 0`，当前 **350/350 PASS**（79 文件），Line **94.93%**，Branch **77.11%**，`0 CCN > 20`、`0 CRAP > 30`。
 - **`#16`**（`643c33fd`）：`tools/js-mutation-*.mjs` + `tools/js-mutation-baseline.json`，Tier 1 基线 **90.00%（234/260）**，CI + `run-ring.sh` + `.githooks/pre-push` 三层自动执行。
 - **`#26`**（`3c0f0d94`）：`lib/v2/query-cli.mjs` + `truthsrc where-read` / `which-aggregates` / `which-stories`（默认单行输出 + `--format json`），已在 `appssv-v2` 与 `bank-wealth-demo` 试点通过，diff 变异杀死率 82.97%。
 - **`#23`**（`b23ea6cc`）：`tools/check-excuse-comments.mjs` 接入 `tools/lint.mjs`（Day-1 Error，全仓 0 违规，白名单豁免 `@knowledge`/`@cloze`/`TODO(intent)`/`#issue`）。
@@ -111,14 +111,10 @@ flowchart LR
     - `atlas-viewer.mjs`（`1,477 行 → 121 行`，静模 HTML 外置至 `atlas-viewer/_internal/atlas-template.html`，完全脱表）+ `diagrams.mjs`（`1,416 行 / 12 导出 → 991 行 / 4 导出`，抽离 `_internal/{helpers,solution-diagrams}.mjs`，diff 变异 **92.50% 111/120**）；
     - `scala-domain.mjs`（`1,729 行 / 15 导出 → 1,497 行 / 8 导出`，抽离 `_internal/{extern-contracts,cloze-sync}.mjs`，diff 变异 **82.00% 123/150**）。
   - **Stage 4 收口度量**：豁免基线 `41 → 35`，全仓 134 个 `lib/*.mjs` 中 133 个模块导出面 `≤ 8`（仅 `verify-gate.mjs` 为 10），`run-ring.sh truthsrc pre-pr` 全绿（347/347 PASS、Line 94.87%、Branch 76.84%、0 `CRAP > 30`、0 `CCN > 20`、Tier 1 5 个核心文件零回归）。
-
----
-
-### 阶段核心已完成（仅余 13C 依赖 `DEF-21` 后置）：`#13`
-- **`#13`（13A `42f29b9f` + 13B `5ebae856` 完成；13C 后置）**：
-  - **Phase 13A**：`lib/v2/completeness.mjs` + `truthsrc completeness-v2` + `signoff/completeness-report.{json,md}`（6 张覆盖矩阵 + Open Debt + 具名缺口清单；试点 `appssv-v2` 23 缺口、`bank-wealth-demo` 17 缺口；diff 变异 87.03%）。
-  - **Phase 13B**：`lib/v2/back-translation.mjs` + `truthsrc back-translate-v2`（Mode A 零泄漏盲回译草稿 + Mode B 中英文逐句差集审计表）+ `signoff/blind-prd-draft.md` + `skills/coarising_distill/references/blind_back_translation.md` & `SKILL.md` Phase 3.2（diff 变异 86.18%）。
-  - **剩余（Phase 13C）**：状态×事件穷举，受 `DEF-21` 阻塞后置。
+- **`#13`（Phase 13A `42f29b9f` + Phase 13B `5ebae856` + Phase 13C 完成，CLOSED）**：
+  - **Phase 13A（Layer 1）**：`lib/v2/completeness.mjs` + `truthsrc completeness-v2` + `signoff/completeness-report.{json,md}`（6 张覆盖矩阵 + Open Debt + 具名缺口清单；试点 `appssv-v2` 23 缺口、`bank-wealth-demo` 17 缺口；diff 变异 87.03%）。
+  - **Phase 13B（Layer 2）**：`lib/v2/back-translation.mjs` + `truthsrc back-translate-v2`（Mode A 零泄漏盲回译草稿 + Mode B 中英文逐句差集审计表）+ `signoff/blind-prd-draft.md` + `skills/coarising_distill/references/blind_back_translation.md` & `SKILL.md` Phase 3.2（diff 变异 86.18%）。
+  - **Phase 13C（Layer 3）**：`lib/v2/state-event-matrix.mjs` + `_internal/render.mjs` + `truthsrc state-matrix-v2`（34 CLI）+ `signoff/state-event-matrix.{json,md}`——基于 `canonical-v2.json` 已具备的一等 `eventFolds`、枚举/布尔 `stateFields` 与 EARS 规则守卫 AST，以三值 Kleene 偏求值（含 `first-hit` 遮蔽与 `succeed-empty` 幂等放行）构建 `State × Command` 与 `State × Event` 穷举矩阵、BFS 可达性分析与非终态死胡同审计；双仓实测：`appssv-v2` 7 个状态机 551/551（100%）覆盖并精准检出 12 个跨命令不可达/死胡同缺口（含 `RechargeBatchExecution.phase` 3 个不可达态、`SalaryPlan.status[terminated]` 不可达、`UserQuotaRelease.releaseStage` 6/7 不可达），`bank-wealth-demo` 2 个状态机检出 23 个缺口；`run-ring.sh truthsrc pre-pr` 全绿（**350/350 PASS**，Line **94.93%**，Branch **77.11%**，diff 变异 **89.45% 246/275**）。
 
 ---
 

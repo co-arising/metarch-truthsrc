@@ -93,6 +93,8 @@ Requires Node >=${MIN_NODE_VERSION}. Start with: truthsrc init-v2 my-service --t
   truthsrc back-translate-v2 (--canonical <file> | --root <dir>) [--diff-prd <prd.md> [--blind-prd <blind.md>]]
                              [--out-json <file>] [--out-md <file>] [--format human|json]
                                                            read-only Layer 2 blind back-translation: emit PRD-stripped reverse-PRD draft OR clause-by-clause PRD delta worksheet (exit 0)
+  truthsrc state-matrix-v2 (--canonical <file> | --root <dir>) [--out-json <file>] [--out-md <file>] [--format human|json]
+                                                           read-only Layer 3 exhaustive State x Command / Event lifecycle matrix, reachability & trap audit (exit 0)
   truthsrc feature-map-v2 (--canonical <file> | --root <dir>) [--out-json <file>] [--out-md <file>]
                           [--out-screen-spec <file>] [--format human|json]
                                                            read-only Role x Stage Feature Map, cross-story wiring, screen spec & write-then-read demo plan (exit 0)
@@ -346,6 +348,15 @@ switch (cmd) {
       const { renderBackTranslationHumanV2 } = await import('../lib/v2/back-translation.mjs');
       const result = backTranslateV2Cli(process.argv.slice(3));
       console.log(result.format === 'human' ? renderBackTranslationHumanV2(result) : JSON.stringify(result, null, 2));
+    } catch (error) { die(`[FAIL] ${error.message}`); }
+    break;
+  }
+  case 'state-matrix-v2': {
+    try {
+      const { stateMatrixV2Cli } = await import('../lib/v2/cli.mjs');
+      const { renderStateEventMatrixHumanV2 } = await import('../lib/v2/state-event-matrix.mjs');
+      const result = stateMatrixV2Cli(process.argv.slice(3));
+      console.log(result.format === 'human' ? renderStateEventMatrixHumanV2(result) : JSON.stringify(result, null, 2));
     } catch (error) { die(`[FAIL] ${error.message}`); }
     break;
   }

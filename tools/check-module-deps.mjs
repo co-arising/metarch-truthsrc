@@ -32,6 +32,7 @@ const V2_FRONTEND_SET = new Set([
 const V2_PROJECT_SET = new Set([
   'lib/v2/completeness.mjs',
   'lib/v2/back-translation.mjs',
+  'lib/v2/state-event-matrix.mjs',
   'lib/v2/feature-map.mjs',
   'lib/v2/query-cli.mjs',
   'lib/v2/diagrams.mjs',
@@ -78,7 +79,7 @@ export function resolveV2Sublayer(relPath) {
   if (relPath.startsWith('lib/v2/codegen/')) return 'codegen';
   if (relPath.startsWith('lib/v2/targets/')) return 'targets';
   if (relPath.startsWith('lib/v2/test-emitter/')) return 'test-emitter';
-  if (V2_PROJECT_SET.has(relPath) || relPath.startsWith('lib/v2/diagrams/') || relPath.startsWith('lib/v2/atlas-viewer/')) {
+  if (V2_PROJECT_SET.has(relPath) || relPath.startsWith('lib/v2/diagrams/') || relPath.startsWith('lib/v2/atlas-viewer/') || relPath.startsWith('lib/v2/state-event-matrix/')) {
     return 'project';
   }
   return 'other';

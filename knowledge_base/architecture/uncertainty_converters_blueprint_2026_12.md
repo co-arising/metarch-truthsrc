@@ -41,7 +41,7 @@ Every known source of uncertainty from raw problem discovery to post-release pro
 | **0 · Problem & PRD** | U03 | Does legacy brownfield code actually match the distilled truth tree across iterations? | Brownfield Distill Closure Loop (§3.1) | Diff ledger + parity score | Automated + Human | **DESIGNED (§3.1)** |
 | **1 · Truth Model** | U04 | Are domain rules conflict-free, gap-free, and invariant-preserving? | `truthsrc compile-v2` + EARS/Z3 SMT & BMC (Ring 0) | `PASS/FAIL` + A/B gap cards | Automated (Z3) + Human | **ACTIVE** |
 | **1 · Truth Model** | U05 | Are there silent unimplemented commands, unemitted events, dead fields, unexposed ReadModels, or unverified externs? | `truthsrc completeness-v2` (`#13A`) + `readModels[].rationale` (`#22`) | 6 coverage matrices + named gap list | Automated (read-only) + Human | **ACTIVE** |
-| **1 · Truth Model** | U06 | What happens for every `(State x Event)` pair (exhaustive lifecycle matrix / aggregate challenge)? | `#13C` State × Event Exhaustion (blocked on `DEF-21`) | Exhaustive transition matrix | Automated + Human | **NO LOOP YET** |
+| **1 · Truth Model** | U06 | What happens for every `(State x Event)` pair (exhaustive lifecycle matrix / aggregate challenge)? | `truthsrc state-matrix-v2` (`#13C`: 3-valued Kleene guard eval + `eventFolds` transitions + BFS reachability) | Exhaustive `State × Command` & `State × Event` matrix + trap/unreachable audit | Automated (read-only) + Human | **ACTIVE** |
 | **1 · Truth Model** | U07 | Are the chosen domain events, aggregate boundaries, and compensation lifecycles *semantically right* (not tech noise or hot-key monoliths)? | Adversarial Agent-to-Agent Domain-Event Review (§3.2 & §4) | Pre-debated human-verdict ADR cards | **Human** (after 2-round agent debate) | **TRIALED (§4)** |
 | **1 · Truth Model** | U08 | Do Role × Stage journeys, event timelines, automated policies, and human read-before-act views actually wire end-to-end? | `story-wiring.mjs` (`#20`) + `truthsrc feature-map-v2` (`#21`) + `where-read`/`which-*` (`#26`) | Matrix + wiring graph + empty-cell diagnosis + Screen Spec | Automated + Human | **ACTIVE** |
 | **2 · Compiler Self** | U09 | Is `metarch-truthsrc` itself maintainable, low-complexity, well-covered, and acyclic? | CRAP gate (`#17`: `CCN<=20`, `CRAP<=30`, Line >=95%) + `check-module-deps.mjs` (`#19`) + `check-excuse-comments.mjs` (`#23`) | `PASS/FAIL` + scalar ratchets | Automated (CI + pre-push) | **ACTIVE** |
@@ -55,7 +55,7 @@ Every known source of uncertainty from raw problem discovery to post-release pro
 | **4 · Runtime & Demo** | U17 | Does every user-facing write flow persist and read back accurately through its lineage ReadModel? | `feature-map-v2` Demo Plan + `buildDemoAcceptanceReportV2` + `coarising-feature-map-demo` skill (`#21`) | Stop-at-first-failure `signoff/demo-acceptance.md` | Agent executes; Human accepts | **ACTIVE** |
 | **5 · Post-Release** | U18 | Do real-user sequences or stateful traces break after release? | `post_release_fuzz.yml` + `tools/post-release-fuzz-report.mjs` + `coarising-post-release-fuzz` skill (`#24`) | Structured `needs-human-verdict` Fix Issues | Agent drafts; **Human decides** (never auto-merge) | **ACTIVE** |
 
-**Summary**: Out of **18** pipeline uncertainty classes, **14 are ACTIVE**, **1 is PARTIAL** (`U15` upcasters), **1 is DESIGNED** (`U03` Brownfield Distill Closure), **1 is EMPIRICALLY TRIALED** (`U07` Agent-to-Agent Domain-Event Review), and **2 remain explicit `NO LOOP YET`** (`U02` Glossary Gate, `U06` `#13C` State×Event Exhaustion awaiting `DEF-21`).
+**Summary**: Out of **18** pipeline uncertainty classes, **15 are ACTIVE**, **1 is PARTIAL** (`U15` upcasters), **1 is DESIGNED** (`U03` Brownfield Distill Closure), **1 is EMPIRICALLY TRIALED** (`U07` Agent-to-Agent Domain-Event Review), and **1 remains explicit `NO LOOP YET`** (`U02` Glossary Gate).
 
 ---
 
@@ -136,7 +136,6 @@ Every single one of the **8** findings claimed closable without a human in Round
 
 ## 5. Next Unclosed Converter Queue (Post-`#18`)
 
-Based on the §2 inventory, only **3 unclosed/partial converter slots** remain for future roadmap cycles:
+Based on the §2 inventory, only **2 unclosed/partial converter slots** remain for future roadmap cycles (`U06` / `#13C` is now **ACTIVE** via `truthsrc state-matrix-v2`):
 1. **`U02` — Glossary / Ubiquitous-Language Drift Gate**: Deterministic check comparing declared glossary terms against aggregate/command/event/readModel/UI identifiers (`PASS/FAIL` + synonym warnings).
-2. **`U06` — `#13C` Exhaustive `(State × Event)` Matrix**: Blocked on `DEF-21` (explicit state-machine projection); once `DEF-21` lands, closes lifecycle asymmetry checks (e.g., reserve-without-release, unreachable states) deterministically at Ring 0.
-3. **`U15` — Event-Store Upcaster Compatibility Converter**: Extend `tools/check-proto-compat.mjs` to assert that any renamed/evolved persisted event carries an explicit upcaster test fixture before merge.
+2. **`U15` — Event-Store Upcaster Compatibility Converter**: Extend `tools/check-proto-compat.mjs` to assert that any renamed/evolved persisted event carries an explicit upcaster test fixture before merge.
