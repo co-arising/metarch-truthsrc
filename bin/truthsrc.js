@@ -268,7 +268,8 @@ switch (cmd) {
   }
   case 'adopt-v2': {
     try {
-      const { adoptV2Cli, renderAdoptV2Human } = await import('../lib/v2/cli.mjs');
+      const { adoptV2Cli } = await import('../lib/v2/cli.mjs');
+      const { renderAdoptV2Human } = await import('../lib/v2/adopt-v2.mjs');
       const result = adoptV2Cli(process.argv.slice(3));
       console.log(result.format === 'human' ? renderAdoptV2Human(result) : JSON.stringify(result, null, 2));
     } catch (error) { die(`[FAIL] ${error.message}`); }
@@ -276,7 +277,8 @@ switch (cmd) {
   }
   case 'check-v2': {
     try {
-      const { checkV2Cli, renderCheckV2Human } = await import('../lib/v2/cli.mjs');
+      const { checkV2Cli } = await import('../lib/v2/cli.mjs');
+      const { renderCheckV2Human } = await import('../lib/v2/check-v2.mjs');
       const result = checkV2Cli(process.argv.slice(3));
       console.log(result.format === 'human' ? renderCheckV2Human(result) : JSON.stringify(result, null, 2));
       if (!result.passed) process.exitCode = 2;
@@ -285,7 +287,8 @@ switch (cmd) {
   }
   case 'tasks-v2': {
     try {
-      const { tasksV2Cli, renderTasksV2Human } = await import('../lib/v2/cli.mjs');
+      const { tasksV2Cli } = await import('../lib/v2/cli.mjs');
+      const { renderTasksV2Human } = await import('../lib/v2/tasks-v2.mjs');
       const result = tasksV2Cli(process.argv.slice(3));
       if (result.format === 'human' && result.schemaVersion === 'co-arising.tasks-v2/v1') {
         console.log(renderTasksV2Human(result));
@@ -320,7 +323,8 @@ switch (cmd) {
   }
   case 'scorecard-v2': {
     try {
-      const { scorecardV2Cli, renderQualityScorecardMarkdown } = await import('../lib/v2/cli.mjs');
+      const { scorecardV2Cli } = await import('../lib/v2/cli.mjs');
+      const { renderQualityScorecardMarkdown } = await import('../lib/v2/scorecard-v2.mjs');
       const result = scorecardV2Cli(process.argv.slice(3));
       console.log(result.format === 'human' ? renderQualityScorecardMarkdown(result) : JSON.stringify(result, null, 2));
       if (!result.passed) process.exitCode = 2;
@@ -329,7 +333,8 @@ switch (cmd) {
   }
   case 'completeness-v2': {
     try {
-      const { completenessV2Cli, renderCompletenessHumanV2 } = await import('../lib/v2/cli.mjs');
+      const { completenessV2Cli } = await import('../lib/v2/cli.mjs');
+      const { renderCompletenessHumanV2 } = await import('../lib/v2/completeness.mjs');
       const result = completenessV2Cli(process.argv.slice(3));
       console.log(result.format === 'human' ? renderCompletenessHumanV2(result) : JSON.stringify(result, null, 2));
     } catch (error) { die(`[FAIL] ${error.message}`); }
@@ -337,7 +342,8 @@ switch (cmd) {
   }
   case 'back-translate-v2': {
     try {
-      const { backTranslateV2Cli, renderBackTranslationHumanV2 } = await import('../lib/v2/cli.mjs');
+      const { backTranslateV2Cli } = await import('../lib/v2/cli.mjs');
+      const { renderBackTranslationHumanV2 } = await import('../lib/v2/back-translation.mjs');
       const result = backTranslateV2Cli(process.argv.slice(3));
       console.log(result.format === 'human' ? renderBackTranslationHumanV2(result) : JSON.stringify(result, null, 2));
     } catch (error) { die(`[FAIL] ${error.message}`); }
@@ -345,7 +351,8 @@ switch (cmd) {
   }
   case 'feature-map-v2': {
     try {
-      const { featureMapV2Cli, renderFeatureMapHumanV2 } = await import('../lib/v2/cli.mjs');
+      const { featureMapV2Cli } = await import('../lib/v2/cli.mjs');
+      const { renderFeatureMapHumanV2 } = await import('../lib/v2/feature-map.mjs');
       const result = featureMapV2Cli(process.argv.slice(3));
       console.log(result.format === 'human' ? renderFeatureMapHumanV2(result) : JSON.stringify(result, null, 2));
     } catch (error) { die(`[FAIL] ${error.message}`); }
@@ -353,7 +360,8 @@ switch (cmd) {
   }
   case 'where-read': {
     try {
-      const { whereReadV2Cli, renderWhereReadLineV2 } = await import('../lib/v2/cli.mjs');
+      const { whereReadV2Cli } = await import('../lib/v2/cli.mjs');
+      const { renderWhereReadLineV2 } = await import('../lib/v2/query-cli.mjs');
       const result = whereReadV2Cli(process.argv.slice(3));
       console.log(result.format === 'line' ? renderWhereReadLineV2(result) : JSON.stringify(result, null, 2));
     } catch (error) { die(`[FAIL] ${error.message}`); }
@@ -361,7 +369,8 @@ switch (cmd) {
   }
   case 'which-aggregates': {
     try {
-      const { whichAggregatesV2Cli, renderWhichAggregatesLineV2 } = await import('../lib/v2/cli.mjs');
+      const { whichAggregatesV2Cli } = await import('../lib/v2/cli.mjs');
+      const { renderWhichAggregatesLineV2 } = await import('../lib/v2/query-cli.mjs');
       const result = whichAggregatesV2Cli(process.argv.slice(3));
       console.log(result.format === 'line' ? renderWhichAggregatesLineV2(result) : JSON.stringify(result, null, 2));
     } catch (error) { die(`[FAIL] ${error.message}`); }
@@ -369,7 +378,8 @@ switch (cmd) {
   }
   case 'which-stories': {
     try {
-      const { whichStoriesV2Cli, renderWhichStoriesLineV2 } = await import('../lib/v2/cli.mjs');
+      const { whichStoriesV2Cli } = await import('../lib/v2/cli.mjs');
+      const { renderWhichStoriesLineV2 } = await import('../lib/v2/query-cli.mjs');
       const result = whichStoriesV2Cli(process.argv.slice(3));
       console.log(result.format === 'line' ? renderWhichStoriesLineV2(result) : JSON.stringify(result, null, 2));
     } catch (error) { die(`[FAIL] ${error.message}`); }
@@ -396,7 +406,8 @@ switch (cmd) {
   }
   case 'api-contracts-v2': {
     try {
-      const { apiContractsV2Cli, renderApiContractsV2Human } = await import('../lib/v2/cli.mjs');
+      const { apiContractsV2Cli } = await import('../lib/v2/cli.mjs');
+      const { renderApiContractsV2Human } = await import('../lib/v2/api-contracts-v2.mjs');
       const result = apiContractsV2Cli(process.argv.slice(3));
       console.log(result.format === 'human' ? renderApiContractsV2Human(result) : JSON.stringify(result, null, 2));
       if (!result.passed) process.exitCode = 2;
@@ -405,7 +416,8 @@ switch (cmd) {
   }
   case 'locate-v2': {
     try {
-      const { locateV2Cli, renderLocateV2Human } = await import('../lib/v2/cli.mjs');
+      const { locateV2Cli } = await import('../lib/v2/cli.mjs');
+      const { renderLocateV2Human } = await import('../lib/v2/locate-v2.mjs');
       const result = locateV2Cli(process.argv.slice(3));
       console.log(result.format === 'human' ? renderLocateV2Human(result) : JSON.stringify(result, null, 2));
     } catch (error) { die(`[FAIL] ${error.message}`); }
