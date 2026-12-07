@@ -18,6 +18,7 @@ import { writeV2KnowledgeGraph } from '../../lib/v2/knowledge-db.mjs';
 import { scalaStrictCodegenPlugin, syncMissingScalaMethods } from '../../lib/v2/targets/scala-play/scala-domain.mjs';
 import { emitV1BlockC, emitV1BlockD } from '../../lib/v2/targets/scala-play/block-cd.mjs';
 import { emitV1OrchestrationSuite } from '../../lib/v2/targets/scala-play/orchestration.mjs';
+import { renderGeneratedServiceCiWorkflow } from '../../lib/v2/targets/scala-play/static-quality-suite.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 export const GENERATOR_MANIFEST = Object.freeze(
@@ -318,6 +319,10 @@ function renderStarterHandwrittenBindings(packageName) {
   ].join('\n');
 }
 
+function resolveServiceLabel(canonicalV2) {
+  return `${canonicalV2.system ?? 'service'}-${canonicalV2.context ?? 'core'}`;
+}
+
 function emitFrameworkLayersForV2(canonicalV2, ctx) {
   const { root, sha, packageName, runtimeProfile, externalIntegrations, overwriteCloze, blockARes, writtenMap, allFamilies, syncedHandwrittenMethods, handwrittenDrift, generatorDiagnostics } = ctx;
   const orchestration = emitV1OrchestrationSuite(canonicalV2, { packageName, runtimeProfile, externalIntegrations });
@@ -372,6 +377,7 @@ function emitFrameworkLayersForV2(canonicalV2, ctx) {
     writtenMap.set(hwPath, hwRec);
   }
   writtenMap.set(hwBindingsRel, writeArtifact(root, hwBindingsRel, renderStarterHandwrittenBindings(packageName), { overwrite: overwriteCloze }));
+  writtenMap.set('.github/workflows/ci.yml', writeArtifact(root, '.github/workflows/ci.yml', renderGeneratedServiceCiWorkflow(resolveServiceLabel(canonicalV2)), { overwrite: true }));
 }
 
 function pruneStaleScaffoldFiles(root, prevManifest, currentScaffoldPaths) {

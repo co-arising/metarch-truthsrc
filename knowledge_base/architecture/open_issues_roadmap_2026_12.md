@@ -1,7 +1,7 @@
 # `metarch-truthsrc` Open Issues 优先级评估与逐个消灭规划（#13–#26）
 
-> **文档基准**：`metarch-truthsrc` `main` @ `track-e`（2026-12-07）  
-> **适用范围**：GitHub 仓库 [co-arising/metarch-truthsrc](https://github.com/co-arising/metarch-truthsrc/issues) `#13`–`#26` 共 14 个 Issue（**已收口关闭 8 个**：`#16`、`#17`、`#20`、`#21`、`#22`、`#23`、`#24`、`#26`；**阶段核心已交付 4 个**：`#13` 13A+13B、`#14` Layer 4、`#19` 依赖/形态门禁、`#25` 统一禁令目录与 Scala 扫描器；**剩余待推进 2 个**：`#15`、`#18`）  
+> **文档基准**：`metarch-truthsrc` `main` @ `track-c`（2026-12-07）  
+> **适用范围**：GitHub 仓库 [co-arising/metarch-truthsrc](https://github.com/co-arising/metarch-truthsrc/issues) `#13`–`#26` 共 14 个 Issue（**已收口关闭 11 个**：`#14`、`#15`、`#16`、`#17`、`#20`、`#21`、`#22`、`#23`、`#24`、`#25`、`#26`；**阶段核心已交付 2 个**：`#13` 13A+13B、`#19` 依赖/形态门禁；**剩余待推进 1 个**：`#18` 元蓝图汇总与实证）  
 > **使用方式**：本文档用于按序逐个讨论、拍板并消灭所有 Open Issues；每张执行卡片均附有“当前 `main` 实核修正”“前置决策清单”“建议落地切口”与“验收标准”。
 
 ---
@@ -16,7 +16,7 @@ flowchart LR
     I17["#17 CRAP 门禁<br/>CLOSED · 0 CCN>20 · 0 CRAP>30"] --> I16["#16 JS 变异门禁<br/>CLOSED · Tier1 90% · 3层自动触发"]
     I16 --> I23["#23 禁止借口注释门禁<br/>CLOSED · tools/lint.mjs 强阻断"]
     I16 --> I19["#19 深模块与依赖分层门禁<br/>GATE DONE · 0循环 · 0逆向边"]
-    I16 --> I25["#25 显式禁令清单统一门禁<br/>CORE DONE · 4规则目录+Scala扫描"]
+    I16 --> I25["#25 显式禁令清单统一门禁<br/>CLOSED · 4规则目录+下游脚手架/CI全接线"]
   end
 
   subgraph B["轨道 B：需求/真源完备性与低 Token 查表"]
@@ -25,7 +25,7 @@ flowchart LR
   end
 
   subgraph C["轨道 C：生成 Scala 静态质量"]
-    I14["#14 五层静态检查规范<br/>L4 DONE · 待定 sbt 插件/Any 边界"] --> I15["#15 随生成项目交付<br/>project-scaffold + CI 重生成对账"]
+    I14["#14 五层静态检查规范<br/>CLOSED · WartRemover+Scapegoat3.1.2+Scalafix+L4/L5"] --> I15["#15 随生成项目交付<br/>CLOSED · static-quality-suite+CI重生成对账"]
     I25 -.Scala 侧对齐.-> I14
   end
 
@@ -60,9 +60,9 @@ flowchart LR
 | **DONE** | — | P2 | **#24** | 释后真实用户 Fuzz 环路（自动提修复 Issue、人工裁决） | **已关闭**（`514aebdc`）：新增 `tools/post-release-fuzz-report.mjs`、`.github/workflows/post_release_fuzz.yml`（release / nightly / manual，严禁自动合并）与 `skills/coarising_post_release_fuzz/SKILL.md`（10 个 Skill 全部过契约检查）。 | — | 已完成 |
 | **PARTIAL** | — | P0 | **#13** | 完备性三层（L1 只读报告 + L2 盲回译；L3 后置） | **13A（`42f29b9f`）+ 13B（`5ebae856`）均已落地并试点**：`completeness-v2` + `signoff/completeness-report.{json,md}`；`back-translate-v2` + `signoff/blind-prd-draft.md` + `skills/coarising_distill/` 盲回译协议。仅 **13C（状态×事件穷举）** 受 `DEF-21` 与 `#20` 阻塞后置。 | 13C 依赖 `DEF-21` + `#20` | 13A/13B 已完成 |
 | **PARTIAL** | — | P1 | **#19** | `truthsrc` 自身深模块与依赖分层门禁 | **门禁与形态度量已落地**（`b23ea6cc`）：`tools/check-module-deps.mjs` 接入 `tools/lint.mjs`，锁定 119+ `lib/**/*.mjs` **0 循环依赖、0 跨层逆向边**并输出最宽/最大重构候选；剩余工作为按切片渐进深模块重构大文件。 | 剩余切片持续演进 | 门禁已完成 |
-| **PARTIAL** | — | P1 | **#25** | 显式禁令清单统一门禁（单 HTTP 适配器 / 无 `???` / 域纯净度） | **核心目录与 Scala 扫描器已落地**（`8dff456e`）：`lib/v2/banned-patterns.mjs`（4 条显式禁令，支持 `@cloze`/`MANUAL` 豁免与 strict/brownfield 模式，变异杀死率 **93.33%**），试点 `appssv-v2` 46 个 Scala 文件 0 错误 0 警告；剩余为与 `#14`/`#15` 下游生成项目 CI 接线。 | 与 `#14`/`#15` 对齐 | 核心已完成 |
-| **PARTIAL** | **1** | **P1** | **#14** | 生成 Scala 五层静态检查规范与生成器清理 | **Layer 4 已落地**（`230b7e45`）：零依赖 `tools/check-magic-literals.mjs`（支持 `allow.json`，试点 `appssv-v2` 46 文件测出 191 重复字符串 / 11 重复魔数）；剩余待人类拍板 `params ≤ 3` 作用域、`: Any` 边界与 sbt 插件版本实跑。 | `#15` 的硬前置 | 0.5–1 会话 |
-| **OPEN** | **2** | **P1** | **#15** | 静态检查随生成项目交付 + 生成器 CI 重生成对账 | 将 `#14` 套件（及 `#25` 扫描器）接入 `lib/v2/targets/scala-play/families/project-scaffold.mjs`（非已退役 `scaffold-static`）并在 `co_arising_v2_ci.yml` 增加参考服务重生成 + 静态检查 job。 | **强依赖 `#14`** | 1 会话 |
+| **DONE** | — | P1 | **#25** | 显式禁令清单统一门禁（单 HTTP 适配器 / 无 `???` / 域纯净度） | **已关闭**：`lib/v2/banned-patterns.mjs`（4 规则目录，变异 93.33%）+ 生成服务受管脚本 `generated-scaffold/scripts/check-banned-patterns.mjs` 随每个服务与 `.github/workflows/ci.yml` 交付，并在 `check-regen-parity.mjs` 持续门禁。 | — | 已完成 |
+| **DONE** | — | P1 | **#14** | 生成 Scala 五层静态检查规范与生成器清理 | **已关闭**：完整五层静态套件实跑验证通过（Play 2.8.18 + Scala 2.13.14 + sbt 1.9.9 + WartRemover 3.2.5 + Scapegoat 1.2.13/3.1.2 + Scalafix 0.13.0 + Scalafmt 2.5.4/3.8.6 + 零依赖 `check-magic-literals.mjs` + `check-scala-complexity.mjs`）；直接修复生成器中 5 处 Scapegoat Error、3 处 `Wart.Var` 与 1 处领域层 `mutable.ListBuffer`（0 错误通过）。 | — | 已完成 |
+| **DONE** | — | P1 | **#15** | 静态检查随生成项目交付 + 生成器 CI 重生成对账 | **已关闭**：`lib/v2/targets/scala-play/static-quality-suite.mjs` 随每个 `scala-cqrs-play-service-v2` 发射 8 个受管门禁文件 + 根 `.github/workflows/ci.yml`；新增 `tools/check-regen-parity.mjs` 接入 `co_arising_v2_ci.yml`（Ring 2 确定性零 diff + Ring 4 `--with-sbt` 实跑 WartRemover/Scapegoat），75 受管文件 0 漂移、`e2e-play-smoke.mjs --require-sbt` 全绿。 | — | 已完成 |
 | **DONE** | — | P1 | **#20** | 晋升保留故事线：事件序列 + 命令风暴 + Role×Stage 矩阵 | **已关闭**：`lib/v2/story-wiring.mjs`（零破坏扩展 `stories[].readsViews` + `journeys[].stages[].timeline`，新增 `V2_STORY_UNKNOWN_READS_VIEW` / `V2_JOURNEY_STAGE_UNKNOWN_TIMELINE` 校验，变异杀死率 **90.91% 20/22**；`structure-loader.mjs` 0 新增变异点，保持 Tier 1 基线 93.33%）。 | — | 已完成 |
 | **DONE** | — | P1 | **#21** | Feature-map Demo Skill（Role×Stage 地图 + 可执行 Demo + 验收页） | **已关闭**：通用引擎 `lib/v2/feature-map.mjs`（Role×Stage 矩阵保留空格诊断、按 `eventFlow` 时序排序、自动化策略边+人工决策 `readsViews` 边、Screen Spec、`demoPlan` 与首失败即停 `buildDemoAcceptanceReportV2`）、CLI `truthsrc feature-map-v2`（33 CLI）、`signoff/feature-map.{json,md}` 与通用技能 `skills/coarising_feature_map_demo/SKILL.md`（11 Skills）；diff 变异 **86.52%（199/230）**，已在 `appssv-v2` 与 `bank-wealth-demo` 双试点验证。 | — | 已完成 |
 | **OPEN** | **3** | P2 | **#18** | 高层反馈环路与不确定性转换器蓝图（Brownfield + Agent 互审实证） | 元方法论与实证研究：站在 `#13`–`#26` 之上汇总全链路不确定性转换器总表，并完成 Brownfield 蒸馏闭环 / Agent-to-Agent 领域事件互审的量化对照实验。 | 汇总 `#13`–`#26` 产物 | 1 调研/实验会话 |
@@ -92,14 +92,15 @@ flowchart LR
 
 ## 4. 逐个 Issue 执行卡片（最新状态）
 
-### 已完成归档：`#17`、`#16`、`#26`、`#23`、`#22`、`#24`、`#20`、`#21`（CLOSED）
-- **`#17`**（`acdc5459`）：`tools/crap-gate.mjs` + `tools/crap-baseline.json` + ESLint `--max-warnings 0`，当前 332/332 PASS（73 文件），Line **95.08%**，Branch **75.60%**，`0 CCN > 20`、`0 CRAP > 30`。
+### 已完成归档：`#17`、`#16`、`#26`、`#23`、`#22`、`#24`、`#20`、`#21`、`#14`、`#15`、`#25`（CLOSED）
+- **`#17`**（`acdc5459`）：`tools/crap-gate.mjs` + `tools/crap-baseline.json` + ESLint `--max-warnings 0`，当前 335/335 PASS（74 文件），Line **95.13%**，Branch **75.63%**，`0 CCN > 20`、`0 CRAP > 30`。
 - **`#16`**（`643c33fd`）：`tools/js-mutation-*.mjs` + `tools/js-mutation-baseline.json`，Tier 1 基线 **90.00%（234/260）**，CI + `run-ring.sh` + `.githooks/pre-push` 三层自动执行。
 - **`#26`**（`3c0f0d94`）：`lib/v2/query-cli.mjs` + `truthsrc where-read` / `which-aggregates` / `which-stories`（默认单行输出 + `--format json`），已在 `appssv-v2` 与 `bank-wealth-demo` 试点通过，diff 变异杀死率 82.97%。
 - **`#23`**（`b23ea6cc`）：`tools/check-excuse-comments.mjs` 接入 `tools/lint.mjs`（Day-1 Error，全仓 0 违规，白名单豁免 `@knowledge`/`@cloze`/`TODO(intent)`/`#issue`）。
 - **`#22`**（`6a8ab958` + `e67c11ee`）：`lib/v2/readmodel-rationale.mjs` 规范化并校验可选 `readModels[].rationale` 4 字段，透出至 `completeness-v2`、`where-read`、`signoff/lineage.md` §4b 与 `feature-map-v2`。
 - **`#24`**（`514aebdc`）：`tools/post-release-fuzz-report.mjs` + `.github/workflows/post_release_fuzz.yml` + `skills/coarising_post_release_fuzz/SKILL.md`（仅提 Fix Issue 供人工裁决，严禁自动合并）。
-- **`#20` + `#21`**：`lib/v2/story-wiring.mjs`（`stories[].readsViews` + `journeys[].stages[].timeline` + `V2_STORY_UNKNOWN_READS_VIEW`/`V2_JOURNEY_STAGE_UNKNOWN_TIMELINE`）+ 通用 `lib/v2/feature-map.mjs` + `truthsrc feature-map-v2` + `signoff/feature-map.{json,md}` + `skills/coarising_feature_map_demo/SKILL.md`；diff 变异 **86.52%（199/230）**，已在 `appssv-v2`（3×5 矩阵、34 条自动化边、2/10 可运行 Demo 步骤）与 `bank-wealth-demo`（2×1 矩阵、2 个阻塞诊断）双试点实测通过。
+- **`#20` + `#21`**（`67a59a70`）：`lib/v2/story-wiring.mjs`（`stories[].readsViews` + `journeys[].stages[].timeline`）+ 通用 `lib/v2/feature-map.mjs` + `truthsrc feature-map-v2` + `signoff/feature-map.{json,md}` + `skills/coarising_feature_map_demo/SKILL.md`；diff 变异 **86.52%（199/230）**，双仓试点通过。
+- **`#14` + `#15` + `#25`**：`lib/v2/targets/scala-play/static-quality-suite.mjs` 随每个生成服务交付完整五层静态检查套件（WartRemover 3.2.5 + Scapegoat 1.2.13/3.1.2 + Scalafix 0.13.0 + Scalafmt 2.5.4/3.8.6 + `check-magic-literals.mjs` + `check-banned-patterns.mjs` + `check-scala-complexity.mjs` + `.github/workflows/ci.yml`）；直接清理生成器 5 处 Scapegoat 错误、3 处 `Wart.Var` 与 1 处领域层 `mutable.ListBuffer`；新增 `tools/check-regen-parity.mjs` 接入 `co_arising_v2_ci.yml`（75 受管文件 0 漂移、`sbt Compile/compile; Test/compile; scapegoat` 0 错误、`e2e-play-smoke.mjs --require-sbt` 全绿、diff 变异 **100% 3/3**）。
 
 ---
 

@@ -93,12 +93,13 @@ jobs:
       - name: Ring 2 — Run co-arising 2.0 black-box, TCK & Ring 5 probe suite + CRAP/coverage gate
         run: npm run crap
 
-      - name: Ring 2/3 — Starter init-v2 + check-v2 --strict --mutation-gate + Play scaffold invariants
+      - name: Ring 2/3 — Starter init-v2 + check-v2 --strict --mutation-gate + Play scaffold & regen parity
         run: |
           TMP_PROJ="$(mktemp -d)/ci-starter"
           node bin/truthsrc.js init-v2 "$TMP_PROJ" --target typescript,scala --package example.ci
           node bin/truthsrc.js check-v2 --root "$TMP_PROJ" --strict --mutation-gate --format human
           node tools/e2e-play-smoke.mjs --gen-only
+          node tools/check-regen-parity.mjs
 
   # Ring 3: Full Scala/Play acceptance, handwritten isolation coverage & mutation gates (parallel)
   ring-3-acceptance-mutation:
@@ -244,6 +245,9 @@ jobs:
 
       - name: Ring 4 — Run Play black-box E2E smoke test (init-v2 -> sbt stage -> live HTTP)
         run: node tools/e2e-play-smoke.mjs --require-sbt
+
+      - name: Ring 4 — Regeneration parity + 5-layer Scala static quality suite (WartRemover + Scapegoat + scripts)
+        run: node tools/check-regen-parity.mjs --with-sbt
 
   # Ring 4a: Differential fuzzing & 900-step deterministic JVM stateful trace (parallel with Ring 2 & 3)
   ring-4-fuzz-trace:

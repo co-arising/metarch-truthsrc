@@ -57,7 +57,7 @@ function loadAllowlist(allowFile) {
 }
 
 export function scanScalaMagicLiterals(rootDir, {
-  dirs = ['app', 'handwritten', 'generated'],
+  dirs = ['app', 'handwritten', 'generated', 'generated-scaffold/scala'],
   allowFile = null,
   minStringFiles = 2,
   minStringUses = 3,
@@ -114,9 +114,11 @@ if (isMain) {
   const args = process.argv.slice(2);
   const rootIdx = args.indexOf('--root');
   const allowIdx = args.indexOf('--allow');
+  const dirsIdx = args.indexOf('--dirs');
   const rootDir = rootIdx >= 0 && args[rootIdx + 1] ? resolve(args[rootIdx + 1]) : process.cwd();
   const allowFile = allowIdx >= 0 && args[allowIdx + 1] ? resolve(args[allowIdx + 1]) : null;
-  const res = scanScalaMagicLiterals(rootDir, { allowFile });
+  const dirs = dirsIdx >= 0 && args[dirsIdx + 1] ? args[dirsIdx + 1].split(',').map(s => s.trim()).filter(Boolean) : undefined;
+  const res = scanScalaMagicLiterals(rootDir, { allowFile, ...(dirs ? { dirs } : {}) });
   if (args.includes('--json')) {
     process.stdout.write(`${JSON.stringify(res, null, 2)}\n`);
   } else {
