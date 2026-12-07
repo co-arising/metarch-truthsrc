@@ -93,6 +93,12 @@ Requires Node >=${MIN_NODE_VERSION}. Start with: truthsrc init-v2 my-service --t
   truthsrc back-translate-v2 (--canonical <file> | --root <dir>) [--diff-prd <prd.md> [--blind-prd <blind.md>]]
                              [--out-json <file>] [--out-md <file>] [--format human|json]
                                                            read-only Layer 2 blind back-translation: emit PRD-stripped reverse-PRD draft OR clause-by-clause PRD delta worksheet (exit 0)
+  truthsrc where-read --event <Event> [--canonical <file> | --root <dir>] [--format line|json]
+                                                           single-line lookup: event -> read models, folded fields, HTTP routes, producers & policies
+  truthsrc which-aggregates (--policy <Name> | --story <Name>) [--canonical <file> | --root <dir>] [--format line|json]
+                                                           single-line lookup: story or policy -> touched aggregates, triggers & dispatched commands
+  truthsrc which-stories --aggregate <Agg> [--canonical <file> | --root <dir>] [--format line|json]
+                                                           single-line lookup: aggregate -> stories & policies (write/read/react) + HTTP routes
   truthsrc mock-externs-v2 [--root <dir>] [--canonical <file>] [--fixtures <dir>] [--validate-drift]
                            [--host <ip>] [--port <n>] [--fault none|http-500|malformed|unknown-code]
                                                            standalone mock externs HTTP server & independent counterparty fixture drift validator
@@ -331,6 +337,30 @@ switch (cmd) {
       const { backTranslateV2Cli, renderBackTranslationHumanV2 } = await import('../lib/v2/cli.mjs');
       const result = backTranslateV2Cli(process.argv.slice(3));
       console.log(result.format === 'human' ? renderBackTranslationHumanV2(result) : JSON.stringify(result, null, 2));
+    } catch (error) { die(`[FAIL] ${error.message}`); }
+    break;
+  }
+  case 'where-read': {
+    try {
+      const { whereReadV2Cli, renderWhereReadLineV2 } = await import('../lib/v2/cli.mjs');
+      const result = whereReadV2Cli(process.argv.slice(3));
+      console.log(result.format === 'line' ? renderWhereReadLineV2(result) : JSON.stringify(result, null, 2));
+    } catch (error) { die(`[FAIL] ${error.message}`); }
+    break;
+  }
+  case 'which-aggregates': {
+    try {
+      const { whichAggregatesV2Cli, renderWhichAggregatesLineV2 } = await import('../lib/v2/cli.mjs');
+      const result = whichAggregatesV2Cli(process.argv.slice(3));
+      console.log(result.format === 'line' ? renderWhichAggregatesLineV2(result) : JSON.stringify(result, null, 2));
+    } catch (error) { die(`[FAIL] ${error.message}`); }
+    break;
+  }
+  case 'which-stories': {
+    try {
+      const { whichStoriesV2Cli, renderWhichStoriesLineV2 } = await import('../lib/v2/cli.mjs');
+      const result = whichStoriesV2Cli(process.argv.slice(3));
+      console.log(result.format === 'line' ? renderWhichStoriesLineV2(result) : JSON.stringify(result, null, 2));
     } catch (error) { die(`[FAIL] ${error.message}`); }
     break;
   }
