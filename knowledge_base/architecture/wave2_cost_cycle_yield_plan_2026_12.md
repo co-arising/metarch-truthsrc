@@ -1,0 +1,28 @@
+# Wave 2 优化行动计划：周期 · 成本 · 良率（2026-12）
+
+> **基线快照**：`metarch-truthsrc` `main` @ `e6ac7268`（`#13`–`#26` 14/14 CLOSED，0 Open Issues）  
+> **当前实测基线**：`npm run crap` 350/350 PASS（79 文件，Line 94.93%，Branch 77.11%，耗时 ~10m）；增量 JS 变异覆盖索引 ~85–100s + 评估 2–5m；`lib/*.mjs` 136 文件（0 循环，35 历史豁免大文件）；全链路 18 类不确定性转换器中 15 类 ACTIVE。
+
+---
+
+## 一、优化项总表与推荐执行顺序
+
+| 序 | 维度 | ID | 优化项 | 核心切口 | 预期收益 / 验收标准 |
+| :---: | :---: | :---: | :--- | :--- | :--- |
+| **1** | **周期** | **OPT-T1** | `js-mutation-gate.mjs` 快测优先预算与跨提交增量索引 | [tools/js-mutation-gate.mjs](../../tools/js-mutation-gate.mjs)、[tools/js-mutation-index.mjs](../../tools/js-mutation-index.mjs) | 切断 `signoff.mjs` 级联慢测拖累；单次 diff 变异从 **3–5m → ≤45–90s**，不降低 kill-rate 门槛（≥80%）。 |
+| **2** | **周期** | **OPT-T2** | `crap-gate.mjs` 分层快速开发模式（`--unit-only` / `--changed-only`）+ 只读 fixture 复用 | [tools/crap-gate.mjs](../../tools/crap-gate.mjs)、重型 `test/v2-*.test.mjs` | 日常开发环 CRAP 反馈 **10m → <20s**；提交前 `pre-pr` 保持全量 79 文件不变，且总耗时下降 ≥30%。 |
+| **3** | **良率** | **OPT-Y1** | 下游真实仓回灌（`appssv-v2` 优先，`bank-wealth-demo` 跟进） | `appssv-v2` 重生成落盘 `#14/#15` 五层静态套件 + 治理 `#13C` 检出的 12 个真缺口（`SalaryPlan.status[terminated]`、`UserQuotaRelease.releaseStage`、`RechargeBatchExecution.phase` 3 不可达态、`plan-tally-view.failureCount` 漏计） | `appssv-v2` 跑通 `run-ring.sh appssv pre-pr` + 5 层静态门禁 + `state-matrix-v2` 真实缺口清零或显式决议。 |
+| **4** | **成本** | **OPT-C1** | Skill 首查协议固化（低 Token 查表优先） | `skills/coarising_distill/`、`skills/coarising_cloze/` 等 `SKILL.md` | 强制 Agent 先调用 `where-read` / `which-aggregates` / `which-stories` / `state-matrix-v2` / `completeness-v2`，禁止默认整文件读取 `canonical-v2.json`；全技能过 `check:contracts`。 |
+| **5** | **良率** | **OPT-Y2** | `U02` 统一语言术语表门禁（Glossary / Ubiquitous-Language Drift Gate） | 新增 `lib/v2/glossary-gate.mjs` + CLI/signoff 接线 | 校验 PRD/真源/聚合/命令/事件/ReadModel/ScreenSpec 术语一致性（同词异义、异词同义），将蓝图 `NO LOOP YET` 降至 **0**。 |
+| **6** | **良率** | **OPT-Y3** | `U15` Event-Store Upcaster 语义兼容性转换器 | 扩展 [tools/check-proto-compat.mjs](../../tools/check-proto-compat.mjs) | 持久化事件重命名/字段演进时强制携带历史回放 upcaster 测试夹具，补齐线协议外的语义兼容闭环。 |
+| **7** | **成本** | **OPT-C2** | `#19` 深模块棘轮第二波（高变更热点拆解） | `diagrams.mjs`（991 行）、`scala-domain.mjs`（1,497 行）、`interfaces-http.mjs`（1,327 行）、`readside.mjs`（1,303 行）、`orchestration.mjs`（1,347 行）、`view-v2.mjs`（1,092 行）、`lineage.mjs`（1,328 行） | 沿用“零重排宿主 + `_internal/` + 50ms 专属单测”范式，豁免基线 `35 → ≤20`，单次修改上下文 Token 显著下降。 |
+| **8** | **成本** | **OPT-C3** | `#18` 双轮对抗领域事件互审（`U07`）+ Brownfield 蒸馏闭环（`U03`）产品化 | 独立只读 CLI / workflow + 结构化 ADR 裁决卡模板 | 自动化输出 5–8 张双轮辩论后的 ADR 裁决卡供人类终裁，评审耗时小时级 → 分钟级。 |
+| **9** | **良率** | **OPT-Y4** | `state-matrix-v2` 可选严格门禁开关 | [lib/v2/state-event-matrix.mjs](../../lib/v2/state-event-matrix.mjs)、[lib/v2/cli/_internal/query-commands.mjs](../../lib/v2/cli/_internal/query-commands.mjs) | 保持默认只读 exit 0，新增 `--fail-on-unhandled-reachable` / `--fail-on-missing-fold` 供成熟服务在 CI 升级为硬门禁。 |
+
+---
+
+## 二、执行约束（压缩上下文后直接沿用）
+
+1. **严格遵循六级反馈环（`GEMINI.md`）**：每个小切片均需过 `npm run lint`（ESLint `--max-warnings 0` + `check-module-deps.mjs`）、`npm run crap:complexity`、增量 JS 变异 ≥80%，推送前跑通 `run-ring.sh truthsrc pre-pr`。
+2. **绝不触碰历史未改行**：对大文件做抽离时只做精准删除 + import/re-export，避免无关行进入 diff 变异导致耗时飙升。
+3. **每完成一项同步更新本表状态与真实实测数据**，禁止凭推断宣称通过。
