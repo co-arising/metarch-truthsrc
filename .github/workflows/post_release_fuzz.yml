@@ -1,0 +1,86 @@
+name: Post-Release Fuzz Loop (#24)
+
+on:
+  release:
+    types: [published]
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag or label to stamp into fix-issue drafts'
+        required: false
+        default: 'manual-dispatch'
+
+permissions:
+  contents: read
+
+jobs:
+  post-release-fuzz:
+    name: Ring 4 — Post-Release Fuzz & Fix-Issue Drafts (Human Verdict Only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Z3 & Scala 2.13
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y z3
+          curl -fL https://github.com/coursier/coursier/releases/latest/download/cs-x86_64-pc-linux.gz | gzip -d > /usr/local/bin/cs
+          chmod +x /usr/local/bin/cs
+          cs install scala:2.13.14 scalac:2.13.14
+          echo "$HOME/.local/share/coursier/bin" >> "$GITHUB_PATH"
+          SCALA_CP=$(cs fetch -p org.scalatest:scalatest-funsuite_2.13:3.2.19)
+          echo "COARISING_SCALA_CP=$SCALA_CP" >> "$GITHUB_ENV"
+
+      - name: Run fuzz & smoke drivers and draft human-verdict fix issues
+        id: fuzz
+        run: |
+          mkdir -p /tmp/post-release-fuzz
+          TAG="${{ github.event.release.tag_name || github.event.inputs.release_tag || 'nightly' }}"
+          node -e '
+            import { spawnSync } from "node:child_process";
+            import { writeFileSync } from "node:fs";
+            const drivers = [
+              { driver: "diff-fuzz-v2", cmd: ["node", "tools/diff-fuzz-v2.mjs"] },
+              { driver: "stateful-trace-fuzz-v2", cmd: ["node", "tools/stateful-trace-fuzz-v2.mjs"] },
+              { driver: "e2e-play-smoke", cmd: ["node", "tools/e2e-play-smoke.mjs", "--gen-only"] },
+            ];
+            const runs = drivers.map(d => {
+              const r = spawnSync(d.cmd[0], d.cmd.slice(1), { encoding: "utf8" });
+              return {
+                driver: d.driver,
+                passed: r.status === 0,
+                exitCode: r.status ?? 1,
+                reproCommand: d.cmd.join(" "),
+                error: r.status === 0 ? null : (r.stderr || r.stdout || "driver failed").slice(-600),
+              };
+            });
+            writeFileSync("/tmp/post-release-fuzz/runs.json", JSON.stringify(runs, null, 2));
+          '
+          node tools/post-release-fuzz-report.mjs \
+            --in /tmp/post-release-fuzz/runs.json \
+            --out-dir /tmp/post-release-fuzz/drafts \
+            --release "$TAG"
+
+      - name: Upload fix-issue drafts for human verdict
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: post-release-fuzz-drafts
+          path: /tmp/post-release-fuzz/drafts
+          if-no-files-found: ignore
