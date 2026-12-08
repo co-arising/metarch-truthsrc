@@ -33,6 +33,7 @@ const V2_PROJECT_SET = new Set([
   'lib/v2/completeness.mjs',
   'lib/v2/back-translation.mjs',
   'lib/v2/state-event-matrix.mjs',
+  'lib/v2/glossary-gate.mjs',
   'lib/v2/feature-map.mjs',
   'lib/v2/query-cli.mjs',
   'lib/v2/diagrams.mjs',

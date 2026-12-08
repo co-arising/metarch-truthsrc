@@ -37,7 +37,7 @@ Every known source of uncertainty from raw problem discovery to post-release pro
 | Stage | # | Uncertainty Question | Converter / Loop (Issue) | Output Type | Decider | Status |
 | :--- | :---: | :--- | :--- | :--- | :--- | :---: |
 | **0 · Problem & PRD** | U01 | Does the truth tree omit or distort clauses from the original PRD? | `truthsrc back-translate-v2` Mode A/B (`#13B`) | PRD-stripped draft + clause-by-clause delta | Human PM + Agent | **ACTIVE** |
-| **0 · Problem & PRD** | U02 | Are domain terms used consistently (same word = same meaning across PRD, truth, events, UI)? | Glossary / Ubiquitous-Language Gate | `PASS/FAIL` + term drift list | Automated + Human | **NO LOOP YET** |
+| **0 · Problem & PRD** | U02 | Are domain terms used consistently (same word = same meaning across PRD, truth, events, UI)? | `truthsrc glossary-v2` (`lib/v2/glossary-gate.mjs`: homonym type drift, enum vocabulary drift, spelling/casing splits, declared glossary & PRD forbidden aliases) | `PASS/FAIL` (`--strict`) + `signoff/glossary-report.{json,md}` | Automated + Human | **ACTIVE** |
 | **0 · Problem & PRD** | U03 | Does legacy brownfield code actually match the distilled truth tree across iterations? | Brownfield Distill Closure Loop (§3.1) | Diff ledger + parity score | Automated + Human | **DESIGNED (§3.1)** |
 | **1 · Truth Model** | U04 | Are domain rules conflict-free, gap-free, and invariant-preserving? | `truthsrc compile-v2` + EARS/Z3 SMT & BMC (Ring 0) | `PASS/FAIL` + A/B gap cards | Automated (Z3) + Human | **ACTIVE** |
 | **1 · Truth Model** | U05 | Are there silent unimplemented commands, unemitted events, dead fields, unexposed ReadModels, or unverified externs? | `truthsrc completeness-v2` (`#13A`) + `readModels[].rationale` (`#22`) | 6 coverage matrices + named gap list | Automated (read-only) + Human | **ACTIVE** |
@@ -55,7 +55,7 @@ Every known source of uncertainty from raw problem discovery to post-release pro
 | **4 · Runtime & Demo** | U17 | Does every user-facing write flow persist and read back accurately through its lineage ReadModel? | `feature-map-v2` Demo Plan + `buildDemoAcceptanceReportV2` + `coarising-feature-map-demo` skill (`#21`) | Stop-at-first-failure `signoff/demo-acceptance.md` | Agent executes; Human accepts | **ACTIVE** |
 | **5 · Post-Release** | U18 | Do real-user sequences or stateful traces break after release? | `post_release_fuzz.yml` + `tools/post-release-fuzz-report.mjs` + `coarising-post-release-fuzz` skill (`#24`) | Structured `needs-human-verdict` Fix Issues | Agent drafts; **Human decides** (never auto-merge) | **ACTIVE** |
 
-**Summary**: Out of **18** pipeline uncertainty classes, **15 are ACTIVE**, **1 is PARTIAL** (`U15` upcasters), **1 is DESIGNED** (`U03` Brownfield Distill Closure), **1 is EMPIRICALLY TRIALED** (`U07` Agent-to-Agent Domain-Event Review), and **1 remains explicit `NO LOOP YET`** (`U02` Glossary Gate).
+**Summary**: Out of **18** pipeline uncertainty classes, **16 are ACTIVE**, **1 is PARTIAL** (`U15` upcasters), **1 is DESIGNED** (`U03` Brownfield Distill Closure), **1 is EMPIRICALLY TRIALED** (`U07` Agent-to-Agent Domain-Event Review), and **0 remain `NO LOOP YET`**!
 
 ---
 
