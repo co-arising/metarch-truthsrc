@@ -47,7 +47,7 @@
     "export:capabilities": "node bin/truthsrc.js export-capabilities",
     "lint:arch": "node tools/lint.mjs",
     "lint:eslint": "eslint --max-warnings 0 .",
-    "lint:report": "eslint lib/v2/targets lib/layout lib/derivation/value-object-package.mjs tools/lint.mjs tools/crap-gate.mjs tools/js-mutation-ast.mjs tools/js-mutation-gate.mjs eslint.config.mjs",
+    "lint:report": "eslint lib/v2/targets lib/layout lib/derivation/value-object-package.mjs tools/lint.mjs tools/crap-gate.mjs tools/js-mutation-ast.mjs tools/js-mutation-index.mjs tools/js-mutation-gate.mjs eslint.config.mjs",
     "test": "node --test --test-concurrency=1 test/ears-*.test.mjs test/v2-*.test.mjs",
     "test:ears": "node --test --test-concurrency=1 test/ears-*.test.mjs",
     "test:v2": "node --test --test-concurrency=1 test/v2-*.test.mjs",

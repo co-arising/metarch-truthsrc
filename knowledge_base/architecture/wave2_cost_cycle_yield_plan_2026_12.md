@@ -9,7 +9,7 @@
 
 | 序 | 维度 | ID | 优化项 | 核心切口 | 预期收益 / 验收标准 |
 | :---: | :---: | :---: | :--- | :--- | :--- |
-| **1** | **周期** | **OPT-T1** | `js-mutation-gate.mjs` 快测优先预算与跨提交增量索引 | [tools/js-mutation-gate.mjs](../../tools/js-mutation-gate.mjs)、[tools/js-mutation-index.mjs](../../tools/js-mutation-index.mjs) | 切断 `signoff.mjs` 级联慢测拖累；单次 diff 变异从 **3–5m → ≤45–90s**，不降低 kill-rate 门槛（≥80%）。 |
+| **1** | **周期** | **OPT-T1** | `js-mutation-gate.mjs` 快测优先预算与跨提交增量索引 | [tools/js-mutation-gate.mjs](../../tools/js-mutation-gate.mjs)、[tools/js-mutation-index.mjs](../../tools/js-mutation-index.mjs) | **DONE** — 拆出 `tools/js-mutation-index.mjs`（静态 import 跳数分层 + 跨提交 v2 per-test 增量覆盖缓存）+ 两阶段自适应升级（Phase 1 达标即跳过慢测，不达标自动升级 Phase 2 不削弱门禁）；实测 `state-event-matrix` 273 变异体（`--workers 4`）：索引 **~90s → 1.01s（冷）/ 0s（热）**，总耗时 **5m28s → 80.67s**（跳过 38 个延迟慢测，kill rate 保持 **89.38%**）。 |
 | **2** | **周期** | **OPT-T2** | `crap-gate.mjs` 分层快速开发模式（`--unit-only` / `--changed-only`）+ 只读 fixture 复用 | [tools/crap-gate.mjs](../../tools/crap-gate.mjs)、重型 `test/v2-*.test.mjs` | 日常开发环 CRAP 反馈 **10m → <20s**；提交前 `pre-pr` 保持全量 79 文件不变，且总耗时下降 ≥30%。 |
 | **3** | **良率** | **OPT-Y1** | 下游真实仓回灌（`appssv-v2` 优先，`bank-wealth-demo` 跟进） | `appssv-v2` 重生成落盘 `#14/#15` 五层静态套件 + 治理 `#13C` 检出的 12 个真缺口（`SalaryPlan.status[terminated]`、`UserQuotaRelease.releaseStage`、`RechargeBatchExecution.phase` 3 不可达态、`plan-tally-view.failureCount` 漏计） | `appssv-v2` 跑通 `run-ring.sh appssv pre-pr` + 5 层静态门禁 + `state-matrix-v2` 真实缺口清零或显式决议。 |
 | **4** | **成本** | **OPT-C1** | Skill 首查协议固化（低 Token 查表优先） | `skills/coarising_distill/`、`skills/coarising_cloze/` 等 `SKILL.md` | 强制 Agent 先调用 `where-read` / `which-aggregates` / `which-stories` / `state-matrix-v2` / `completeness-v2`，禁止默认整文件读取 `canonical-v2.json`；全技能过 `check:contracts`。 |

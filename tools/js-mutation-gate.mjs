@@ -1,49 +1,51 @@
 #!/usr/bin/env node
-// Zero-new-dependency AST JS Mutation Gate for @madpolaris/truthsrc (#16).
+// Zero-new-dependency AST JS Mutation Gate for @madpolaris/truthsrc (#16, OPT-T1).
 //
 // Third quality gate alongside coverage & complexity (#17):
 //   1. Generates syntactically valid AST mutants using espree (bundled with ESLint).
 //   2. Injects one mutant per test run in memory via Node 22 module.register ESM hooks
 //      (never modifies files on disk; propagates to child node subprocesses via NODE_OPTIONS).
-//   3. Builds a per-test-file V8 LCOV line-coverage index so each mutant only runs the
-//      fastest test files that actually hit the mutated line, bailing immediately on
-//      the first test failure via a native node:test reporter.
+//   3. Builds a persistent cross-commit v2 per-test V8 LCOV coverage index with two-phase
+//      fast-first execution: Phase 1 evaluates mutants against direct/near fast tests within
+//      a tight fast-test budget; Phase 2 automatically escalates to deferred slow integration
+//      tests ONLY for surviving/uncovered mutants if Phase 1 has not yet met the gate.
 //   4. Supports Tier 1 core baseline ratcheting (--tier1 / default) and PR incremental
 //      diff gating (--diff <baseRef>).
 
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DEFAULT_TIER1_FILES, extractMutantsFromSource } from './js-mutation-ast.mjs';
+import {
+  DEFAULT_FAST_TEST_THRESHOLD_MS,
+  buildIncrementalCoverageIndex,
+  discoverTestFiles,
+  filterRelevantTestFiles,
+  loadKnownTestDurations,
+  mergeCoverageIndices,
+  parseLcovLineHits,
+  partitionTestsByTier,
+} from './js-mutation-index.mjs';
+
+export { discoverTestFiles, filterRelevantTestFiles, parseLcovLineHits };
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = path.resolve(THIS_DIR, '..');
 const REGISTER_URL = pathToFileURL(path.join(THIS_DIR, 'js-mutation-register.mjs')).href;
 const BAIL_REPORTER_PATH = path.join(THIS_DIR, 'js-mutation-bail-reporter.mjs');
 const DEFAULT_BASELINE_REL = 'tools/js-mutation-baseline.json';
-const CACHE_REL = '.truthsrc/js-mutation-coverage-cache.json';
 
 export const DEFAULT_MUTATION_THRESHOLDS = {
   minDiffKillRatePct: 80,
   baselineTolerancePct: 0,
 };
 
-const DEFAULT_MIN_TESTS_PER_MUTANT = 4;
-const DEFAULT_MAX_TEST_BUDGET_MS = 25_000;
+const DEFAULT_MIN_TESTS_PER_MUTANT = 2;
+const DEFAULT_MAX_TEST_BUDGET_MS = 12_000;
+const DEFAULT_PHASE2_BUDGET_MS = 60_000;
 const DEFAULT_TIER1_STRATIFIED_CAP = 60;
-const META_GATE_TESTS = new Set([
-  'v2-crap-gate.test.mjs',
-  'v2-js-mutation-gate.test.mjs',
-]);
-// Tests that launch nested scalac + Scala mutation gates (O(M_js * M_scala));
-// skipped by default unless --include-heavy is explicitly passed.
-const HEAVY_NESTED_JVM_TESTS = new Set([
-  'v2-v1-strict-bridge.test.mjs',
-  'v2-testing-binding-and-coverage-gate.test.mjs',
-]);
 
 function toPosix(p) {
   return p.split(path.sep).join('/');
@@ -89,148 +91,15 @@ export function parseUnifiedDiffLines(diffText, fileFilter = isProductJsFile) {
   return changed;
 }
 
-function resolveLcovSourceRel(sfLine, realRoot, targetFileSet) {
-  const sfPath = sfLine.slice(3).trim();
-  const abs = path.isAbsolute(sfPath) ? sfPath : path.resolve(realRoot, sfPath);
-  const realAbs = fs.existsSync(abs) ? fs.realpathSync(abs) : abs;
-  const rel = toPosix(path.relative(realRoot, realAbs));
-  return targetFileSet.has(rel) ? rel : null;
-}
-
-function parseLcovHitLine(daLine) {
-  const parts = daLine.slice(3).split(',');
-  const lineNo = Number(parts[0]);
-  const hits = Number(parts[1]);
-  if (!Number.isFinite(lineNo) || !Number.isFinite(hits) || hits <= 0) return null;
-  return lineNo;
-}
-
-export function parseLcovLineHits(lcovText, rootDir, targetFileSet) {
-  const realRoot = fs.existsSync(rootDir) ? fs.realpathSync(rootDir) : path.resolve(rootDir);
-  const hitsByFile = new Map();
-  let currentRel = null;
-  for (const rawLine of String(lcovText ?? '').split(/\r?\n/u)) {
-    const line = rawLine.trim();
-    if (line.startsWith('SF:')) {
-      currentRel = resolveLcovSourceRel(line, realRoot, targetFileSet);
-    } else if (line === 'end_of_record') {
-      currentRel = null;
-    } else if (currentRel && line.startsWith('DA:')) {
-      const lineNo = parseLcovHitLine(line);
-      if (lineNo === null) continue;
-      if (!hitsByFile.has(currentRel)) hitsByFile.set(currentRel, new Set());
-      hitsByFile.get(currentRel).add(lineNo);
-    }
-  }
-  return hitsByFile;
-}
-
-export function discoverTestFiles(rootDir, { includeHeavy = false } = {}) {
-  const testDir = path.join(rootDir, 'test');
-  if (!fs.existsSync(testDir)) return [];
-  return fs.readdirSync(testDir)
-    .filter((name) => (name.startsWith('ears-') || name.startsWith('v2-')) && name.endsWith('.test.mjs'))
-    .filter((name) => !META_GATE_TESTS.has(name))
-    .filter((name) => includeHeavy || !HEAVY_NESTED_JVM_TESTS.has(name))
-    .sort()
-    .map((name) => toPosix(path.join('test', name)));
-}
-
-const IMPORT_SPEC_RE = /(?:from|import)\s*\(?['"]([^'"]+)['"]\)?/gu;
-
-function readStaticLocalImports(rootDir, relPath, cache) {
-  if (cache.has(relPath)) return cache.get(relPath);
-  const abs = path.join(rootDir, relPath);
-  if (!fs.existsSync(abs)) {
-    cache.set(relPath, []);
-    return [];
-  }
-  const src = fs.readFileSync(abs, 'utf8');
-  const deps = new Set();
-  for (const match of src.matchAll(IMPORT_SPEC_RE)) {
-    const spec = match[1];
-    if (!spec.startsWith('.')) continue;
-    const resolvedAbs = path.resolve(path.dirname(abs), spec);
-    if (!fs.existsSync(resolvedAbs) || !fs.statSync(resolvedAbs).isFile()) continue;
-    deps.add(toPosix(path.relative(rootDir, resolvedAbs)));
-  }
-  if (src.includes('bin/truthsrc.js')) {
-    deps.add('bin/truthsrc.js');
-  }
-  const result = [...deps];
-  cache.set(relPath, result);
-  return result;
-}
-
-function collectImportClosure(rootDir, entryRel, importCache, visited = new Set()) {
-  if (visited.has(entryRel)) return visited;
-  visited.add(entryRel);
-  for (const dep of readStaticLocalImports(rootDir, entryRel, importCache)) {
-    collectImportClosure(rootDir, dep, importCache, visited);
-  }
-  return visited;
-}
-
-export function filterRelevantTestFiles(rootDir, testFiles, targetFiles) {
-  const targetSet = new Set(targetFiles);
-  const importCache = new Map();
-  const relevant = [];
-  const directImporters = {};
-  for (const rel of targetFiles) directImporters[rel] = [];
-
-  for (const tf of testFiles) {
-    const directDeps = new Set(readStaticLocalImports(rootDir, tf, importCache));
-    for (const rel of targetFiles) {
-      if (directDeps.has(rel)) directImporters[rel].push(tf);
-    }
-    const closure = collectImportClosure(rootDir, tf, importCache);
-    for (const dep of closure) {
-      if (targetSet.has(dep)) {
-        relevant.push(tf);
-        break;
-      }
-    }
-  }
-  return {
-    relevantTests: relevant.length > 0 ? relevant : testFiles,
-    directImporters,
-  };
-}
-
-function hashCoverageCacheKey(rootDir, targetFiles, testFiles) {
-  const hash = crypto.createHash('sha256');
-  hash.update('v1\n');
-  for (const rel of [...targetFiles].sort()) {
-    const abs = path.join(rootDir, rel);
-    hash.update(`T:${rel}:${fs.readFileSync(abs, 'utf8')}\n`);
-  }
-  for (const rel of [...testFiles].sort()) {
-    const stat = fs.statSync(path.join(rootDir, rel));
-    hash.update(`S:${rel}:${stat.size}:${Math.floor(stat.mtimeMs)}\n`);
-  }
-  return hash.digest('hex');
-}
-
-function loadCoverageCache(rootDir, expectedKey) {
-  const cachePath = path.join(rootDir, CACHE_REL);
-  if (!fs.existsSync(cachePath)) return null;
-  try {
-    const parsed = JSON.parse(fs.readFileSync(cachePath, 'utf8'));
-    if (parsed.cacheKey !== expectedKey) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-function saveCoverageCache(rootDir, payload) {
-  const cachePath = path.join(rootDir, CACHE_REL);
-  try {
-    fs.mkdirSync(path.dirname(cachePath), { recursive: true });
-    fs.writeFileSync(cachePath, JSON.stringify(payload), 'utf8');
-  } catch {
-    // Non-fatal cache write failure (e.g., read-only workspace)
-  }
+export async function buildCoverageIndex({ rootDir, targetFiles, testFiles, workers, useCache = true, quiet = false }) {
+  return buildIncrementalCoverageIndex({
+    rootDir,
+    targetFiles,
+    testFiles,
+    workers,
+    useCache,
+    quiet,
+  });
 }
 
 function cleanTestEnv(baseEnv = process.env) {
@@ -298,110 +167,6 @@ async function runPool(items, concurrency, workerFn) {
   return results;
 }
 
-async function measureOneTestCoverage({ rootDir, testFile, targetFiles, targetFileSet }) {
-  const includeFlags = targetFiles.length <= 12
-    ? targetFiles.map((f) => `--test-coverage-include=${f}`)
-    : [
-        '--test-coverage-include=bin/truthsrc.js',
-        '--test-coverage-include=lib/**/*.mjs',
-        '--test-coverage-include=generators/**/*.mjs',
-        '--test-coverage-include=mcp/**/*.mjs',
-      ];
-  const args = [
-    '--test',
-    '--test-concurrency=1',
-    '--experimental-test-coverage',
-    '--test-reporter=lcov',
-    ...includeFlags,
-    testFile,
-  ];
-  const res = await spawnAsync(process.execPath, args, {
-    cwd: rootDir,
-    env: process.env,
-    timeoutMs: 180_000,
-  });
-  const hitsByFile = parseLcovLineHits(res.stdout, rootDir, targetFileSet);
-  return {
-    testFile,
-    durationMs: res.durationMs,
-    passed: res.code === 0 && !res.timedOut,
-    hitsByFile,
-  };
-}
-
-function assembleCoverageMap(measurements) {
-  const testDurations = {};
-  const rawLines = {};
-  for (const m of measurements) {
-    testDurations[m.testFile] = m.durationMs;
-    for (const [relFile, lineSet] of m.hitsByFile.entries()) {
-      if (!rawLines[relFile]) rawLines[relFile] = {};
-      for (const lineNo of lineSet) {
-        const key = String(lineNo);
-        if (!rawLines[relFile][key]) rawLines[relFile][key] = [];
-        rawLines[relFile][key].push(m.testFile);
-      }
-    }
-  }
-  for (const fileMap of Object.values(rawLines)) {
-    for (const testList of Object.values(fileMap)) {
-      testList.sort((a, b) => (testDurations[a] ?? 0) - (testDurations[b] ?? 0));
-    }
-  }
-  return { testDurations, coverageByFile: rawLines };
-}
-
-export async function buildCoverageIndex({ rootDir, targetFiles, testFiles, workers, useCache = true, quiet = false }) {
-  const cacheKey = hashCoverageCacheKey(rootDir, targetFiles, testFiles);
-  if (useCache) {
-    const cached = loadCoverageCache(rootDir, cacheKey);
-    if (cached) {
-      if (!quiet) process.stderr.write(`[js-mutation] Reused coverage index cache (${testFiles.length} test files).\n`);
-      return cached;
-    }
-  }
-
-  if (!quiet) {
-    process.stderr.write(`[js-mutation] Indexing per-test coverage across ${testFiles.length} test files (${workers} workers)...\n`);
-  }
-  const targetFileSet = new Set(targetFiles);
-  const startedAt = Date.now();
-  const indexWorkers = Math.max(1, Math.min(workers, 4));
-  let indexedCount = 0;
-  const measurements = await runPool(
-    testFiles,
-    indexWorkers,
-    async (testFile) => {
-      const m = await measureOneTestCoverage({ rootDir, testFile, targetFiles, targetFileSet });
-      indexedCount += 1;
-      if (!quiet) {
-        const slowTag = m.durationMs >= 5_000 ? ` (${round2(m.durationMs / 1000)}s: ${testFile})` : '';
-        if (slowTag || indexedCount % 10 === 0 || indexedCount === testFiles.length) {
-          process.stderr.write(`[js-mutation] Indexed ${indexedCount}/${testFiles.length}${slowTag}\n`);
-        }
-      }
-      return m;
-    },
-  );
-  const failedBaseline = measurements.filter((m) => !m.passed);
-  if (failedBaseline.length > 0) {
-    const names = failedBaseline.map((m) => m.testFile).join(', ');
-    throw new Error(
-      `Baseline test suite failed before mutation run: ${names} (ensure Z3, Scala 2.13, and COARISING_SCALA_CP are configured).`,
-    );
-  }
-  const index = {
-    cacheKey,
-    indexedAt: new Date().toISOString(),
-    ...assembleCoverageMap(measurements),
-  };
-  if (useCache) saveCoverageCache(rootDir, index);
-  if (!quiet) {
-    process.stderr.write(`[js-mutation] Coverage index ready in ${round2((Date.now() - startedAt) / 1000)}s.\n`);
-  }
-  return index;
-}
-
 function buildMutantChunks(coveringTests, testDurations) {
   const chunks = [];
   let current = [];
@@ -457,14 +222,15 @@ function sortCoveringTestsAdaptive(coveringTests, { testDurations, directSet, ki
   for (const tf of coveringTests) {
     const stat = killerStats?.get(tf);
     if (stat && stat.kills > 0) {
-      killers.push({ tf, avgMs: stat.totalMs / stat.kills, kills: stat.kills });
+      const avgMs = Math.max(200, stat.totalMs / stat.kills);
+      killers.push({ tf, avgMs, kills: stat.kills, efficiency: stat.kills / avgMs });
     } else if (directSet?.has(tf)) {
       directs.push({ tf, dur: testDurations[tf] ?? 1_000 });
     } else {
       transitives.push({ tf, dur: testDurations[tf] ?? 1_000 });
     }
   }
-  killers.sort((a, b) => (b.kills !== a.kills ? b.kills - a.kills : a.avgMs - b.avgMs));
+  killers.sort((a, b) => (b.efficiency !== a.efficiency ? b.efficiency - a.efficiency : a.avgMs - b.avgMs));
   directs.sort((a, b) => a.dur - b.dur);
   transitives.sort((a, b) => a.dur - b.dur);
   return {
@@ -477,29 +243,52 @@ function sortCoveringTestsAdaptive(coveringTests, { testDurations, directSet, ki
   };
 }
 
-export function selectCoveringTests(
-  coveringTests,
-  testDurations,
-  { minTests = DEFAULT_MIN_TESTS_PER_MUTANT, maxBudgetMs = DEFAULT_MAX_TEST_BUDGET_MS, directSet = null, killerStats = null } = {},
-) {
-  if (!coveringTests || coveringTests.length === 0) return [];
-  const { ordered, priorityCount } = sortCoveringTestsAdaptive(coveringTests, {
-    testDurations,
-    directSet,
-    killerStats,
-  });
-  if (maxBudgetMs <= 0 || ordered.length <= minTests) return ordered;
+function applyBudgetToOrderedTests(ordered, priorityCount, { testDurations, effectiveMin, maxBudgetMs, maxSingleTransitiveMs }) {
   const selected = [];
   let budgetUsed = 0;
   for (let i = 0; i < ordered.length; i += 1) {
     const tf = ordered[i];
     const dur = Math.max(200, testDurations[tf] ?? 1_000);
     const isPriority = i < priorityCount;
-    if (!isPriority && selected.length >= minTests && budgetUsed + dur > maxBudgetMs) break;
+    if (!isPriority && selected.length >= 1 && dur > maxSingleTransitiveMs) continue;
+    if (!isPriority && selected.length >= effectiveMin && maxBudgetMs > 0 && budgetUsed + dur > maxBudgetMs) break;
     selected.push(tf);
     budgetUsed += dur;
   }
   return selected;
+}
+
+export function selectCoveringTests(
+  coveringTests,
+  testDurations,
+  {
+    minTests = DEFAULT_MIN_TESTS_PER_MUTANT,
+    maxBudgetMs = DEFAULT_MAX_TEST_BUDGET_MS,
+    maxSingleTransitiveMs = Infinity,
+    directSet = null,
+    killerStats = null,
+    excludeTests = null,
+  } = {},
+) {
+  if (!coveringTests || coveringTests.length === 0) return [];
+  const candidates = excludeTests?.size
+    ? coveringTests.filter((tf) => !excludeTests.has(tf))
+    : coveringTests;
+  if (candidates.length === 0) return [];
+
+  const { ordered, priorityCount } = sortCoveringTestsAdaptive(candidates, {
+    testDurations,
+    directSet,
+    killerStats,
+  });
+  if (maxBudgetMs <= 0 && !Number.isFinite(maxSingleTransitiveMs)) return ordered;
+  const effectiveMin = priorityCount > 0 ? Math.min(minTests, 1) : minTests;
+  return applyBudgetToOrderedTests(ordered, priorityCount, {
+    testDurations,
+    effectiveMin,
+    maxBudgetMs,
+    maxSingleTransitiveMs,
+  });
 }
 
 export async function runSingleMutant({
@@ -508,20 +297,25 @@ export async function runSingleMutant({
   coveringTests,
   testDurations,
   maxTestBudgetMs = DEFAULT_MAX_TEST_BUDGET_MS,
+  maxSingleTransitiveMs = Infinity,
   directSet = null,
   killerStats = null,
+  excludeTests = null,
 }) {
   const chosenTests = selectCoveringTests(coveringTests, testDurations, {
     maxBudgetMs: maxTestBudgetMs,
+    maxSingleTransitiveMs,
     directSet,
     killerStats,
+    excludeTests,
   });
   if (chosenTests.length === 0) {
-    return { ...mutant, status: 'no-coverage', killedBy: null, durationMs: 0 };
+    return { ...mutant, status: 'no-coverage', killedBy: null, durationMs: 0, ranTests: [] };
   }
   const env = buildMutantEnv(rootDir, mutant);
   const chunks = buildMutantChunks(chosenTests, testDurations);
   let totalDurationMs = 0;
+  const ranTests = [];
 
   for (const chunk of chunks) {
     const args = [
@@ -533,18 +327,19 @@ export async function runSingleMutant({
     const timeoutMs = Math.max(12_000, Math.ceil(chunk.baselineMs * 4 + 5_000));
     const res = await spawnAsync(process.execPath, args, { cwd: rootDir, env, timeoutMs });
     totalDurationMs += res.durationMs;
+    ranTests.push(...chunk.files);
 
     if (res.timedOut) {
-      return { ...mutant, status: 'timeout', killedBy: chunk.files[0], durationMs: totalDurationMs };
+      return { ...mutant, status: 'timeout', killedBy: chunk.files[0], durationMs: totalDurationMs, ranTests };
     }
     if (res.code !== 0) {
       const killer = extractKillerFromOutput(res.stdout, chunk.files[0]);
       const relKiller = path.isAbsolute(killer) ? toPosix(path.relative(rootDir, killer)) : killer;
-      return { ...mutant, status: 'killed', killedBy: relKiller, durationMs: totalDurationMs };
+      return { ...mutant, status: 'killed', killedBy: relKiller, durationMs: totalDurationMs, ranTests };
     }
   }
 
-  return { ...mutant, status: 'survived', killedBy: null, durationMs: totalDurationMs };
+  return { ...mutant, status: 'survived', killedBy: null, durationMs: totalDurationMs, ranTests };
 }
 
 function aggregateCounts(items) {
@@ -577,11 +372,11 @@ export function summarizeMutationResults(results, targetFiles) {
 
 export function evaluateMutationGate({ mode, summary, baseline, thresholds }) {
   const failures = [];
-  if (mode === 'diff') {
+  if (mode === 'diff' || (mode === 'files' && !baseline)) {
     const minRate = thresholds.minDiffKillRatePct;
     if (summary.overall.total > 0 && summary.overall.killRatePct < minRate) {
       failures.push(
-        `Diff mutation kill rate ${summary.overall.killRatePct}% is below minimum ${minRate}% (${summary.overall.killed + summary.overall.timeout}/${summary.overall.total} killed).`,
+        `${mode === 'diff' ? 'Diff' : 'File'} mutation kill rate ${summary.overall.killRatePct}% is below minimum ${minRate}% (${summary.overall.killed + summary.overall.timeout}/${summary.overall.total} killed).`,
       );
     }
     return { passed: failures.length === 0, failures };
@@ -731,6 +526,7 @@ function parseFlagWithValue(argv, index, state) {
       return 1;
     case '--baseline':
       state.baselinePath = next;
+      state.baselineExplicit = true;
       return 1;
     case '--min-diff-kill-rate':
       state.minDiffKillRatePct = Number(next);
@@ -743,6 +539,9 @@ function parseFlagWithValue(argv, index, state) {
       return 1;
     case '--max-test-budget-ms':
       state.maxTestBudgetMs = Math.max(0, Number(next));
+      return 1;
+    case '--fast-test-threshold-ms':
+      state.fastTestThresholdMs = Math.max(500, Number(next));
       return 1;
     case '--report-survivors':
       state.reportSurvivors = Math.max(0, Number(next));
@@ -759,12 +558,15 @@ export function parseCliArgs(argv) {
     diffBase: null,
     files: null,
     baselinePath: DEFAULT_BASELINE_REL,
+    baselineExplicit: false,
     updateBaseline: false,
     minDiffKillRatePct: DEFAULT_MUTATION_THRESHOLDS.minDiffKillRatePct,
     workers: defaultWorkers,
     maxMutantsPerFile: null,
     full: false,
+    lazyIndex: true,
     maxTestBudgetMs: DEFAULT_MAX_TEST_BUDGET_MS,
+    fastTestThresholdMs: DEFAULT_FAST_TEST_THRESHOLD_MS,
     includeHeavy: false,
     reportSurvivors: 25,
     useCache: true,
@@ -778,8 +580,12 @@ export function parseCliArgs(argv) {
       state.mode = 'tier1';
     } else if (arg === '--full') {
       state.full = true;
+      state.lazyIndex = false;
+    } else if (arg === '--no-lazy-index') {
+      state.lazyIndex = false;
     } else if (arg === '--update-baseline') {
       state.updateBaseline = true;
+      state.lazyIndex = false;
     } else if (arg === '--include-heavy') {
       state.includeHeavy = true;
     } else if (arg === '--no-cache') {
@@ -801,7 +607,12 @@ export function parseCliArgs(argv) {
   return state;
 }
 
-function loadBaselineIfExists(rootDir, baselineRel) {
+function loadBaselineIfExists(rootDir, opts) {
+  if (opts.mode === 'files' && !opts.baselineExplicit && opts.baselinePath === DEFAULT_BASELINE_REL) {
+    return null;
+  }
+  const baselineRel = opts.baselinePath;
+  if (!baselineRel) return null;
   const abs = path.isAbsolute(baselineRel) ? baselineRel : path.join(rootDir, baselineRel);
   if (!fs.existsSync(abs)) return null;
   return JSON.parse(fs.readFileSync(abs, 'utf8'));
@@ -820,101 +631,267 @@ function resolveTargetSelection(opts, rootDir) {
   return { targetFiles: [...DEFAULT_TIER1_FILES], allowedLinesByFile: null };
 }
 
+function recordKillerStat(killerStats, res) {
+  if ((res.status !== 'killed' && res.status !== 'timeout') || !res.killedBy || !killerStats) return;
+  const prev = killerStats.get(res.killedBy) ?? { kills: 0, totalMs: 0 };
+  prev.kills += 1;
+  prev.totalMs += res.durationMs;
+  killerStats.set(res.killedBy, prev);
+}
+
+async function evaluateMutantBatch({
+  rootDir,
+  mutants,
+  coverage,
+  directImporters,
+  killerStatsByFile,
+  workers,
+  maxTestBudgetMs,
+  maxSingleTransitiveMs,
+  ranTestsByMutant,
+  quiet,
+  phaseLabel,
+}) {
+  if (!quiet) {
+    process.stderr.write(`[js-mutation] ${phaseLabel}: evaluating ${mutants.length} mutant(s) with ${workers} workers...\n`);
+  }
+  let completed = 0;
+  return runPool(mutants, workers, async (mutant) => {
+    const coveringTests = coverage.coverageByFile[mutant.file]?.[String(mutant.line)] ?? [];
+    const directSet = new Set(directImporters[mutant.file] ?? []);
+    const killerStats = killerStatsByFile.get(mutant.file);
+    const prevRan = ranTestsByMutant.get(mutant.id) ?? null;
+
+    // On Phase 2 re-evaluation, skip if all covering tests already ran in Phase 1.
+    if (prevRan && coveringTests.every((tf) => prevRan.has(tf))) {
+      completed += 1;
+      return null;
+    }
+
+    const res = await runSingleMutant({
+      rootDir,
+      mutant,
+      coveringTests,
+      testDurations: coverage.testDurations,
+      maxTestBudgetMs,
+      maxSingleTransitiveMs,
+      directSet,
+      killerStats,
+      excludeTests: prevRan,
+    });
+    if (res.ranTests?.length) {
+      const set = prevRan ?? new Set();
+      for (const tf of res.ranTests) set.add(tf);
+      ranTestsByMutant.set(mutant.id, set);
+    }
+    recordKillerStat(killerStats, res);
+    completed += 1;
+    if (!quiet && (completed % 25 === 0 || completed === mutants.length)) {
+      process.stderr.write(`[js-mutation] ${phaseLabel} progress: ${completed}/${mutants.length}\n`);
+    }
+    return res;
+  });
+}
+
+function shouldEscalateToPhase2({ opts, phase1Gate, results, coverage, deferredTests, ranTestsByMutant }) {
+  const unresolved = results.filter((r) => r.status === 'survived' || r.status === 'no-coverage');
+  if (unresolved.length === 0) return false;
+  const mustResolveAll = Boolean(opts.updateBaseline || opts.full || !phase1Gate.passed);
+  if (!mustResolveAll) return false;
+  if (deferredTests.length > 0) return true;
+  return unresolved.some((r) => {
+    const allCovering = coverage.coverageByFile[r.file]?.[String(r.line)] ?? [];
+    const alreadyRan = ranTestsByMutant.get(r.id);
+    return allCovering.some((tf) => !alreadyRan?.has(tf));
+  });
+}
+
+async function runPhase2Escalation({
+  rootDir,
+  opts,
+  targetFiles,
+  results,
+  coverage,
+  deferredTests,
+  directImporters,
+  testTargetClosures,
+  killerStatsByFile,
+  ranTestsByMutant,
+}) {
+  let mergedCoverage = coverage;
+  if (deferredTests.length > 0) {
+    if (!opts.quiet) {
+      process.stderr.write(`[js-mutation] Escalating to Phase 2: indexing ${deferredTests.length} deferred test(s)...\n`);
+    }
+    const extraCoverage = await buildIncrementalCoverageIndex({
+      rootDir,
+      targetFiles,
+      testFiles: deferredTests,
+      testTargetClosures,
+      workers: opts.workers,
+      useCache: opts.useCache,
+      quiet: opts.quiet,
+      label: 'phase-2 coverage',
+    });
+    mergedCoverage = mergeCoverageIndices(coverage, extraCoverage);
+  }
+
+  const unresolvedIndices = [];
+  const unresolvedMutants = [];
+  for (let i = 0; i < results.length; i += 1) {
+    const r = results[i];
+    if (r.status === 'survived' || r.status === 'no-coverage') {
+      unresolvedIndices.push(i);
+      unresolvedMutants.push(r);
+    }
+  }
+
+  const phase2Results = await evaluateMutantBatch({
+    rootDir,
+    mutants: unresolvedMutants,
+    coverage: mergedCoverage,
+    directImporters,
+    killerStatsByFile,
+    workers: opts.workers,
+    maxTestBudgetMs: Math.max(opts.maxTestBudgetMs, DEFAULT_PHASE2_BUDGET_MS),
+    maxSingleTransitiveMs: Infinity,
+    ranTestsByMutant,
+    quiet: opts.quiet,
+    phaseLabel: 'Phase 2',
+  });
+
+  const mergedResults = [...results];
+  for (let j = 0; j < unresolvedIndices.length; j += 1) {
+    const idx = unresolvedIndices[j];
+    const updated = phase2Results[j];
+    if (!updated) continue;
+    // Preserve 'survived' if Phase 1 ran tests and Phase 2 had no additional covering tests.
+    if (updated.status === 'no-coverage' && mergedResults[idx].status === 'survived') continue;
+    mergedResults[idx] = {
+      ...updated,
+      durationMs: (mergedResults[idx].durationMs ?? 0) + (updated.durationMs ?? 0),
+    };
+  }
+  return mergedResults;
+}
+
+function resolveTestTiers({ rootDir, opts, targetFiles }) {
+  const allTestFiles = discoverTestFiles(rootDir, { includeHeavy: opts.includeHeavy });
+  const relevantInfo = filterRelevantTestFiles(rootDir, allTestFiles, targetFiles);
+  const lazyEnabled = opts.lazyIndex !== false && !opts.full && !opts.updateBaseline;
+  const fastThresholdMs = opts.fastTestThresholdMs ?? DEFAULT_FAST_TEST_THRESHOLD_MS;
+  const knownDurations = opts.useCache ? loadKnownTestDurations(rootDir) : {};
+  const tiers = lazyEnabled
+    ? partitionTestsByTier({
+        ...relevantInfo,
+        knownDurations,
+        fastTestThresholdMs: fastThresholdMs,
+      })
+    : { fastTests: relevantInfo.relevantTests, deferredTests: [] };
+  return { ...relevantInfo, ...tiers, lazyEnabled, fastThresholdMs };
+}
+
+function resolveGateVerdict({ opts, summary, baseline, thresholds }) {
+  return opts.updateBaseline
+    ? { passed: true, failures: [] }
+    : evaluateMutationGate({ mode: opts.mode, summary, baseline, thresholds });
+}
+
+function persistBaselineIfRequested({ rootDir, opts, summary, targetFiles, thresholds }) {
+  if (!opts.updateBaseline) return;
+  const absBaseline = path.isAbsolute(opts.baselinePath) ? opts.baselinePath : path.join(rootDir, opts.baselinePath);
+  const payload = buildBaselinePayload({ summary, targetFiles, thresholds });
+  fs.writeFileSync(absBaseline, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+}
+
 export async function runJsMutationGate(opts, { rootDir = DEFAULT_ROOT } = {}) {
-  const realRootDir = fs.existsSync(rootDir) ? fs.realpathSync(rootDir) : path.resolve(rootDir);
-  rootDir = realRootDir;
+  const resolvedRoot = fs.existsSync(rootDir) ? fs.realpathSync(rootDir) : path.resolve(rootDir);
   const startedAt = Date.now();
-  const baseline = loadBaselineIfExists(rootDir, opts.baselinePath);
+  const baseline = loadBaselineIfExists(resolvedRoot, opts);
   const thresholds = {
     minDiffKillRatePct: opts.minDiffKillRatePct ?? baseline?.thresholds?.minDiffKillRatePct ?? DEFAULT_MUTATION_THRESHOLDS.minDiffKillRatePct,
     baselineTolerancePct: baseline?.thresholds?.baselineTolerancePct ?? DEFAULT_MUTATION_THRESHOLDS.baselineTolerancePct,
   };
 
-  const { targetFiles, allowedLinesByFile } = resolveTargetSelection(opts, rootDir);
+  const { targetFiles, allowedLinesByFile } = resolveTargetSelection(opts, resolvedRoot);
   if (targetFiles.length === 0) {
-    const emptySummary = summarizeMutationResults([], []);
-    return {
-      mode: opts.mode,
-      summary: emptySummary,
-      gate: { passed: true, failures: [] },
-      baseline,
-      durationSec: 0,
-    };
+    return { mode: opts.mode, summary: summarizeMutationResults([], []), gate: { passed: true, failures: [] }, baseline, durationSec: 0 };
   }
 
-  const mutants = collectTargetMutants({
-    rootDir,
-    targetFiles,
-    allowedLinesByFile,
-    maxMutantsPerFile: opts.maxMutantsPerFile,
-  });
+  const mutants = collectTargetMutants({ rootDir: resolvedRoot, targetFiles, allowedLinesByFile, maxMutantsPerFile: opts.maxMutantsPerFile });
   if (mutants.length === 0) {
-    const emptySummary = summarizeMutationResults([], targetFiles);
     return {
       mode: opts.mode,
-      summary: emptySummary,
+      summary: summarizeMutationResults([], targetFiles),
       gate: { passed: true, failures: [] },
       baseline,
       durationSec: round2((Date.now() - startedAt) / 1000),
     };
   }
 
-  const allTestFiles = discoverTestFiles(rootDir, { includeHeavy: opts.includeHeavy });
-  const { relevantTests, directImporters } = filterRelevantTestFiles(rootDir, allTestFiles, targetFiles);
-  const coverage = await buildCoverageIndex({
-    rootDir,
+  const tierInfo = resolveTestTiers({ rootDir: resolvedRoot, opts, targetFiles });
+  const phase1Coverage = await buildIncrementalCoverageIndex({
+    rootDir: resolvedRoot,
     targetFiles,
-    testFiles: relevantTests,
+    testFiles: tierInfo.fastTests,
+    testTargetClosures: tierInfo.testTargetClosures,
     workers: opts.workers,
     useCache: opts.useCache,
     quiet: opts.quiet,
+    label: tierInfo.deferredTests.length > 0 ? 'phase-1 fast coverage' : 'coverage',
   });
-
-  if (!opts.quiet) {
-    process.stderr.write(`[js-mutation] Evaluating ${mutants.length} mutants across ${targetFiles.length} file(s) with ${opts.workers} workers...\n`);
-  }
 
   const killerStatsByFile = new Map(targetFiles.map((f) => [f, new Map()]));
-  let completed = 0;
-  const results = await runPool(mutants, opts.workers, async (mutant) => {
-    const coveringTests = coverage.coverageByFile[mutant.file]?.[String(mutant.line)] ?? [];
-    const directSet = new Set(directImporters[mutant.file] ?? []);
-    const killerStats = killerStatsByFile.get(mutant.file);
-    const res = await runSingleMutant({
-      rootDir,
-      mutant,
-      coveringTests,
-      testDurations: coverage.testDurations,
-      maxTestBudgetMs: opts.maxTestBudgetMs,
-      directSet,
-      killerStats,
-    });
-    if ((res.status === 'killed' || res.status === 'timeout') && res.killedBy && killerStats) {
-      const prev = killerStats.get(res.killedBy) ?? { kills: 0, totalMs: 0 };
-      prev.kills += 1;
-      prev.totalMs += res.durationMs;
-      killerStats.set(res.killedBy, prev);
-    }
-    completed += 1;
-    if (!opts.quiet && (completed % 25 === 0 || completed === mutants.length)) {
-      process.stderr.write(`[js-mutation] Progress: ${completed}/${mutants.length}\n`);
-    }
-    return res;
+  const ranTestsByMutant = new Map();
+  let results = await evaluateMutantBatch({
+    rootDir: resolvedRoot,
+    mutants,
+    coverage: phase1Coverage,
+    directImporters: tierInfo.directImporters,
+    killerStatsByFile,
+    workers: opts.workers,
+    maxTestBudgetMs: opts.maxTestBudgetMs,
+    maxSingleTransitiveMs: tierInfo.lazyEnabled ? tierInfo.fastThresholdMs : Infinity,
+    ranTestsByMutant,
+    quiet: opts.quiet,
+    phaseLabel: tierInfo.deferredTests.length > 0 ? 'Phase 1' : 'Evaluating',
   });
 
-  const summary = summarizeMutationResults(results, targetFiles);
-  const gate = opts.updateBaseline
-    ? { passed: true, failures: [] }
-    : evaluateMutationGate({ mode: opts.mode, summary, baseline, thresholds });
-  const durationSec = round2((Date.now() - startedAt) / 1000);
+  let summary = summarizeMutationResults(results, targetFiles);
+  let gate = resolveGateVerdict({ opts, summary, baseline, thresholds });
+  const escalated = shouldEscalateToPhase2({
+    opts,
+    phase1Gate: gate,
+    results,
+    coverage: phase1Coverage,
+    deferredTests: tierInfo.deferredTests,
+    ranTestsByMutant,
+  });
 
-  if (opts.updateBaseline) {
-    const absBaseline = path.isAbsolute(opts.baselinePath) ? opts.baselinePath : path.join(rootDir, opts.baselinePath);
-    const payload = buildBaselinePayload({ summary, targetFiles, thresholds });
-    fs.writeFileSync(absBaseline, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+  if (escalated) {
+    results = await runPhase2Escalation({
+      rootDir: resolvedRoot,
+      opts,
+      targetFiles,
+      results,
+      coverage: phase1Coverage,
+      deferredTests: tierInfo.deferredTests,
+      directImporters: tierInfo.directImporters,
+      testTargetClosures: tierInfo.testTargetClosures,
+      killerStatsByFile,
+      ranTestsByMutant,
+    });
+    summary = summarizeMutationResults(results, targetFiles);
+    gate = resolveGateVerdict({ opts, summary, baseline, thresholds });
+  } else if (!opts.quiet && tierInfo.deferredTests.length > 0) {
+    process.stderr.write(
+      `[js-mutation] Phase 1 met gate (${summary.overall.killRatePct}%); skipped ${tierInfo.deferredTests.length} deferred slow test(s).\n`,
+    );
   }
 
-  return { mode: opts.mode, summary, gate, baseline, durationSec };
+  const durationSec = round2((Date.now() - startedAt) / 1000);
+  persistBaselineIfRequested({ rootDir: resolvedRoot, opts, summary, targetFiles, thresholds });
+  return { mode: opts.mode, summary, gate, baseline, durationSec, escalated, deferredTestCount: tierInfo.deferredTests.length };
 }
 
 async function main() {
@@ -926,6 +903,8 @@ async function main() {
       passed: outcome.gate.passed,
       failures: outcome.gate.failures,
       durationSec: outcome.durationSec,
+      escalated: outcome.escalated ?? false,
+      deferredTestCount: outcome.deferredTestCount ?? 0,
       summary: outcome.summary.overall,
       files: outcome.summary.files,
       survivors: outcome.summary.survivors.slice(0, opts.reportSurvivors),
