@@ -21,6 +21,8 @@ import { family as protocolLayerFamily } from '../lib/v2/targets/scala-play/fami
 import { collectAggregateHostFnDecls, scalaStrictCodegenPlugin } from '../lib/v2/targets/scala-play/scala-domain.mjs';
 import { emitV1ReadsideSuite } from '../lib/v2/targets/scala-play/readside.mjs';
 import { emitV1BlockC } from '../lib/v2/targets/scala-play/block-cd.mjs';
+import { emitStrictInterfacesAndAuthz } from '../lib/v2/targets/scala-play/interfaces-authz-play.mjs';
+import { derivePipelineSpecs } from '../lib/v2/targets/scala-play/orchestration.mjs';
 import { runSmtJob } from '../lib/ears/smt-solver.mjs';
 import { checkSpecCli, renderCheckSpecHuman } from '../lib/ears/cli.mjs';
 import { buildTestIr } from '../lib/ears/test-ir.mjs';
@@ -823,6 +825,157 @@ test('baseline-v2, adopt-v2, prd-coverage, runtime-profile, lineage, verify-gate
     assert.match(hOne.stdout, /check-v2/u);
     const hBad = spawnSync(process.execPath, [cliPath, 'help', 'no-such-cmd'], { encoding: 'utf8' });
     assert.equal(hBad.status, 2);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('standalone CI CRAP coverage: appendBridgeNominalConverters, normalizePipelineStage, and generateL2ClozeParamsAndSkeleton', () => {
+  // 1. interfaces-authz-play.mjs::appendBridgeNominalConverters (unit-decimal custom/default, scalar exact, VO with all field kinds)
+  const bridgeCanonical = {
+    system: 'wave10ci',
+    context: 'core',
+    canonicalSha256: 'sha-wave10-ci-bridge',
+    structures: {
+      exactTypes: [
+        { name: 'Money', form: 'unit-decimal', scale: 2, units: ['USD'], amountField: 'amt', unitField: 'ccy' },
+        { name: 'DefaultMoney', form: 'unit-decimal', scale: 2 },
+        { name: 'Rate', form: 'decimal', scale: 4 },
+      ],
+      valueObjects: [
+        {
+          name: 'FilterVo',
+          fields: [
+            { name: 'limit', type: 'Int', resolvedType: { kind: 'int' } },
+            { name: 'ratio', type: 'Decimal', resolvedType: { kind: 'decimal', scale: 2 } },
+            { name: 'active', type: 'Bool', resolvedType: { kind: 'bool' } },
+            { name: 'label', type: 'String', resolvedType: { kind: 'string' } },
+          ],
+        },
+      ],
+      externContracts: [
+        {
+          name: 'quoteGateway',
+          port: 'QuoteGateway',
+          params: [
+            { name: 'price', resolvedType: { kind: 'record', typeName: 'Money' } },
+            { name: 'fallbackPrice', resolvedType: { kind: 'record', typeName: 'DefaultMoney' } },
+            { name: 'rate', resolvedType: { kind: 'record', typeName: 'Rate' } },
+            { name: 'filter', resolvedType: { kind: 'record', typeName: 'FilterVo' } },
+          ],
+          returns: { kind: 'bool' },
+        },
+      ],
+      aggregates: [],
+      ports: [{ name: 'QuotePort', operations: [{ name: 'fetch', parameters: [] }] }],
+      stories: [{ name: 'QuoteStory', ports: ['QuotePort'] }],
+    },
+    behaviors: [
+      {
+        kind: 'story',
+        layer: 'application',
+        target: 'QuoteStory',
+        externs: [{ name: 'quoteGateway', params: ['price', 'fallbackPrice', 'rate', 'filter'] }],
+        rules: [{ id: 'R1', command: 'QuotePort.fetch', actions: [{ kind: 'succeed-empty', modality: 'SHALL' }] }],
+      },
+    ],
+  };
+  const bridgeOut = emitStrictInterfacesAndAuthz(bridgeCanonical, 'demo.bridge', 'com.example.common');
+  const connectorSrc = Object.entries(bridgeOut.files).find(([k]) => k.endsWith('ConnectorBackedOutboundConnectors.scala'))?.[1] ?? '';
+  assert.match(connectorSrc, /private def toMoney\(v: Any\): Money =/u);
+  assert.match(connectorSrc, /private def toDefaultMoney\(v: Any\): DefaultMoney =/u);
+  assert.match(connectorSrc, /private def toRate\(v: Any\): Rate =/u);
+  assert.match(connectorSrc, /private def toFilterVo\(v: Any\): FilterVo =/u);
+
+  // 2. orchestration.mjs::normalizePipelineStage (string stage, rich object stage, compensate alias, fallback defaults)
+  const pipelines = derivePipelineSpecs({
+    structures: {
+      pipelines: [
+        {
+          id: 'settle_flow',
+          name: 'SettleFlow',
+          stages: [
+            'Validate',
+            {
+              id: 'charge_step',
+              name: 'ChargeStep',
+              target: 'Billing.Charge',
+              invokeSaga: 'ChargeSaga',
+              command: 'Charge',
+              compensation: 'Refund',
+              outcomes: { ok: 'next' },
+            },
+            {
+              compensate: 'Rollback',
+            },
+          ],
+        },
+      ],
+    },
+  });
+  assert.equal(pipelines.length, 1);
+  assert.equal(pipelines[0].steps[0].id, 'Validate');
+  assert.equal(pipelines[0].steps[0].name, 'Validate');
+  assert.equal(pipelines[0].steps[1].invokeSaga, 'ChargeSaga');
+  assert.equal(pipelines[0].steps[1].compensation, 'Refund');
+  assert.equal(pipelines[0].steps[2].id, 'stage_3');
+  assert.equal(pipelines[0].steps[2].name, 'Stage3');
+  assert.equal(pipelines[0].steps[2].compensation, 'Rollback');
+
+  // 3. scala-domain.mjs::generateL2ClozeParamsAndSkeleton (single-command InvariantRule + multi-command object)
+  const dir = mkdtempSync(join(tmpdir(), 'truthsrc-wave10-l2-'));
+  try {
+    const l2Canonical = {
+      system: 'wave10l2',
+      context: 'core',
+      canonicalSha256: 'sha-wave10-l2',
+      structures: {
+        exactTypes: [],
+        valueObjects: [],
+        aggregates: [
+          {
+            name: 'Ledger',
+            idField: 'ledgerId',
+            stateFields: [{ name: 'balance', resolvedType: { kind: 'int' } }],
+            commands: [
+              { name: 'AuditOne', parameters: [{ name: 'amount', resolvedType: { kind: 'int' } }], produces: ['Audited'] },
+              { name: 'BatchA', parameters: [{ name: 'code', resolvedType: { kind: 'string' } }], produces: ['Audited'] },
+              { name: 'BatchB', parameters: [{ name: 'flag', resolvedType: { kind: 'bool' } }], produces: ['Audited'] },
+            ],
+            events: [{ name: 'Audited', fields: [] }],
+          },
+        ],
+        ports: [],
+        stories: [],
+      },
+      behaviors: [
+        {
+          kind: 'slice',
+          layer: 'domain',
+          target: 'Ledger.AuditOne',
+          theory: { tier: 'L2', logic: 'QF_UF', codegenChannel: 'cloze-tdd' },
+          rules: [{ id: 'R_ONE', command: 'AuditOne', actions: [{ kind: 'emit', modality: 'SHALL', event: 'Audited' }] }],
+        },
+        {
+          kind: 'slice',
+          layer: 'domain',
+          target: 'Ledger.BatchOps',
+          theory: { tier: 'L2', logic: 'QF_UF', codegenChannel: 'cloze-tdd' },
+          rules: [
+            { id: 'R_A', command: 'BatchA', actions: [{ kind: 'emit', modality: 'SHALL', event: 'Audited' }] },
+            { id: 'R_B', command: 'BatchB', actions: [{ kind: 'emit', modality: 'SHALL', event: 'Audited' }] },
+          ],
+        },
+      ],
+      eventFolds: [],
+    };
+    scalaStrictCodegenPlugin.generate(l2Canonical, { outDir: dir, packageName: 'demo.l2' });
+    const singleImpl = readFileSync(join(dir, 'handwritten/scala/demo/l2/domain/services/impl/LedgerAuditOneImpl.scala'), 'utf8');
+    const multiImpl = readFileSync(join(dir, 'handwritten/scala/demo/l2/domain/services/impl/LedgerBatchOpsImpl.scala'), 'utf8');
+    assert.match(singleImpl, /object LedgerAuditOneImpl extends InvariantRule\[Event, State, AuditOneParams\]/u);
+    assert.match(multiImpl, /object LedgerBatchOpsImpl \{/u);
+    assert.match(multiImpl, /def apply\(state: State, p: BatchAParams\)/u);
+    assert.match(multiImpl, /def apply\(state: State, p: BatchBParams\)/u);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

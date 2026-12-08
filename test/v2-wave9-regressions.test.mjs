@@ -2655,3 +2655,49 @@ rules:
     }
   });
 });
+
+describe('Ring 5 regression probe: strict InterfacesHttpSpec spyCoreLines comma before pdp', () => {
+  test('emits valid Scala comma between effects and pdp arguments when story uses external-pdp', async () => {
+    const { emitExecutableScalaStrictInterfacesSpec } = await import('../lib/v2/test-emitter/interfaces-http.mjs');
+    const makeCanonical = (mode) => ({
+      system: 'ring5pdp',
+      context: 'core',
+      canonicalSha256: 'sha-ring5-pdp',
+      structures: {
+        exactTypes: [],
+        valueObjects: [],
+        aggregates: [],
+        ports: [{
+          name: 'EdgePort',
+          operations: [{
+            name: 'apply',
+            parameters: [{ name: 'actor', resolvedType: { kind: 'string' } }],
+            authz: mode === 'external-pdp'
+              ? { mode: 'external-pdp', policyRef: 'edge.apply', allowedRoles: ['operator'] }
+              : { mode: 'roles', allowedRoles: ['operator'] },
+          }],
+        }],
+        stories: [{ name: 'EdgeStory', ports: ['EdgePort'] }],
+      },
+      behaviors: [{
+        kind: 'story',
+        layer: 'application',
+        target: 'EdgeStory',
+        externs: [],
+        rules: [{
+          id: 'R_OK',
+          command: 'EdgePort.apply',
+          actions: [{ kind: 'succeed-empty', modality: 'SHALL' }],
+        }],
+      }],
+    });
+
+    const withPdp = emitExecutableScalaStrictInterfacesSpec(makeCanonical('external-pdp'), { packageName: 'example.ring5pdp' });
+    assert.match(withPdp.content, /override def dispatch\(target: String, payload: Map\[String, Any\]\): Unit = \(\)\n {6}\},\n {6}pdp = /u);
+    assert.doesNotMatch(withPdp.content, / {6}\}\n {6}pdp = /u);
+
+    const withoutPdp = emitExecutableScalaStrictInterfacesSpec(makeCanonical('roles'), { packageName: 'example.ring5nopdp' });
+    assert.doesNotMatch(withoutPdp.content, /pdp = /u);
+    assert.match(withoutPdp.content, /override def dispatch\(target: String, payload: Map\[String, Any\]\): Unit = \(\)\n {6}\}\n {4}\)/u);
+  });
+});
