@@ -53,6 +53,8 @@
     "test:v2": "node --test --test-concurrency=1 test/v2-*.test.mjs",
     "test:coverage": "node --test --test-concurrency=1 --experimental-test-coverage --test-coverage-include='bin/truthsrc.js' --test-coverage-include='lib/**/*.mjs' --test-coverage-include='generators/**/*.mjs' --test-coverage-include='mcp/**/*.mjs' --test-coverage-exclude='lib/workshop/client.js' test/ears-*.test.mjs test/v2-*.test.mjs",
     "crap": "node tools/crap-gate.mjs",
+    "crap:unit": "node tools/crap-gate.mjs --unit-only",
+    "crap:changed": "node tools/crap-gate.mjs --changed-only",
     "crap:complexity": "node tools/crap-gate.mjs --complexity-only",
     "crap:update-baseline": "node tools/crap-gate.mjs --update-baseline",
     "mutate": "node tools/js-mutation-gate.mjs",

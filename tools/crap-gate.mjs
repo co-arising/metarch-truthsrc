@@ -21,10 +21,37 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
+import {
+  DEFAULT_FAST_TEST_THRESHOLD_MS,
+  filterRelevantTestFiles,
+  loadKnownTestDurations,
+  partitionTestsByTier,
+} from './js-mutation-index.mjs';
 
 const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const IGNORE_DIRS = new Set(['node_modules', '.git', 'target', 'cache', '_deprecated']);
 const EXCLUDED_PRODUCT_FILES = new Set(['lib/workshop/client.js']);
+const DEFAULT_TEST_CONCURRENCY = Math.max(2, Math.min(os.cpus().length, 6));
+
+// Heavy JVM/scalac/HTTP integration test suites excluded in --unit-only dev mode
+// and scheduled first (LPT) in full parallel runs to eliminate tail latency.
+const HEAVY_INTEGRATION_TESTS = new Set([
+  'test/v2-v1-strict-bridge.test.mjs',
+  'test/v2-testing-binding-and-coverage-gate.test.mjs',
+  'test/v2-state-api.test.mjs',
+  'test/v2-p0-readiness.test.mjs',
+  'test/v2-ledger-authz-readside-narrative.test.mjs',
+  'test/v2-p0-codegen-and-gates.test.mjs',
+  'test/v2-pipeline.test.mjs',
+  'test/v2-resource-authz-and-entitlement.test.mjs',
+  'test/v2-onion-interfaces-view.test.mjs',
+  'test/v2-last-mile.test.mjs',
+  'test/v2-brownfield-baseline.test.mjs',
+  'test/v2-wave9-regressions.test.mjs',
+  'test/v2-lineage-and-types.test.mjs',
+  'test/v2-p1-expressiveness.test.mjs',
+  'test/v2-policy-projection.test.mjs',
+]);
 
 export const DEFAULT_THRESHOLDS = {
   maxNewCcn: 20,
@@ -549,16 +576,88 @@ function readV8CoverageDirectory(covDir, rootDir, fullFiles) {
   return merged;
 }
 
-export function runCoverageTests(rootDir, fullFiles, outLcovPath) {
-  const testFiles = listCoverageTests(rootDir);
-  if (testFiles.length === 0) {
+export function orderTestsLpt(testFiles, knownDurations = {}) {
+  const rankCost = (tf) => {
+    const known = knownDurations?.[tf];
+    if (Number.isFinite(known)) return known;
+    return HEAVY_INTEGRATION_TESTS.has(tf) ? 60_000 : 1_000;
+  };
+  return [...testFiles].sort((a, b) => {
+    const diff = rankCost(b) - rankCost(a);
+    return diff !== 0 ? diff : a.localeCompare(b);
+  });
+}
+
+export function selectUnitOnlyTests(testFiles, knownDurations = {}, fastThresholdMs = DEFAULT_FAST_TEST_THRESHOLD_MS) {
+  const unit = testFiles.filter((tf) => {
+    if (HEAVY_INTEGRATION_TESTS.has(tf)) return false;
+    const known = knownDurations?.[tf];
+    return !Number.isFinite(known) || known <= fastThresholdMs;
+  });
+  return unit.length > 0 ? unit : testFiles;
+}
+
+function listChangedScopeFiles(rootDir, diffBase, { fullFiles, complexityOnlyFiles }) {
+  const allowedFull = new Set(fullFiles);
+  const allowedTools = new Set(complexityOnlyFiles);
+  const changedSet = new Set();
+
+  const diffProc = spawnSync('git', ['diff', '--name-only', diffBase], { cwd: rootDir, encoding: 'utf8' });
+  if (diffProc.status === 0) {
+    for (const line of String(diffProc.stdout || '').split(/\r?\n/u)) {
+      const rel = toPosix(line.trim());
+      if (rel) changedSet.add(rel);
+    }
+  }
+  const untrackedProc = spawnSync('git', ['ls-files', '--others', '--exclude-standard'], { cwd: rootDir, encoding: 'utf8' });
+  if (untrackedProc.status === 0) {
+    for (const line of String(untrackedProc.stdout || '').split(/\r?\n/u)) {
+      const rel = toPosix(line.trim());
+      if (rel) changedSet.add(rel);
+    }
+  }
+
+  return {
+    fullFiles: [...changedSet].filter((f) => allowedFull.has(f)).sort(),
+    complexityOnlyFiles: [...changedSet].filter((f) => allowedTools.has(f)).sort(),
+  };
+}
+
+function selectScopedCoverageTests(rootDir, allTests, scopedFullFiles, opts) {
+  const knownDurations = loadKnownTestDurations(rootDir);
+  if (opts.unitOnly) {
+    return orderTestsLpt(selectUnitOnlyTests(allTests, knownDurations), knownDurations);
+  }
+  if (opts.changedOnly || opts.files) {
+    if (scopedFullFiles.length === 0) return [];
+    const relInfo = filterRelevantTestFiles(rootDir, allTests, scopedFullFiles);
+    const chosen = opts.includeSlow
+      ? relInfo.relevantTests
+      : partitionTestsByTier({ ...relInfo, knownDurations }).fastTests;
+    return orderTestsLpt(chosen, knownDurations);
+  }
+  return orderTestsLpt(allTests, knownDurations);
+}
+
+export function runCoverageTests(rootDir, fullFiles, outLcovPath, options = {}) {
+  const allTests = listCoverageTests(rootDir);
+  if (allTests.length === 0) {
     throw new Error(`No test/ears-*.test.mjs or test/v2-*.test.mjs files found in ${rootDir}`);
   }
+  const testFiles = options.testFiles ?? orderTestsLpt(allTests, loadKnownTestDurations(rootDir));
+  if (testFiles.length === 0) {
+    return {
+      lcovMap: new Map(),
+      testFileCount: 0,
+      testSummary: { tests: 0, pass: 0, fail: 0, skipped: 0 },
+    };
+  }
+  const concurrency = Math.max(1, Math.min(options.concurrency ?? DEFAULT_TEST_CONCURRENCY, testFiles.length));
   const covDir = fs.mkdtempSync(path.join(os.tmpdir(), 'truthsrc-v8cov-'));
 
   const args = [
     '--test',
-    '--test-concurrency=1',
+    `--test-concurrency=${concurrency}`,
     '--test-reporter=tap',
     ...testFiles,
   ];
@@ -589,6 +688,7 @@ export function runCoverageTests(rootDir, fullFiles, outLcovPath) {
   return {
     lcovMap,
     testFileCount: testFiles.length,
+    concurrency,
     testSummary: parseTapSummary(proc.stdout || ''),
   };
 }
@@ -874,19 +974,25 @@ export function evaluateCrapGate(metrics, baseline, options = {}) {
   const maxNewCcn = options.maxNewCcn ?? baseline.thresholds?.maxNewCcn ?? DEFAULT_THRESHOLDS.maxNewCcn;
   const maxNewCrap = options.maxNewCrap ?? baseline.thresholds?.maxNewCrap ?? DEFAULT_THRESHOLDS.maxNewCrap;
   const tolerancePct = options.coverageTolerancePct ?? baseline.thresholds?.coverageTolerancePct ?? DEFAULT_THRESHOLDS.coverageTolerancePct;
+  const mode = options.mode ?? (options.complexityOnly ? 'complexity-only' : 'full');
+  const isPartialCoverage = mode === 'unit-only' || mode === 'changed-only' || mode === 'files';
 
   const violations = [];
   const improvements = [];
 
   if (!options.complexityOnly) {
-    checkCoverageRegressions(metrics, baseline, tolerancePct, violations);
-    checkCrapViolations(metrics.functions, baseline, maxNewCrap, violations, improvements);
+    if (!isPartialCoverage) {
+      checkCoverageRegressions(metrics, baseline, tolerancePct, violations);
+    }
+    if (mode !== 'unit-only') {
+      checkCrapViolations(metrics.functions, baseline, maxNewCrap, violations, improvements);
+    }
   }
   checkComplexityViolations(metrics.functions, baseline, maxNewCcn, violations, improvements);
 
   return {
     ok: violations.length === 0,
-    mode: options.complexityOnly ? 'complexity-only' : 'full',
+    mode,
     thresholds: { maxNewCcn, maxNewCrap, coverageTolerancePct: tolerancePct },
     summary: metrics.summary,
     baselineSummary: baseline.summary,
@@ -895,35 +1001,80 @@ export function evaluateCrapGate(metrics, baseline, options = {}) {
   };
 }
 
-function parseCliArgs(argv) {
+function parseFlagOption(argv, idx, opts) {
+  const arg = argv[idx];
+  const handlers = {
+    '--root': () => { opts.root = path.resolve(argv[idx + 1]); return 1; },
+    '--baseline': () => { opts.baseline = argv[idx + 1]; return 1; },
+    '--lcov': () => { opts.lcov = argv[idx + 1]; return 1; },
+    '--out-lcov': () => { opts.outLcov = argv[idx + 1]; return 1; },
+    '--format': () => { opts.format = argv[idx + 1]; return 1; },
+    '--coverage-tolerance': () => { opts.coverageTolerancePct = Number(argv[idx + 1]); return 1; },
+    '--concurrency': () => { opts.concurrency = Math.max(1, Number(argv[idx + 1])); return 1; },
+    '--diff': () => { opts.changedOnly = true; opts.diffBase = argv[idx + 1]; return 1; },
+    '--files': () => {
+      opts.files = String(argv[idx + 1] ?? '').split(',').map((s) => toPosix(s.trim())).filter(Boolean);
+      return 1;
+    },
+    '--complexity-only': () => { opts.complexityOnly = true; return 0; },
+    '--unit-only': () => { opts.unitOnly = true; return 0; },
+    '--changed-only': () => { opts.changedOnly = true; return 0; },
+    '--include-slow': () => { opts.includeSlow = true; return 0; },
+    '--update-baseline': () => { opts.updateBaseline = true; return 0; },
+  };
+  const fn = handlers[arg];
+  if (!fn) throw new Error(`Unknown argument: ${arg}`);
+  return fn();
+}
+
+export function parseCliArgs(argv) {
   const opts = {
     root: DEFAULT_ROOT,
     baseline: null,
     lcov: null,
     outLcov: null,
     complexityOnly: false,
+    unitOnly: false,
+    changedOnly: false,
+    diffBase: 'HEAD',
+    files: null,
+    includeSlow: false,
+    concurrency: DEFAULT_TEST_CONCURRENCY,
     updateBaseline: false,
     format: 'human',
     coverageTolerancePct: undefined,
   };
   for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
-    if (arg === '--root') opts.root = path.resolve(argv[++i]);
-    else if (arg === '--baseline') opts.baseline = argv[++i];
-    else if (arg === '--lcov') opts.lcov = argv[++i];
-    else if (arg === '--out-lcov') opts.outLcov = argv[++i];
-    else if (arg === '--complexity-only') opts.complexityOnly = true;
-    else if (arg === '--update-baseline') opts.updateBaseline = true;
-    else if (arg === '--format') opts.format = argv[++i];
-    else if (arg === '--coverage-tolerance') opts.coverageTolerancePct = Number(argv[++i]);
-    else throw new Error(`Unknown argument: ${arg}`);
+    i += parseFlagOption(argv, i, opts);
   }
-  if (!opts.baseline) {
-    opts.baseline = path.join(opts.root, 'tools', 'crap-baseline.json');
-  } else {
-    opts.baseline = path.resolve(opts.root, opts.baseline);
-  }
+  opts.baseline = opts.baseline
+    ? path.resolve(opts.root, opts.baseline)
+    : path.join(opts.root, 'tools', 'crap-baseline.json');
   return opts;
+}
+
+function resolveGateMode(opts) {
+  if (opts.complexityOnly) return 'complexity-only';
+  if (opts.changedOnly) return 'changed-only';
+  if (opts.files) return 'files';
+  if (opts.unitOnly) return 'unit-only';
+  return 'full';
+}
+
+function resolveTargetScope(opts) {
+  const discovered = discoverScopeFiles(opts.root);
+  if (opts.changedOnly) {
+    return listChangedScopeFiles(opts.root, opts.diffBase, discovered);
+  }
+  if (opts.files) {
+    const fullSet = new Set(discovered.fullFiles);
+    const toolSet = new Set(discovered.complexityOnlyFiles);
+    return {
+      fullFiles: opts.files.filter((f) => fullSet.has(f)).sort(),
+      complexityOnlyFiles: opts.files.filter((f) => toolSet.has(f)).sort(),
+    };
+  }
+  return discovered;
 }
 
 function formatHumanReport(result) {
@@ -958,7 +1109,8 @@ function formatHumanReport(result) {
 
 async function main() {
   const opts = parseCliArgs(process.argv.slice(2));
-  const { fullFiles, complexityOnlyFiles } = discoverScopeFiles(opts.root);
+  const mode = resolveGateMode(opts);
+  const { fullFiles, complexityOnlyFiles } = resolveTargetScope(opts);
   const functions = await extractFunctionComplexity(opts.root, fullFiles, complexityOnlyFiles);
 
   let lcovMap = null;
@@ -967,18 +1119,25 @@ async function main() {
     if (opts.lcov) {
       const lcovText = fs.readFileSync(path.resolve(opts.root, opts.lcov), 'utf8');
       lcovMap = parseLcov(lcovText, opts.root);
-    } else {
-      const run = runCoverageTests(opts.root, fullFiles, opts.outLcov);
+    } else if (fullFiles.length > 0) {
+      const allTests = listCoverageTests(opts.root);
+      const selectedTests = selectScopedCoverageTests(opts.root, allTests, fullFiles, opts);
+      const run = runCoverageTests(opts.root, fullFiles, opts.outLcov, {
+        testFiles: selectedTests,
+        concurrency: opts.concurrency,
+      });
       lcovMap = run.lcovMap;
-      testRun = { testFileCount: run.testFileCount, ...run.testSummary };
+      testRun = { testFileCount: run.testFileCount, concurrency: run.concurrency, ...run.testSummary };
+    } else {
+      lcovMap = new Map();
     }
   }
 
   const metrics = computeMetrics(opts.root, fullFiles, complexityOnlyFiles, functions, lcovMap);
 
   if (opts.updateBaseline) {
-    if (opts.complexityOnly) {
-      throw new Error('--update-baseline requires full coverage run (cannot combine with --complexity-only)');
+    if (mode !== 'full') {
+      throw new Error('--update-baseline requires full coverage run (cannot combine with --complexity-only, --unit-only, --changed-only, or --files)');
     }
     const baselineObj = buildBaselineObject(metrics, {
       ...DEFAULT_THRESHOLDS,
@@ -1001,6 +1160,7 @@ async function main() {
   }
   const baseline = JSON.parse(fs.readFileSync(opts.baseline, 'utf8'));
   const result = evaluateCrapGate(metrics, baseline, {
+    mode,
     complexityOnly: opts.complexityOnly,
     coverageTolerancePct: opts.coverageTolerancePct,
   });
