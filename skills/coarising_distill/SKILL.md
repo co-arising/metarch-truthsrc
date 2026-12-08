@@ -52,6 +52,12 @@ Also inspect any starter files already under `truth/<context>/` (created by `tru
    - **Legal / privacy** → **2-step Jurisdiction-First funnel** (ask target operating region(s) & minors first → then propose law-calibrated `A/B/C` options + `pending-counsel` escape hatch);
    - **External wire protocols** (rarely in PRDs) → do NOT quiz the PM for wire codes; request **technical evidence** (spec doc / legacy source / anonymized sample) from engineers while letting inner domain/app TDD proceed under `verification: { tier: unverified }` (release-gated later by `coarising-extern-integrate` + `scorecard-v2`).
    - **Honest plain-language consequences**: every option (including "defer") MUST state its concrete consequence (what works vs. what will NOT work yet, and who must supply what before launch). In Phase 4 summaries, NEVER dump raw tokens like `openHotspots` / `unverifiedExterns` / `narrativeOnlyStories` — translate every remaining item into plain business impact per `references/discovery_and_uncertainty.md` §1.3!
+9. **Query-First Low-Token Lookup Protocol (NEVER Dump Whole `canonical-v2.json`)**: After `compile-v2`, **NEVER** read the entire `.truthsrc/canonical-v2.json` file into context to inspect wiring, lifecycle, or gaps. Always use targeted O(1) lookup commands first:
+   - `truthsrc where-read --event <Event>` (event → ReadModel(s) + query routes + rationale)
+   - `truthsrc which-aggregates --policy <Name>` / `--story <Name>` (story/policy → target aggregates)
+   - `truthsrc which-stories --aggregate <Name>` (aggregate → stories & policies)
+   - `truthsrc state-matrix-v2 --root . --format human` (Layer 3 exhaustive `State × Command` & `State × Event` reachability/trap/missing-fold matrix)
+   - `truthsrc completeness-v2 --root . --format human` (Layer 1 structural gaps)
 
 ## Procedure (5-Phase 13/13 Event-Modeling Distillation Funnel)
 

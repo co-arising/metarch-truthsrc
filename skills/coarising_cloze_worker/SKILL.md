@@ -15,7 +15,7 @@ Use this skill once `compile-v2` has passed and Channel 4B `@cloze` slots need i
 1. **NEVER modify locked territories**: `generated-tests/`, `generated-scaffold/`, and `projections/` are compiler-owned read-only artifacts (enforced by `truthsrc guard-write` and SHA-256 manifest checks).
 2. **Edit ONLY inside `@cloze:start(<slot-id>)..@cloze:end(<slot-id>)`**: Never touch imports, function signatures, or `@cloze` marker comments outside the active slot.
 3. **Never hardcode witness values**: Every rule is protected by primary, secondary anti-hardcoding, and boundary-equality Z3 witnesses; implement the exact domain/application contract faithfully.
-4. **Use Sandwich Context Packs instead of repo-wide grep**: Call `v2_context_pack` / `truthsrc context-pack-v2 --slot <slot-id>` to get the exact closed-over types, rules, `@cloze` line bounds, and locked `@CoArisingSpec` oracles.
+4. **Query-First Low-Token Context Protocol (NEVER Dump Whole `canonical-v2.json` or Repo-Wide Grep)**: Call `v2_context_pack` / `truthsrc context-pack-v2 --slot <slot-id>` for the bounded closed-over types, rules, `@cloze` line bounds, and locked `@CoArisingSpec` oracles. For cross-aggregate, ReadModel, or lifecycle questions, use O(1) CLI lookups (`truthsrc where-read --event <Event>`, `truthsrc which-aggregates --story <Name>`, `truthsrc which-stories --aggregate <Name>`, `truthsrc state-matrix-v2 --root . --format human`, `truthsrc completeness-v2 --root . --format human`) instead of reading `.truthsrc/canonical-v2.json` in full.
 
 ---
 

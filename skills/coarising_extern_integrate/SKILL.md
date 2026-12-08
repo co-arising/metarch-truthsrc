@@ -40,6 +40,8 @@ Use this skill whenever you need to onboard, evolve, or verify an external depen
    - Every `outcomeMapping` MUST terminate with `{ when: { default: true }, result: unknown|false }` (`V2_EXTERN_PROTOCOL_MISSING_DEFAULT`). Unknown wire codes, HTTP 500s, malformed bodies, unreachable brokers, and missing SFTP files MUST fail closed (`false` or failed `Future`).
 5. **Typed Outer Boundary**:
    - Declare exact `params:` on `externContracts` so generated `*ExternPorts`, `ConnectorBackedOutboundConnectors`, and `*ConnectorPort` carry concrete Scala types with zero `Any` fallbacks.
+6. **Query-First Low-Token Lookup Protocol (NEVER Dump Whole `canonical-v2.json`)**:
+   - Before inspecting or wiring an external contract, use `truthsrc which-aggregates --story <Story>`, `truthsrc which-stories --aggregate <Agg>`, `truthsrc where-read --event <Event>`, and `truthsrc completeness-v2 --root . --format human` instead of reading `.truthsrc/canonical-v2.json` in full.
 
 ---
 

@@ -22,6 +22,7 @@ Use this skill on **any** co-arising 2.0 truth tree (never hardcode a specific b
 3. **Stop at the First Failing Step**: If any write or read-back assertion fails, **halt immediately** and record the exact breakpoint (written payload, HTTP statuses, read-back snapshot, expected vs actual) in `signoff/demo-acceptance.md`. Never act out a successful play past a broken step.
 4. **Empty Cells Stay Empty**: Never pad or invent stories to fill empty `(Role x Stage)` cells. An empty cell (or `BLOCKED: no-readback-http-route` demo step) is a high-signal structural diagnosis for the human reviewer.
 5. **Every Human Correction Becomes a Deterministic Check**: Whenever a human spots a missing read-back, unaligned timeline, wrong field, or missing `readsViews` edge during demo review, fix the root cause in `truth/` (e.g., declare `stories[].readsViews`, `journeys[].stages[].timeline`, or `readModels[].rationale`) and add a permanent automated check/test so the gap cannot recur.
+6. **Query-First Low-Token Lookup Protocol (NEVER Dump Whole `canonical-v2.json`)**: Always orient via `truthsrc feature-map-v2`, `truthsrc where-read --event <Event>`, `truthsrc which-aggregates --story <Name>`, `truthsrc which-stories --aggregate <Name>`, `truthsrc state-matrix-v2`, and `truthsrc completeness-v2` rather than reading `.truthsrc/canonical-v2.json` in full.
 
 ## Procedure
 

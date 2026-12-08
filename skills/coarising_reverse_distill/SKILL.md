@@ -35,6 +35,7 @@ description: >-
    - 严禁重写流批一体跑批引擎（如 `BatchMaster`/`BatchWorker`/`Job`）；新解空间由 `monarch-core` / `monarch-persistence` 承接（编排层建模见 `coarising-saga-monarch` skill）。
 4. **严禁绕路掩盖工具链缺口**：遇到真源语法无法表达的真实业务语义，或编译器/生成器报错时，**禁止偷偷降级或硬塞进手写区掩盖**，必须按三方归因协议记录进 `docs/reverse-inventory/gap-ledger.md`。
 5. **Z3 严格门禁**：任何真源草稿在交付前必须通过 `v2_compile(strict: true)`；严禁在 Z3 未全绿前生成业务实现代码。
+6. **低 Token 首查协议（严禁整文件读取 `canonical-v2.json`）**：编译后核对事件读写路径、策略目标、生命周期缺口或结构完整度时，**必须优先调用定向查询 CLI**（`truthsrc where-read --event <Event>`、`truthsrc which-aggregates --policy <Name>`、`truthsrc which-stories --aggregate <Name>`、`truthsrc state-matrix-v2 --root . --format human`、`truthsrc completeness-v2 --root . --format human`），禁止将整份 `.truthsrc/canonical-v2.json` 读入上下文。
 
 ## 遗留构件归仓判定矩阵
 
