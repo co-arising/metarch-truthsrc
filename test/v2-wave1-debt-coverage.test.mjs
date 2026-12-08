@@ -255,13 +255,40 @@ test('runDomainMutationGate covers Scala handwritten mutation skip, baseline com
     fs.mkdirSync(hwDir, { recursive: true });
     fs.mkdirSync(testDir, { recursive: true });
 
-    const scalaCp = (process.env.COARISING_SCALA_CP || '').split(path.delimiter).filter(Boolean);
+    const scaffoldDir = path.join(tmpDir, 'generated-scaffold', 'scala');
+    fs.mkdirSync(scaffoldDir, { recursive: true });
+    // Self-contained minimal ScalaTest shim so handwritten mutation tests run offline & in CI without external JARs
+    fs.writeFileSync(
+      path.join(scaffoldDir, 'ScalaTestMiniShim.scala'),
+      [
+        'package org.scalatest.funsuite {',
+        '  abstract class AnyFunSuite {',
+        '    private val cases = scala.collection.mutable.ListBuffer.empty[() => Unit]',
+        '    protected def test(name: String)(body: => Unit): Unit = cases += (() => body)',
+        '    def runAll(): Unit = cases.foreach(fn => fn())',
+        '  }',
+        '}',
+        'package org.scalatest.tools {',
+        '  object Runner {',
+        '    def main(args: Array[String]): Unit = {',
+        '      val suites = args.sliding(2).collect { case Array("-s", cls) => cls }.toList',
+        '      suites.foreach { cls =>',
+        '        val inst = Class.forName(cls).getDeclaredConstructor().newInstance().asInstanceOf[org.scalatest.funsuite.AnyFunSuite]',
+        '        inst.runAll()',
+        '      }',
+        '    }',
+        '  }',
+        '}',
+      ].join('\n') + '\n',
+      'utf8',
+    );
+    const scalaCp = [tmpDir];
     if (scalaCp.length > 0) {
       // 2. Compile failure path
       fs.writeFileSync(path.join(hwDir, 'BrokenCloze.scala'), 'package example\nobject BrokenCloze { def bad(: Int = ??? }\n', 'utf8');
       fs.writeFileSync(
         path.join(testDir, 'BrokenClozeSpec.scala'),
-        'package example\nimport org.scalatest.funsuite.AnyFunSuite\nclass BrokenClozeSpec extends AnyFunSuite { test("ok") { assert(true) } }\n',
+        'package example\nimport org.scalatest.funsuite.AnyFunSuite\nfinal class BrokenClozeSpec extends AnyFunSuite { test("ok") { assert(true) } }\n',
         'utf8',
       );
       const compileFail = runDomainMutationGate({
@@ -273,9 +300,10 @@ test('runDomainMutationGate covers Scala handwritten mutation skip, baseline com
       assert.equal(compileFail.handwritten.passed, false);
       assert.ok(compileFail.handwritten.error.includes('baseline scalac failed'));
 
-      // 3. Valid Scala handwritten cloze with real killed mutant
+      // 3. Valid Scala handwritten cloze with real killed mutant (plus a no-mutant helper file)
       fs.rmSync(path.join(hwDir, 'BrokenCloze.scala'));
       fs.rmSync(path.join(testDir, 'BrokenClozeSpec.scala'));
+      fs.writeFileSync(path.join(hwDir, 'NoMutantMarker.scala'), 'package example\nobject NoMutantMarker { val tag = "ok" }\n', 'utf8');
       fs.writeFileSync(
         path.join(hwDir, 'FeeCalc.scala'),
         [
@@ -293,7 +321,7 @@ test('runDomainMutationGate covers Scala handwritten mutation skip, baseline com
         [
           'package example',
           'import org.scalatest.funsuite.AnyFunSuite',
-          'class FeeCalcSpec extends AnyFunSuite {',
+          'final class FeeCalcSpec extends AnyFunSuite {',
           '  test("positive") { assert(FeeCalc.isPositive(5L)); assert(!FeeCalc.isPositive(0L)); assert(!FeeCalc.isPositive(-3L)) }',
           '}',
         ].join('\n') + '\n',

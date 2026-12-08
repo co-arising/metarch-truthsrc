@@ -1,0 +1,1635 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Co-Arising 2.0 架构布局、18 类全量验证与六级反馈环工程指南</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --bg-elev: #11182c;
+      --bg-card: #151e36;
+      --bg-code: #0a0f1d;
+      --border: #243152;
+      --border-hi: #3a518a;
+      --text: #e6ecf8;
+      --muted: #93a4c7;
+      --dim: #64759b;
+      --r0: #38bdf8;
+      --r1: #34d399;
+      --r2: #a78bfa;
+      --r3: #fbbf24;
+      --r4: #fb7185;
+      --r5: #f97316;
+      --ok: #22c55e;
+      --danger: #ef4444;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      --radius: 14px;
+      --mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: radial-gradient(1200px 600px at 15% -10%, rgba(56, 189, 248, 0.12), transparent 60%),
+                  radial-gradient(1000px 500px at 90% 0%, rgba(167, 139, 250, 0.12), transparent 55%),
+                  var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 28px 24px 80px;
+    }
+
+    /* Top Nav */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(12px);
+      background: rgba(11, 16, 32, 0.86);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.2px;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--r0), var(--r2));
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.8);
+    }
+    .nav-links {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 13px;
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+    }
+    .nav-links a:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.05);
+      border-color: var(--border);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 30px 32px;
+      border-radius: 18px;
+      background: linear-gradient(145deg, rgba(21, 30, 54, 0.96), rgba(14, 21, 40, 0.96));
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      margin-bottom: 28px;
+    }
+    .hero-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-family: var(--mono);
+      color: var(--r0);
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: clamp(24px, 3vw, 34px);
+      line-height: 1.25;
+      letter-spacing: -0.3px;
+    }
+    .hero p {
+      margin: 0 0 20px;
+      color: var(--muted);
+      max-width: 1000px;
+      font-size: 15px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 12px;
+    }
+    .kpi {
+      background: rgba(10, 15, 29, 0.7);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .kpi-val { font-size: 20px; font-weight: 700; font-family: var(--mono); color: var(--text); }
+    .kpi-sub { font-size: 11.5px; color: var(--dim); margin-top: 3px; }
+
+    /* Sections */
+    section { margin-top: 36px; }
+    .sec-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .sec-head h2 {
+      margin: 0;
+      font-size: 22px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .sec-num {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--r0);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+    .sec-desc { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      box-shadow: var(--shadow);
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(520px, 1fr));
+      gap: 18px;
+    }
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 640px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    /* Dual Plane Architecture */
+    .plane-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .plane-title h3 { margin: 0; font-size: 16.5px; }
+    .pill {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hi);
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.03);
+      white-space: nowrap;
+    }
+    .pill-ok {
+      border-color: rgba(34, 197, 94, 0.4);
+      color: #86efac;
+      background: rgba(34, 197, 94, 0.1);
+    }
+
+    .layer-stack { display: flex; flex-direction: column; gap: 10px; }
+    .layer-box {
+      border-radius: 10px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      background: rgba(10, 15, 29, 0.65);
+      position: relative;
+    }
+    .layer-box::before {
+      content: "";
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 4px;
+      border-radius: 10px 0 0 10px;
+      background: var(--accent, var(--r0));
+    }
+    .layer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 5px;
+      flex-wrap: wrap;
+    }
+    .layer-name { font-weight: 700; font-size: 14px; color: var(--text); }
+    .layer-path { font-family: var(--mono); font-size: 11.5px; color: var(--accent, var(--r0)); }
+    .layer-body { font-size: 12.8px; color: var(--muted); margin: 0; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+    }
+    .arrow-down {
+      text-align: center;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--dim);
+      margin: -4px 0;
+    }
+
+    /* SVG Diagram Container */
+    .diagram-wrap {
+      overflow-x: auto;
+      padding: 14px;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 18px;
+    }
+    svg text { font-family: var(--sans); }
+    .svg-mono { font-family: var(--mono) !important; }
+
+    /* Completeness 4-Layer Cards */
+    .comp-card {
+      background: rgba(10, 15, 29, 0.72);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--cc, var(--r0));
+      border-radius: 12px;
+      padding: 15px 16px;
+    }
+    .comp-kicker {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--cc, var(--r0));
+      margin-bottom: 5px;
+    }
+    .comp-card h4 { margin: 0 0 6px; font-size: 15px; }
+    .comp-card p { margin: 0 0 8px; font-size: 12.8px; color: var(--muted); }
+    .comp-q {
+      font-size: 12px;
+      color: #e2e8f0;
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 8px;
+      padding: 7px 9px;
+      margin-bottom: 8px;
+    }
+
+    /* Ring Cards */
+    .ring-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(410px, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 500px) {
+      .ring-cards { grid-template-columns: 1fr; }
+    }
+    .ring-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--rc);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+    .ring-card.highlighted {
+      border-color: var(--rc);
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.06), 0 0 28px color-mix(in srgb, var(--rc) 32%, transparent);
+      transform: translateY(-2px);
+    }
+    .ring-card.dimmed { opacity: 0.42; }
+    .ring-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .ring-badge {
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 12px;
+      color: #08101f;
+      background: var(--rc);
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .ring-speed { font-family: var(--mono); font-size: 12px; color: var(--rc); }
+    .ring-title { margin: 0 0 6px; font-size: 16px; font-weight: 700; }
+    .ring-meta { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
+    .ring-list { margin: 0 0 10px; padding-left: 18px; font-size: 12.6px; color: #cbd5e1; }
+    .ring-list li { margin-bottom: 5px; }
+    .redline-note {
+      font-size: 12px;
+      color: #fecaca;
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.28);
+      border-radius: 8px;
+      padding: 7px 10px;
+    }
+
+    /* Interactive Scenario Router */
+    .router-box {
+      background: linear-gradient(155deg, rgba(21, 30, 54, 0.98), rgba(13, 19, 36, 0.98));
+      border: 1px solid var(--border-hi);
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: var(--shadow);
+    }
+    .scenario-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .sc-btn {
+      cursor: pointer;
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      background: rgba(10, 15, 29, 0.8);
+      border: 1px solid var(--border);
+      padding: 9px 13px;
+      border-radius: 10px;
+      transition: all 0.15s ease;
+    }
+    .sc-btn:hover { color: var(--text); border-color: var(--border-hi); }
+    .sc-btn.active {
+      color: #07101f;
+      background: var(--r0);
+      border-color: var(--r0);
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.35);
+    }
+
+    .router-output {
+      display: grid;
+      grid-template-columns: 1.05fr 1.25fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .router-output { grid-template-columns: 1fr; }
+    }
+    .router-panel {
+      background: rgba(10, 15, 29, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .router-panel h4 {
+      margin: 0 0 8px;
+      font-size: 13.5px;
+      color: var(--r0);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      font-family: var(--mono);
+    }
+    .ring-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 14px; }
+    .rf-pill {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 8px;
+      color: #08101f;
+    }
+    .rf-arrow { color: var(--dim); font-family: var(--mono); }
+
+    .cmd-block {
+      position: relative;
+      background: #060a14;
+      border: 1px solid #223052;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    .cmd-block pre {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #dbeafe;
+      white-space: pre-wrap;
+      word-break: break-all;
+      padding-right: 68px;
+    }
+    .copy-btn {
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      cursor: pointer;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 8px;
+      transition: all 0.15s ease;
+    }
+    .copy-btn:hover { color: var(--text); border-color: var(--r0); }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12.8px; }
+    th, td {
+      text-align: left;
+      padding: 10px 13px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: rgba(10, 15, 29, 0.88);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+    code {
+      font-family: var(--mono);
+      font-size: 11.8px;
+      background: rgba(56, 189, 248, 0.1);
+      color: #bae6fd;
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
+
+    .ring-tag {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      color: #08101f;
+      white-space: nowrap;
+    }
+
+    /* Redlines Grid */
+    .redline-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+    }
+    .redline-card {
+      background: rgba(239, 68, 68, 0.06);
+      border: 1px solid rgba(239, 68, 68, 0.25);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .redline-card h4 { margin: 0 0 6px; font-size: 14px; color: #fca5a5; }
+    .redline-card p { margin: 0; font-size: 12.8px; color: var(--muted); }
+
+    /* Toggle */
+    .toggle-group {
+      display: inline-flex;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .toggle-btn {
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 6px 11px;
+      border-radius: 7px;
+      font-weight: 600;
+    }
+    .toggle-btn.active { background: var(--r0); color: #07101f; }
+
+    .footer {
+      margin-top: 48px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      color: var(--dim);
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-family: var(--mono);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>Co-Arising 2.0 · 架构布局 · 18 类全量验证 · 六级反馈环指南</span>
+      </div>
+      <nav class="nav-links">
+        <a href="#arch">1. 双平面架构</a>
+        <a href="#completeness">2. 四层完备性 &amp; 18 类验证</a>
+        <a href="#rings-visual">3. 六级反馈环梯度</a>
+        <a href="#router">4. 交互式场景路由</a>
+        <a href="#matrix">5. 条件触发矩阵</a>
+        <a href="#redlines">6. 红线与速查</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero -->
+    <section class="hero" style="margin-top:0;">
+      <div class="hero-kicker">LIVE SNAPSHOT · metarch-truthsrc@2e62b708 · appssv-v2@8224b39 · 18/18 CONVERTERS ACTIVE</div>
+      <h1>双平面深模块架构 × 四层完备性体系 × 六级本地反馈环（Ring 0 → Ring 5）</h1>
+      <p>
+        Z3 证明真源<strong>内部自洽</strong>，但不证明它<strong>没有遗漏 PRD 条款、没有选错领域边界、没有漏掉状态转换、也没有弱断言假绿</strong>。
+        因此本平台将从原始 PRD / 遗留代码到线上运行的全部不确定性拆解为 <strong>18 类确定性转换器（<code>U01–U18</code>）</strong>，
+        挂载到由快到慢的 <strong>六级反馈环（Ring 0 → Ring 5）</strong> 中，让每一次修改都能在最合适的速度层被精准背压拦截。
+      </p>
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">不确定性转换器覆盖</div>
+          <div class="kpi-val">18 / 18 ACTIVE</div>
+          <div class="kpi-sub">0 PARTIAL · 0 NO LOOP YET · 4 层完备性全齐</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">编译器深模块健康度</div>
+          <div class="kpi-val">155 文件 · 0 循环</div>
+          <div class="kpi-sub">大文件豁免 35 → 19 · 0 个超 8 导出</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">编译器自身质量门禁</div>
+          <div class="kpi-val">365/365 · 95.09%</div>
+          <div class="kpi-sub">Branch 77.51% · 0 CRAP&gt;30 · 0 CCN&gt;20</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">appssv-v2 实测良率</div>
+          <div class="kpi-val">1,033/1,033 PASS</div>
+          <div class="kpi-sub">生成占比 87.82% · 领域/手写变异双 100%</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">表面契约规模</div>
+          <div class="kpi-val">36 CLI · 7 MCP</div>
+          <div class="kpi-sub">11 Skills · 6 S1 协议 · 242 错误码</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 1: Dual-Plane Architecture -->
+    <section id="arch">
+      <div class="sec-head">
+        <div>
+          <h2><span class="sec-num">01</span> 项目架构布局：双平面深模块与洋葱隔离区</h2>
+          <p class="sec-desc">左侧是确定性编译器、完备性分析器与门禁控制面（JS/Node 22），右侧是生成的强管控业务服务面（Scala 2.13 / Play / Akka / Monarch）。</p>
+        </div>
+      </div>
+
+      <div class="diagram-wrap">
+        <svg viewBox="0 0 1260 285" width="100%" height="auto" role="img" aria-label="Co-Arising 2.0 双平面编译、完备性与验证数据流">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#64759b" />
+            </marker>
+            <marker id="arr-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#f97316" />
+            </marker>
+          </defs>
+
+          <rect x="16" y="22" width="192" height="170" rx="12" fill="#10203a" stroke="#38bdf8" stroke-width="1.6" />
+          <text x="30" y="46" fill="#38bdf8" font-size="11.5" font-weight="700" class="svg-mono">PROBLEM &amp; TRUTH</text>
+          <text x="30" y="68" fill="#e6ecf8" font-size="14" font-weight="700">PRD / 遗留 / 真源</text>
+          <text x="30" y="92" fill="#93a4c7" font-size="11.8">• structures/*.yaml</text>
+          <text x="30" y="111" fill="#93a4c7" font-size="11.8">• behaviors/*.ears (EN/CN)</text>
+          <text x="30" y="130" fill="#93a4c7" font-size="11.8">• bindings/*.yaml</text>
+          <text x="30" y="149" fill="#93a4c7" font-size="11.8">• PRD / legacy-manifest</text>
+          <text x="30" y="174" fill="#7dd3fc" font-size="11" class="svg-mono">唯一人工编辑的规格真源</text>
+
+          <line x1="208" y1="106" x2="244" y2="106" stroke="#64759b" stroke-width="2" marker-end="url(#arr)" />
+
+          <rect x="249" y="22" width="246" height="170" rx="12" fill="#11262c" stroke="#34d399" stroke-width="1.6" />
+          <text x="264" y="46" fill="#34d399" font-size="11.5" font-weight="700" class="svg-mono">RING 0 · Z3 + 血缘编译</text>
+          <text x="264" y="68" fill="#e6ecf8" font-size="14" font-weight="700">内部自洽性与血缘证明</text>
+          <text x="264" y="92" fill="#93a4c7" font-size="11.8">• EARS 冲突 / 逻辑缺口 / BMC</text>
+          <text x="264" y="111" fill="#93a4c7" font-size="11.8">• TS-17 姊妹切片公理穿透</text>
+          <text x="264" y="130" fill="#93a4c7" font-size="11.8">• First-Hit 见证 + 跨子域 PII</text>
+          <text x="264" y="149" fill="#93a4c7" font-size="11.8">• 双语 EN/CN 同构哈希锁</text>
+          <text x="264" y="174" fill="#6ee7b7" font-size="11" class="svg-mono">产出 canonical-v2.json + sqlite</text>
+
+          <line x1="495" y1="106" x2="531" y2="106" stroke="#64759b" stroke-width="2" marker-end="url(#arr)" />
+
+          <rect x="536" y="22" width="242" height="170" rx="12" fill="#1b1838" stroke="#a78bfa" stroke-width="1.6" />
+          <text x="550" y="46" fill="#a78bfa" font-size="11.5" font-weight="700" class="svg-mono">RING 0+ · 4 层完备性转换</text>
+          <text x="550" y="68" fill="#e6ecf8" font-size="14" font-weight="700">完备性 · 术语 · 对抗评审</text>
+          <text x="550" y="92" fill="#93a4c7" font-size="11.8">• L1 completeness-v2 (6 矩阵)</text>
+          <text x="550" y="111" fill="#93a4c7" font-size="11.8">• L2 back-translate-v2 (盲译对账)</text>
+          <text x="550" y="130" fill="#93a4c7" font-size="11.8">• L3 state-matrix-v2 (State×Event)</text>
+          <text x="550" y="149" fill="#93a4c7" font-size="11.8">• L4 feature-map / glossary / review</text>
+          <text x="550" y="174" fill="#c4b5fd" font-size="11" class="svg-mono">压缩人工评审为有限 ADR 裁决卡</text>
+
+          <line x1="778" y1="74" x2="818" y2="62" stroke="#64759b" stroke-width="2" marker-end="url(#arr)" />
+          <line x1="778" y1="140" x2="818" y2="152" stroke="#64759b" stroke-width="2" marker-end="url(#arr)" />
+
+          <rect x="822" y="16" width="206" height="82" rx="10" fill="#102920" stroke="#34d399" stroke-width="1.5" />
+          <text x="836" y="39" fill="#34d399" font-size="11.5" font-weight="700" class="svg-mono">CHANNEL 4A · 100% 生成</text>
+          <text x="836" y="59" fill="#e6ecf8" font-size="13" font-weight="700">generated-scaffold/ (~88%)</text>
+          <text x="836" y="80" fill="#93a4c7" font-size="11.5">L1 守卫 / Proto / ReadSide / Play</text>
+
+          <rect x="822" y="114" width="206" height="82" rx="10" fill="#2c2112" stroke="#fbbf24" stroke-width="1.5" />
+          <text x="836" y="137" fill="#fbbf24" font-size="11.5" font-weight="700" class="svg-mono">CHANNEL 4B · 手写隔离区</text>
+          <text x="836" y="157" fill="#e6ecf8" font-size="13" font-weight="700">handwritten/ (~10%)</text>
+          <text x="836" y="178" fill="#93a4c7" font-size="11.5">L2/L3 @cloze 槽位 + 外部适配器</text>
+
+          <line x1="1028" y1="57" x2="1062" y2="85" stroke="#64759b" stroke-width="2" marker-end="url(#arr)" />
+          <line x1="1028" y1="155" x2="1062" y2="128" stroke="#64759b" stroke-width="2" marker-end="url(#arr)" />
+
+          <rect x="1066" y="22" width="178" height="170" rx="12" fill="#2d1422" stroke="#fb7185" stroke-width="1.6" />
+          <text x="1080" y="46" fill="#fb7185" font-size="11.5" font-weight="700" class="svg-mono">RING 1–4 VERIFICATION</text>
+          <text x="1080" y="68" fill="#e6ecf8" font-size="14" font-weight="700">多维契约与真运行</text>
+          <text x="1080" y="92" fill="#93a4c7" font-size="11.8">• 5 层 Scala 静态 + Regen</text>
+          <text x="1080" y="111" fill="#93a4c7" font-size="11.8">• 锁定测试 + S1/协议 TCK</text>
+          <text x="1080" y="130" fill="#93a4c7" font-size="11.8">• 双栈变异 + Scoverage</text>
+          <text x="1080" y="149" fill="#93a4c7" font-size="11.8">• Play/Docker/Demo/Fuzz</text>
+          <text x="1080" y="174" fill="#fda4af" font-size="11" class="svg-mono">Post-Release 定期巡检 U18</text>
+
+          <path d="M 1155 192 L 1155 252 L 372 252 L 372 198" fill="none" stroke="#f97316" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arr-orange)" />
+          <rect x="550" y="238" width="430" height="28" rx="14" fill="#2c170b" stroke="#f97316" stroke-width="1.2" />
+          <text x="765" y="256" text-anchor="middle" fill="#fdba74" font-size="12" font-weight="700" class="svg-mono">Ring 5 元环：E2E/线上/真仓故障 → 升级编译器/门禁 + 永久回归探针</text>
+        </svg>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="plane-title">
+            <h3>平面 A：编译器与门禁控制面（<code>metarch-truthsrc</code>）</h3>
+            <span class="pill">155 lib/*.mjs · 0 Cycles</span>
+          </div>
+          <div class="layer-stack">
+            <div class="layer-box" style="--accent:#38bdf8;">
+              <div class="layer-head">
+                <span class="layer-name">L0 · 形式化语义内核（EARS + Z3 SMT）</span>
+                <span class="layer-path">lib/ears/*.mjs</span>
+              </div>
+              <p class="layer-body">EN/CN 双语语法解析、规范化、类型绑定、Z3 SMT 冲突/缺口/公理归纳/4-step BMC 求解器、反例澄清卡与 Style B/E 投影。</p>
+            </div>
+            <div class="arrow-down">↓ 单向依赖（check-module-deps.mjs 强制 0 循环 / 0 越层 / 0 越权深导 _internal）</div>
+            <div class="layer-box" style="--accent:#34d399;">
+              <div class="layer-head">
+                <span class="layer-name">L1 · V2 Frontend、四层完备性与语义审计引擎</span>
+                <span class="layer-path">lib/v2/{compiler,completeness,back-translation,state-event-matrix,feature-map,glossary-gate,review-pack,system-lineage,proto-compat}.mjs</span>
+              </div>
+              <p class="layer-body">正交 YAML 加载、TS-17 公理穿透、First-Hit 见证、四层完备性（L1–L4）、术语漂移、对抗 ADR 评审包、Proto3+Upcaster 兼容审计。</p>
+            </div>
+            <div class="arrow-down">↓</div>
+            <div class="layer-box" style="--accent:#a78bfa;">
+              <div class="layer-head">
+                <span class="layer-name">L2 · 多目标代码生成器 &amp; 锁定测试发射器</span>
+                <span class="layer-path">lib/v2/targets/scala-play/* · lib/v2/codegen/* · lib/v2/test-emitter/*</span>
+              </div>
+              <p class="layer-body">单轨 15 族 Scala/Play/Akka/Monarch 生成器（发射 5 层静态质量配置）+ 锁定 `*EarsSpec` / `InterfacesHttpSpec` / HTTP·SFTP·MQ 协议 TCK。</p>
+            </div>
+            <div class="arrow-down">↓</div>
+            <div class="layer-box" style="--accent:#fbbf24;">
+              <div class="layer-head">
+                <span class="layer-name">L3 · 验证门禁、CLI / MCP 与自检 Harness</span>
+                <span class="layer-path">lib/v2/{verify-gate,mutation-gate,effect-tck,scorecard-v2,cli}.mjs · tools/*</span>
+              </div>
+              <p class="layer-body">防篡改锁、洋葱 DIP、双栈变异、S1 协议 TCK、计分卡；<code>tools/</code> 承载 LPT 并行 <code>crap-gate</code>、两阶段缓存 <code>js-mutation-gate</code>、<code>check-regen-parity</code>、<code>check-excuse-comments</code>、<code>diff-fuzz-v2</code>、<code>e2e-play-smoke</code>、<code>post-release-fuzz-report</code>。</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="plane-title">
+            <h3>平面 B：下游强管控业务服务面（<code>appssv-v2</code>）</h3>
+            <span class="pill">Onion 5-Layer · 87.82% Generated</span>
+          </div>
+          <div class="layer-stack">
+            <div class="layer-box" style="--accent:#38bdf8;">
+              <div class="layer-head">
+                <span class="layer-name">1. Domain 领域内核（100% 纯函数，零框架依赖）</span>
+                <span class="layer-path">generated-scaffold/scala/.../domain/</span>
+              </div>
+              <p class="layer-body">值对象（零浮点 `BigDecimal`）、聚合实体、L1 确定性守卫（`*Rules`）、纯事件折叠（`*EventHandler`）与 Z3 不变量公理（`*Axioms`，8 聚合 80 条）。</p>
+            </div>
+            <div class="layer-box" style="--accent:#34d399;">
+              <div class="layer-head">
+                <span class="layer-name">2. Application 编排、协议与读模型投影</span>
+                <span class="layer-path">generated-scaffold/scala/.../application/</span>
+              </div>
+              <p class="layer-body">命令协议、Akka Typed 行为、Monarch/Saga 编排流水线、ReadSide 投影处理器、RBAC 端点权限（`EndpointAuthz`）与外部连接器端口 trait。</p>
+            </div>
+            <div class="layer-box" style="--accent:#a78bfa;">
+              <div class="layer-head">
+                <span class="layer-name">3. Interfaces · Infrastructure · Modules（外壳装配）</span>
+                <span class="layer-path">generated-scaffold/scala/.../{interfaces,infrastructure,modules}/</span>
+              </div>
+              <p class="layer-body">Play HTTP Controller（CSRF / Fail-Closed Authz / Health）、Proto3+ScalaPB、PostgreSQL ReadSide、Guice 自动绑定模块；基线受 OpenAPI 3.1 / AsyncAPI 3.0 兼容门禁锁保护。</p>
+            </div>
+            <div class="layer-box" style="--accent:#fbbf24;">
+              <div class="layer-head">
+                <span class="layer-name">4. Handwritten 手写隔离区（唯一允许人工/Agent 编码处）</span>
+                <span class="layer-path">handwritten/scala/.../</span>
+              </div>
+              <p class="layer-body">仅承载 12 个 `@cloze` 槽位、派生语义与 HTTP/SFTP 适配器（仅占 9.72% 生产代码）；受 Scoverage（87.33%）+ 手写变异（24/24=100%）+ WartRemover 硬错 + 可测性门禁保护。</p>
+            </div>
+            <div class="layer-box" style="--accent:#fb7185;">
+              <div class="layer-head">
+                <span class="layer-name">5. 锁定测试、签核报告与 5 层静态质量套件</span>
+                <span class="layer-path">generated-tests/ · signoff/ · checks.sbt · scripts/</span>
+              </div>
+              <p class="layer-body">166 份 SHA-256 锁定测试 + <code>signoff/</code> 全套完备性/术语/评审报告 + 5 层 Scala 静态质量（<code>scalacOptions</code> / <code>WartRemover</code> / <code>Scapegoat+Scalafix+Scalafmt</code> / <code>banned+magic</code> / <code>scala-complexity</code>）。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: 4-Layer Completeness & Full 18-Converter Catalog -->
+    <section id="completeness">
+      <div class="sec-head">
+        <div>
+          <h2><span class="sec-num">02</span> 完备性验证体系（四层立体）与 18 类全量验证总账（<code>U01–U18</code>）</h2>
+          <p class="sec-desc">把之前容易漏掉的<strong>完备性验证（L1–L4）</strong>、<strong>术语漂移</strong>、<strong>对抗评审</strong>、<strong>重生成一致性</strong>、<strong>S1 协议 TCK</strong>、<strong>写后读 Demo 验收</strong>与<strong>发布后模糊巡检</strong>全部纳入一张总账。</p>
+        </div>
+        <div class="toggle-group" id="uFilter" role="group" aria-label="按阶段筛选 18 类验证">
+          <button class="toggle-btn active" data-stage="all">全部 18 项</button>
+          <button class="toggle-btn" data-stage="completeness">完备性与问题空间 (U01–U08)</button>
+          <button class="toggle-btn" data-stage="build">编译器与代码质量 (U09–U15)</button>
+          <button class="toggle-btn" data-stage="runtime">运行时与发布后 (U16–U18)</button>
+        </div>
+      </div>
+
+      <!-- 4-Layer Completeness Highlight -->
+      <div class="card" style="margin-bottom:18px;">
+        <div class="plane-title" style="margin-bottom:14px;">
+          <h3>四层完备性验证体系（弥补 Z3 “只证自洽、不证没漏需求”的盲区）</h3>
+          <span class="pill pill-ok">全部自动落盘 signoff/ · 秒级运行</span>
+        </div>
+        <div class="grid-4">
+          <div class="comp-card" style="--cc:#38bdf8;">
+            <div class="comp-kicker">LAYER 1 · 结构完备性 (#13A / U05)</div>
+            <h4><code>truthsrc completeness-v2</code></h4>
+            <div class="comp-q">回答：真源内部有没有“声明了但没写规则/没发射/没消费/没暴露”的死角（已下钻到嵌套 VO 子字段与入参/外部输出级）？</div>
+            <p>输出 7 大覆盖矩阵（Command 实现率、Event 发射与折叠、StateField 顶层与<strong>嵌套 VO/Record 子字段</strong>读写血缘、ReadModel 暴露与溯源、Story 实现率、Waiver 风险、<strong>Dead Command/Port 入参 + Typed Extern 输出 + Dispatch 未绑定参数</strong>）与命名缺口清单。</p>
+            <div class="chip-row"><span class="chip">Ring 0 扩展</span><span class="chip">~50ms</span><span class="chip">signoff/completeness-report.md</span></div>
+          </div>
+
+          <div class="comp-card" style="--cc:#a78bfa;">
+            <div class="comp-kicker">LAYER 2 · 反向语义完备性 (#13B / U01)</div>
+            <h4><code>truthsrc back-translate-v2</code></h4>
+            <div class="comp-q">回答：真源有没有把原始 PRD 的业务条款漏译、静默删改或语义扭曲？</div>
+            <p>Mode A 剥离一切 PRD/旧锚点生成纯盲译草稿；Mode B 逐条款对比原始 PRD，输出 <code>candidateMissing</code>（&lt;20%）与 <code>needsReview</code>（20%–44%）核对工作表。</p>
+            <div class="chip-row"><span class="chip">Ring 0 · PRD 签核前</span><span class="chip">~100ms</span><span class="chip">signoff/blind-prd-draft.md</span></div>
+          </div>
+
+          <div class="comp-card" style="--cc:#34d399;">
+            <div class="comp-kicker">LAYER 3 · 状态机穷举完备性 (#13C / U06)</div>
+            <h4><code>truthsrc state-matrix-v2</code></h4>
+            <div class="comp-q">回答：每个有限状态 × 每条命令/事件是否都有明确处理、可达且无非终态死锁？</div>
+            <p>3 值 Kleene 守卫求值 + <code>eventFolds</code> BFS 可达性分析；支持 <code>--fail-on-unhandled-reachable</code> 与 <code>--fail-on-missing-fold</code> 作为 CI 严格阻断。</p>
+            <div class="chip-row"><span class="chip">Ring 0 强门禁</span><span class="chip">~80ms</span><span class="chip">signoff/state-event-matrix.md</span></div>
+          </div>
+
+          <div class="comp-card" style="--cc:#fbbf24;">
+            <div class="comp-kicker">LAYER 4 · 旅程接线与写后读闭环 (#20/#21 / U08,U17)</div>
+            <h4><code>truthsrc feature-map-v2</code> + <code>event-matrix-v2</code></h4>
+            <div class="comp-q">回答：Role × Stage 旅程、事件时间线、读前看视图与写后读回显是否全链路打通？</div>
+            <p>生成 Role × Stage 特性地图与空单元格诊断、2D 事件风暴矩阵、Screen Spec 及写后读 Demo 验收计划（<code>signoff/demo-acceptance.md</code>）。</p>
+            <div class="chip-row"><span class="chip">Ring 0 + Ring 4</span><span class="chip">~100ms / Demo</span><span class="chip">signoff/feature-map.md</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Full 18-Converter Table -->
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>编号</th>
+              <th>验证类别 / 要消除的不确定性</th>
+              <th>工具 / CLI 命令</th>
+              <th>归属环级</th>
+              <th>耗时</th>
+              <th>何时必跑（触发条件）</th>
+            </tr>
+          </thead>
+          <tbody id="uTableBody">
+            <tr data-u-stage="completeness">
+              <td><code>U01</code></td>
+              <td><strong>L2 反向语义完备性</strong>：真源是否漏译或扭曲原始 PRD 条款？</td>
+              <td><code>truthsrc back-translate-v2 [--prd &lt;prd.md&gt;]</code></td>
+              <td><span class="ring-tag" style="background:var(--r0)">Ring 0</span></td>
+              <td><code>~0.1s</code></td>
+              <td>每次新增/大改需求 PRD、里程碑签核前</td>
+            </tr>
+            <tr data-u-stage="completeness">
+              <td><code>U02</code></td>
+              <td><strong>统一语言术语漂移</strong>：同名字段异型、枚举词表分裂、PRD 禁用同义词</td>
+              <td><code>truthsrc glossary-v2 [--strict] [--prd]</code></td>
+              <td><span class="ring-tag" style="background:var(--r0)">Ring 0</span></td>
+              <td><code>~0.05s</code></td>
+              <td>新增聚合/VO/事件/命令、跨切片合入真源前</td>
+            </tr>
+            <tr data-u-stage="completeness">
+              <td><code>U03</code></td>
+              <td><strong>Brownfield 蒸馏闭环</strong>：遗留系统端点与数据表是否全部对齐到真源？</td>
+              <td><code>truthsrc review-pack-v2 --legacy-manifest &lt;json&gt;</code></td>
+              <td><span class="ring-tag" style="background:var(--r0)">Ring 0</span></td>
+              <td><code>~0.08s</code></td>
+              <td>老系统逆向蒸馏每一轮迭代结束、进入 <code>generate-v2</code> 前</td>
+            </tr>
+            <tr data-u-stage="completeness">
+              <td><code>U04</code></td>
+              <td><strong>形式化数学自洽性</strong>：规则冲突、逻辑缺口、不变量归纳、4-step BMC、TS-17</td>
+              <td><code>truthsrc compile-v2</code>（含 Z3 + 双语同构 + 字段血缘）</td>
+              <td><span class="ring-tag" style="background:var(--r0)">Ring 0</span></td>
+              <td><code>4s–50s</code></td>
+              <td><strong>每次修改 <code>truth/</code> 必跑</strong>，不绿不得写实现</td>
+            </tr>
+            <tr data-u-stage="completeness">
+              <td><code>U05</code></td>
+              <td><strong>L1 结构完备性（4 级颗粒度，直达嵌套 Field Level）</strong>：未实现命令、未发射事件、顶层/嵌套 VO 死字段、死入参、未消费外部输出、未绑定 Dispatch、未暴露视图</td>
+              <td><code>truthsrc completeness-v2</code> + <code>system-lineage</code></td>
+              <td><span class="ring-tag" style="background:var(--r0)">Ring 0</span></td>
+              <td><code>~0.05s</code></td>
+              <td>每次真源编译后、新增故事/聚合/读模型后</td>
+            </tr>
+            <tr data-u-stage="completeness">
+              <td><code>U06</code></td>
+              <td><strong>L3 状态×命令/事件穷举完备性</strong>：不可达态、未处理可达格、非终态陷阱、缺折叠</td>
+              <td><code>truthsrc state-matrix-v2 --fail-on-unhandled-reachable --fail-on-missing-fold</code></td>
+              <td><span class="ring-tag" style="background:var(--r0)">Ring 0</span></td>
+              <td><code>~0.08s</code></td>
+              <td>每次改状态机/枚举/命令/事件折叠后（可做 CI 硬门禁）</td>
+            </tr>
+            <tr data-u-stage="completeness">
+              <td><code>U07</code></td>
+              <td><strong>双轮对抗领域事件互审</strong>：架构异味预筛 + 预辩论 ADR 裁决卡（需人类拍板）</td>
+              <td><code>truthsrc review-pack-v2</code>（Phase 1 确定性 + Round 1/2 盲审）</td>
+              <td><span class="ring-tag" style="background:var(--r0)">Ring 0</span></td>
+              <td><code>~0.08s / 盲审 2m</code></td>
+              <td>聚合边界/事件切分/新子域建模评审前（防过早生成错结构）</td>
+            </tr>
+            <tr data-u-stage="completeness">
+              <td><code>U08</code></td>
+              <td><strong>L4 旅程与事件流接线完备性</strong>：Role × Stage、<code>readsViews</code>、2D 事件矩阵</td>
+              <td><code>truthsrc feature-map-v2</code> + <code>event-matrix-v2</code> + <code>where-read</code></td>
+              <td><span class="ring-tag" style="background:var(--r0)">Ring 0</span></td>
+              <td><code>~0.1s</code></td>
+              <td>新增用户故事、改旅程阶段、加 ReadSide 视图后</td>
+            </tr>
+            <tr data-u-stage="build">
+              <td><code>U09</code></td>
+              <td><strong>编译器深模块与复杂度门禁</strong>：零循环、分层封装、形状棘轮、CCN≤20、反借口注释</td>
+              <td><code>npm run lint</code> + <code>check-module-deps</code> + <code>crap:complexity</code> + <code>check-excuse-comments</code></td>
+              <td><span class="ring-tag" style="background:var(--r1)">Ring 1</span></td>
+              <td><code>~35s</code></td>
+              <td><strong>每次修改 <code>metarch-truthsrc</code> 必跑</strong></td>
+            </tr>
+            <tr data-u-stage="build">
+              <td><code>U10</code></td>
+              <td><strong>编译器自身防假绿（CRAP + JS 变异）</strong>：CRAP≤30、Line≥95%、增量 JS 变异 ≥80%</td>
+              <td><code>crap --files/--unit-only/full</code> + <code>js-mutation-gate --diff</code></td>
+              <td><span class="ring-tag" style="background:var(--r2)">Ring 2</span> / <span class="ring-tag" style="background:var(--r3)">Ring 3</span></td>
+              <td><code>8s–9m</code></td>
+              <td>单模块迭代用 <code>--files</code>（8s）；PR 前跑全量 CRAP + 增量变异</td>
+            </tr>
+            <tr data-u-stage="build">
+              <td><code>U11</code></td>
+              <td><strong>CLI / MCP / Skills / 错误码契约锁</strong>：对外能力面不漂移</td>
+              <td><code>npm run check:contracts</code>（36 CLI / 7 MCP / 11 Skills / 242 错误码）</td>
+              <td><span class="ring-tag" style="background:var(--r0)">Ring 0</span> / <span class="ring-tag" style="background:var(--r1)">Ring 1</span></td>
+              <td><code>~1s</code></td>
+              <td>改 CLI 参数、MCP 工具、Skill 文档或错误码后必跑</td>
+            </tr>
+            <tr data-u-stage="build">
+              <td><code>U12</code></td>
+              <td><strong>5 层 Scala 静态质量套件</strong>：<code>-Xlint</code>、WartRemover 硬错、Scapegoat/Scalafix/Scalafmt、Banned/Magic/CCN</td>
+              <td><code>sbt compile</code> + <code>generated-scaffold/scripts/check-*.mjs</code></td>
+              <td><span class="ring-tag" style="background:var(--r1)">Ring 1</span></td>
+              <td><code>~1m + 2s</code></td>
+              <td>每次业务仓重生成或改 <code>handwritten/</code> 必跑</td>
+            </tr>
+            <tr data-u-stage="build">
+              <td><code>U13</code></td>
+              <td><strong>重生成字节级一致性门禁</strong>：当前生成器输出与已提交受控代码 0 字节漂移</td>
+              <td><code>node tools/check-regen-parity.mjs [--with-sbt]</code></td>
+              <td><span class="ring-tag" style="background:var(--r1)">Ring 1</span> / <span class="ring-tag" style="background:var(--r2)">Ring 2</span></td>
+              <td><code>~15s / 2m</code></td>
+              <td>修改 <code>lib/v2/targets/scala-play/*</code> 生成器逻辑后</td>
+            </tr>
+            <tr data-u-stage="build">
+              <td><code>U14</code></td>
+              <td><strong>锁定契约、协议 TCK、隔离区变异与盲审</strong>：SHA 锁、洋葱 DIP、S1 TCK、Scoverage、双栈变异、5 KPI Scorecard</td>
+              <td><code>verify-v2 --strict --mutation-gate --handwritten-mutation-gate</code> + <code>run-tck-v2</code> + <code>audit-coverage-v2</code> + <code>mock-externs-v2</code> + <code>api-contracts-v2</code> + <code>scorecard-v2</code></td>
+              <td><span class="ring-tag" style="background:var(--r2)">Ring 2</span> / <span class="ring-tag" style="background:var(--r3)">Ring 3</span></td>
+              <td><code>1m–5.5m</code></td>
+              <td>业务仓每次提交跑 Ring 2；提 PR / 改 <code>handwritten/</code> 必跑 Ring 3</td>
+            </tr>
+            <tr data-u-stage="build">
+              <td><code>U15</code></td>
+              <td><strong>Proto3 线协议 + Event-Store Upcaster 语义兼容</strong>：防破坏生产事件日志回放</td>
+              <td><code>npm run test:proto-compat</code> / <code>check-proto-compat.mjs --upcasters &lt;dir&gt;</code></td>
+              <td><span class="ring-tag" style="background:var(--r1)">Ring 1</span></td>
+              <td><code>~1s</code></td>
+              <td>修改持久化事件字段、增删改类型、演进 Proto schema 时必跑</td>
+            </tr>
+            <tr data-u-stage="runtime">
+              <td><code>U16</code></td>
+              <td><strong>真实 Play JVM &amp; 容器实库黑盒冒烟</strong>：真实 HTTP/CSRF/Authz/GetState + Docker Mongo/PG/SFTP + 差分/状态仿真</td>
+              <td><code>e2e-play-smoke --require-sbt</code> + <code>diff-fuzz-v2 --scala-exec</code> + <code>test:stateful-trace:strict</code> / <code>run-docker-smoke.sh</code></td>
+              <td><span class="ring-tag" style="background:var(--r4)">Ring 4</span></td>
+              <td><code>3m–12m</code></td>
+              <td>动 Play/Authz/CSRF/Guice/ReadSide/Monarch/<code>init-v2</code>、合并或发版前</td>
+            </tr>
+            <tr data-u-stage="runtime">
+              <td><code>U17</code></td>
+              <td><strong>写后读端到端 Demo 验收</strong>：每条用户写链路持久化后经血缘 ReadModel 精确回显</td>
+              <td><code>feature-map-v2</code> Demo Plan + <code>coarising_feature_map_demo</code> → <code>signoff/demo-acceptance.md</code></td>
+              <td><span class="ring-tag" style="background:var(--r4)">Ring 4</span></td>
+              <td><code>~3m</code></td>
+              <td>新业务切片验收、发版前产品演示与回归验收</td>
+            </tr>
+            <tr data-u-stage="runtime">
+              <td><code>U18</code></td>
+              <td><strong>发布后持续模糊巡检 → Ring 5 元环演进</strong>：自动发现线上序列崩溃并提 <code>needs-human-verdict</code> Issue</td>
+              <td><code>post_release_fuzz.yml</code> + <code>tools/post-release-fuzz-report.mjs</code> → Ring 5 探针固化</td>
+              <td><span class="ring-tag" style="background:var(--r4)">Ring 4</span> → <span class="ring-tag" style="background:var(--r5)">Ring 5</span></td>
+              <td>定时 / 故障后</td>
+              <td>发版后定期巡检；一旦产出故障 Issue，人类拍板后必须走 Ring 5 固化探针</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section 3: Six Rings Visual -->
+    <section id="rings-visual">
+      <div class="sec-head">
+        <div>
+          <h2><span class="sec-num">03</span> 六级反馈环全景：速度、成本与完整门禁归属</h2>
+          <p class="sec-desc">所有 18 类验证按速度与成本精准分层：高频开发留在 Ring 0–1（秒级），提交前升 Ring 2–3（分钟级），关键运行时/发版跑 Ring 4，故障必沉淀到 Ring 5。</p>
+        </div>
+        <div class="toggle-group" id="repoToggle" role="group" aria-label="切换仓库命令视图">
+          <button class="toggle-btn active" data-repo="both">双仓对照</button>
+          <button class="toggle-btn" data-repo="truthsrc">仅 metarch-truthsrc</button>
+          <button class="toggle-btn" data-repo="appssv">仅 appssv-v2</button>
+        </div>
+      </div>
+
+      <div class="diagram-wrap">
+        <svg viewBox="0 0 1260 232" width="100%" height="auto" role="img" aria-label="六级反馈环耗时与范围阶梯图">
+          <text x="20" y="24" fill="#93a4c7" font-size="12" font-weight="700" class="svg-mono">FAST &amp; CHEAP (毫秒–秒级 · 每次改真源/保存)</text>
+          <text x="1240" y="24" text-anchor="end" fill="#fb7185" font-size="12" font-weight="700" class="svg-mono">DEEP &amp; HEAVY (分钟级 · 提 PR / 发版 / 故障后)</text>
+          <line x1="20" y1="36" x2="1240" y2="36" stroke="#243152" stroke-width="3" />
+
+          <rect x="20" y="52" width="190" height="162" rx="12" fill="#0d1e35" stroke="#38bdf8" stroke-width="1.8" />
+          <text x="33" y="76" fill="#38bdf8" font-size="12.5" font-weight="700" class="svg-mono">RING 0 · 0.1s–50s</text>
+          <text x="33" y="98" fill="#e6ecf8" font-size="14" font-weight="700">规约、数学与完备性环</text>
+          <text x="33" y="119" fill="#93a4c7" font-size="11">写代码前拦截规格与遗漏</text>
+          <text x="33" y="140" fill="#cbd5e1" font-size="11">• Z3 冲突/缺口/BMC (U04)</text>
+          <text x="33" y="157" fill="#cbd5e1" font-size="11">• 4 层完备性 L1–L4 (U01,05,06,08)</text>
+          <text x="33" y="174" fill="#cbd5e1" font-size="11">• Glossary 术语漂移 (U02)</text>
+          <text x="33" y="191" fill="#cbd5e1" font-size="11">• 对抗 ADR / Brownfield (U03,07)</text>
+
+          <rect x="224" y="52" width="190" height="162" rx="12" fill="#0d2624" stroke="#34d399" stroke-width="1.8" />
+          <text x="237" y="76" fill="#34d399" font-size="12.5" font-weight="700" class="svg-mono">RING 1 · 15s–60s</text>
+          <text x="237" y="98" fill="#e6ecf8" font-size="14" font-weight="700">编译、静态质量与架构环</text>
+          <text x="237" y="119" fill="#93a4c7" font-size="11">每次保存 / 重生成必跑</text>
+          <text x="237" y="140" fill="#cbd5e1" font-size="11">• ESLint / 零循环 / 反借口 (U09)</text>
+          <text x="237" y="157" fill="#cbd5e1" font-size="11">• 5 层 Scala 静态+Wart (U12)</text>
+          <text x="237" y="174" fill="#cbd5e1" font-size="11">• Proto3 + Upcaster 兼容 (U15)</text>
+          <text x="237" y="191" fill="#cbd5e1" font-size="11">• Regen Parity / 0 灰区 (U13)</text>
+
+          <rect x="428" y="52" width="190" height="162" rx="12" fill="#1a1638" stroke="#a78bfa" stroke-width="1.8" />
+          <text x="441" y="76" fill="#a78bfa" font-size="12.5" font-weight="700" class="svg-mono">RING 2 · 8s–9m</text>
+          <text x="441" y="98" fill="#e6ecf8" font-size="14" font-weight="700">黑盒契约与协议 TCK 环</text>
+          <text x="441" y="119" fill="#93a4c7" font-size="11">提交前（先定向后全量）</text>
+          <text x="441" y="140" fill="#cbd5e1" font-size="11">• SHA 锁定 *EarsSpec (U14)</text>
+          <text x="441" y="157" fill="#cbd5e1" font-size="11">• S1 协议 / HTTP·SFTP TCK</text>
+          <text x="441" y="174" fill="#cbd5e1" font-size="11">• 对端夹具漂移 / OpenAPI 锁</text>
+          <text x="441" y="191" fill="#cbd5e1" font-size="11">• crap:unit 25s / full 9m (U10)</text>
+
+          <rect x="632" y="52" width="190" height="162" rx="12" fill="#2b200e" stroke="#fbbf24" stroke-width="1.8" />
+          <text x="645" y="76" fill="#fbbf24" font-size="12.5" font-weight="700" class="svg-mono">RING 3 · 15s–8m</text>
+          <text x="645" y="98" fill="#e6ecf8" font-size="14" font-weight="700">隔离区防假绿与计分卡环</text>
+          <text x="645" y="119" fill="#93a4c7" font-size="11">推 PR 前堵住弱断言漏洞</text>
+          <text x="645" y="140" fill="#cbd5e1" font-size="11">• 增量 JS 变异 ≥80% (U10)</text>
+          <text x="645" y="157" fill="#cbd5e1" font-size="11">• 领域变异100% / 手写≥85%</text>
+          <text x="645" y="174" fill="#cbd5e1" font-size="11">• Scoverage + 盲审反作弊</text>
+          <text x="645" y="191" fill="#cbd5e1" font-size="11">• Scorecard 5 KPI 证据包</text>
+
+          <rect x="836" y="52" width="194" height="162" rx="12" fill="#2d1320" stroke="#fb7185" stroke-width="1.8" />
+          <text x="849" y="76" fill="#fb7185" font-size="12.5" font-weight="700" class="svg-mono">RING 4 · 3m–12m</text>
+          <text x="849" y="98" fill="#e6ecf8" font-size="14" font-weight="700">真实运行时、Demo 与仿真</text>
+          <text x="849" y="119" fill="#93a4c7" font-size="11">关键运行时 / 发版 / 巡检</text>
+          <text x="849" y="140" fill="#cbd5e1" font-size="11">• 真 Play JVM + Docker 实库 (U16)</text>
+          <text x="849" y="157" fill="#cbd5e1" font-size="11">• 写后读 Demo 验收 (U17)</text>
+          <text x="849" y="174" fill="#cbd5e1" font-size="11">• Diff-Fuzz + 900 步状态仿真</text>
+          <text x="849" y="191" fill="#cbd5e1" font-size="11">• 发布后定时模糊巡检 (U18)</text>
+
+          <rect x="1044" y="52" width="196" height="162" rx="12" fill="#2e180c" stroke="#f97316" stroke-width="1.8" />
+          <text x="1057" y="76" fill="#f97316" font-size="12.5" font-weight="700" class="svg-mono">RING 5 · 每次故障后</text>
+          <text x="1057" y="98" fill="#e6ecf8" font-size="14" font-weight="700">Harness 演进元环</text>
+          <text x="1057" y="119" fill="#93a4c7" font-size="11">On-the-Loop 根因沉淀</text>
+          <text x="1057" y="140" fill="#cbd5e1" font-size="11">• 故障绝不靠手工补丁收尾</text>
+          <text x="1057" y="157" fill="#cbd5e1" font-size="11">• 升级编译器 / 完备性 / 门禁</text>
+          <text x="1057" y="174" fill="#cbd5e1" font-size="11">• 补永久探针 (wave9 / 单测)</text>
+          <text x="1057" y="191" fill="#cbd5e1" font-size="11">• 人类拍板 Fix Issue 后合入</text>
+        </svg>
+      </div>
+
+      <div class="ring-cards" id="ringCards">
+        <article class="ring-card" data-ring="0" style="--rc:var(--r0);">
+          <div class="ring-top">
+            <span class="ring-badge">RING 0</span>
+            <span class="ring-speed">~0.1s–4s (分析) / ~50s (全仓 Z3)</span>
+          </div>
+          <h3 class="ring-title">规约、数学证明与四层完备性环（写代码前）</h3>
+          <p class="ring-meta">覆盖 <code>U01–U08</code> + <code>U11</code>：既证“逻辑自洽”，又证“不漏 PRD、不漏状态、不漂术语、边界合理”。</p>
+          <ul class="ring-list">
+            <li data-repo-item="truthsrc"><code>truthsrc</code>：<code>run-ring.sh truthsrc ring0</code>（<code>check:contracts</code> + 15 条 EARS/Z3 证明，~4s）</li>
+            <li data-repo-item="appssv"><code>appssv</code>：<code>run-ring.sh appssv ring0</code>（Z3 + TS-17 + 血缘）→ <code>completeness-v2</code>（L1）→ <code>back-translate-v2</code>（L2）→ <code>state-matrix-v2</code>（L3）→ <code>feature-map-v2</code>（L4）→ <code>glossary-v2</code> / <code>review-pack-v2</code></li>
+          </ul>
+          <div class="redline-note">红线：严禁手改 <code>.truthsrc/canonical-v2.json</code>；Ring 0 与关键完备性缺口未裁决前不得进入实现。</div>
+        </article>
+
+        <article class="ring-card" data-ring="1" style="--rc:var(--r1);">
+          <div class="ring-top">
+            <span class="ring-badge">RING 1</span>
+            <span class="ring-speed">~15–45s (truthsrc) / ~60s (appssv)</span>
+          </div>
+          <h3 class="ring-title">编译、静态质量与架构背压环（每次保存/生成）</h3>
+          <p class="ring-meta">覆盖 <code>U09</code>、<code>U12</code>、<code>U13</code>、<code>U15</code>：秒级拦截分层越权、复杂度膨胀、Proto/Upcaster 破坏与代码异味。</p>
+          <ul class="ring-list">
+            <li data-repo-item="truthsrc"><code>truthsrc</code>：<code>run-ring.sh truthsrc ring1</code>（ESLint 0 warn + <code>check-module-deps</code> + <code>check-excuse-comments</code> + <code>CCN≤20</code> + Proto/Upcaster 自测 + <code>check-regen-parity</code> + Play gen-only）</li>
+            <li data-repo-item="appssv"><code>appssv</code>：<code>run-ring.sh appssv ring1</code>（<code>sbt compile</code> 含 <code>-Xlint</code> &amp; <code>WartRemover</code> 4 硬错 + <code>scripts/check-*.mjs</code> 5 层静态脚本 + <code>audit-coverage-v2</code> 零灰区）</li>
+          </ul>
+          <div class="redline-note">红线：严禁手改 <code>generated-scaffold/</code>；业务仓严禁执行 <code>generate-v2 --overwrite-cloze</code>。</div>
+        </article>
+
+        <article class="ring-card" data-ring="2" style="--rc:var(--r2);">
+          <div class="ring-top">
+            <span class="ring-badge">RING 2</span>
+            <span class="ring-speed">8s 定向 / 25s 单测 / ~5–9m 全量</span>
+          </div>
+          <h3 class="ring-title">黑盒契约与协议 TCK 环（每次提交前）</h3>
+          <p class="ring-meta">覆盖 <code>U10(覆盖/CRAP)</code>、<code>U14(契约/TCK)</code>：防篡改锁定测试 + HTTP/SFTP/MQ/S1 协议 TCK + 对端/API 兼容。</p>
+          <ul class="ring-list">
+            <li data-repo-item="truthsrc"><code>truthsrc</code>：快循环 <code>crap --files</code>（8s）→ <code>crap:unit</code>（25s）→ <code>test:wave9</code>（12s）；提交前 <code>run-ring.sh truthsrc ring2</code>（全量 365/365 CRAP + starter smoke）</li>
+            <li data-repo-item="appssv"><code>appssv</code>：快循环 <code>OuterAdapterWiringTckSpec</code>（3s）；提交前 <code>run-ring.sh appssv ring2</code>（<code>verify-v2</code> + <code>run-tck-v2</code> + <code>mock-externs-v2 --validate-drift</code> + <code>api-contracts-v2</code> + 全量 <code>sbt test</code> 1,033 测）</li>
+          </ul>
+          <div class="redline-note">红线：严禁削弱/跳过/删改锁定测试凑绿；禁止用 <code>testOnly</code> 白名单替代提交前全量验证。</div>
+        </article>
+
+        <article class="ring-card" data-ring="3" style="--rc:var(--r3);">
+          <div class="ring-top">
+            <span class="ring-badge">RING 3</span>
+            <span class="ring-speed">15s–80s (小改动) / ~5m (appssv 全套)</span>
+          </div>
+          <h3 class="ring-title">隔离区防假绿与执行计分卡环（推 PR 前）</h3>
+          <p class="ring-meta">覆盖 <code>U10(变异)</code>、<code>U14(变异/覆盖/盲审)</code>：主动变异测试 + 覆盖率 + 独立盲审反作弊 + 5 KPI 计分卡。</p>
+          <ul class="ring-list">
+            <li data-repo-item="truthsrc"><code>truthsrc</code>：<code>js-mutation-gate.mjs --diff origin/main</code>（两阶段缓存，热索引 0s，Phase 1 ≥80% 跳过慢测）+ <code>test:acceptance-v2</code> + Tier 1 90% 棘轮</li>
+            <li data-repo-item="appssv"><code>appssv</code>：<code>run-ring.sh appssv ring3</code>（<code>sbt coverage</code> HW ≥80% + 领域变异 100% + 手写变异 ≥85% + <code>scorecard-v2 --require-evidence</code> 5 KPI）</li>
+          </ul>
+          <div class="redline-note">红线：大重构拆出新 <code>_internal/</code> 文件时，必配 30ms 级专属单测让 Phase 1 独立击穿 ≥80%。</div>
+        </article>
+
+        <article class="ring-card" data-ring="4" style="--rc:var(--r4);">
+          <div class="ring-top">
+            <span class="ring-badge">RING 4</span>
+            <span class="ring-speed">3m (diff-fuzz/Demo) ~ 12m (真进程/Docker)</span>
+          </div>
+          <h3 class="ring-title">真实运行时、写后读 Demo 与仿真巡检环</h3>
+          <p class="ring-meta">覆盖 <code>U16</code>、<code>U17</code>、<code>U18</code>：真 Play JVM、真容器实库、写后读 Demo 验收、成对差分/900 步状态仿真与发布后模糊巡检。</p>
+          <ul class="ring-list">
+            <li data-repo-item="truthsrc"><code>truthsrc</code>：<code>run-ring.sh truthsrc ring4</code>（<code>e2e-play-smoke --require-sbt</code> + <code>test:diff-fuzz</code> + <code>--scala-exec --scala-strict</code> + <code>test:stateful-trace:strict</code>）</li>
+            <li data-repo-item="appssv"><code>appssv</code>：<code>run-ring.sh appssv ring4</code>（Docker Mongo+PG+SFTP+Play E2E）+ <code>feature-map-v2</code> 写后读 Demo 验收 + <code>post_release_fuzz.yml</code> 定时巡检</li>
+          </ul>
+          <div class="redline-note">红线：动 Play/Authz/CSRF/Guice/持久化/Monarch/<code>init-v2</code> 合并前必跑真进程冒烟；发布后 Fuzz 问题须人类拍板。</div>
+        </article>
+
+        <article class="ring-card" data-ring="5" style="--rc:var(--r5);">
+          <div class="ring-top">
+            <span class="ring-badge">RING 5</span>
+            <span class="ring-speed">On-the-Loop（每次故障/误报后）</span>
+          </div>
+          <h3 class="ring-title">Harness 演进元环（把故障变成永久护栏）</h3>
+          <p class="ring-meta">闭合 <code>U18 → U01..U17</code>：每次下游业务仓、E2E 或发布后 Fuzz 暴露缺陷/误报，都必须反哺升级上游编译器或门禁。</p>
+          <ul class="ring-list">
+            <li data-repo-item="both"><strong>步骤 1</strong>：定位“为什么现有 Ring 0–4 漏掉了它（或误报了它）”。</li>
+            <li data-repo-item="truthsrc"><strong>步骤 2</strong>：修编译器/门禁根因 + 在 <code>test/v2-wave9-regressions.test.mjs</code> 或门禁单测补永久探针（先红后绿）。</li>
+            <li data-repo-item="both"><strong>步骤 3</strong>：跑通 <code>pre-pr</code> 并在下游真实仓（如 <code>appssv-v2</code>）复验关闭闭环。</li>
+          </ul>
+          <div class="redline-note">红线：禁止只在业务仓手工打补丁了事；每类结构性缺陷必须留下永久探针或静态门禁。</div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Section 4: Interactive Scenario Router -->
+    <section id="router">
+      <div class="sec-head">
+        <div>
+          <h2><span class="sec-num">04</span> 交互式实践路由：我处于什么场景 → 现在该跑哪几环？</h2>
+          <p class="sec-desc">点击下方 9 类常见场景（包含<strong>PRD 完备性验收</strong>与<strong>旧系统逆向蒸馏</strong>），自动高亮上方对应反馈环并输出可直接复制的命令序列。</p>
+        </div>
+      </div>
+
+      <div class="router-box">
+        <div class="scenario-tabs" id="scenarioTabs"></div>
+        <div class="router-output">
+          <div class="router-panel">
+            <h4>触发反馈环与排查重点</h4>
+            <div id="routerTitle" style="font-size:17px;font-weight:700;margin-bottom:6px;"></div>
+            <div id="routerSubtitle" style="font-size:13px;color:var(--muted);margin-bottom:10px;"></div>
+            <div class="ring-flow" id="routerFlow"></div>
+            <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px;">
+              <strong>预计耗时：</strong><span id="routerTime" style="color:var(--text);font-family:var(--mono);"></span>
+            </div>
+            <div style="font-size:12.5px;color:#cbd5e1;">
+              <strong>实践要点：</strong>
+              <ul id="routerTips" style="margin:6px 0 0;padding-left:18px;"></ul>
+            </div>
+          </div>
+          <div class="router-panel">
+            <h4>直接可复制执行命令（按先快后慢顺序）</h4>
+            <div id="routerCommands"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 5: Decision Matrix -->
+    <section id="matrix">
+      <div class="sec-head">
+        <div>
+          <h2><span class="sec-num">05</span> 什么条件下跑哪一层反馈环（全场景速查决策表）</h2>
+          <p class="sec-desc">涵盖完备性验证、真源变更、手写隔离区、编译器改动、运行时改动、故障复盘与发版巡检的统一契约。</p>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>触发条件 / 阶段</th>
+              <th>必跑环级（按序）</th>
+              <th>关键完备性 / 门禁工具</th>
+              <th>收口命令</th>
+              <th>典型耗时</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. 需求建模 / PRD 签核前（写代码前）</strong><br /><span style="color:var(--dim)">新需求蒸馏、里程碑需求完备性验收</span></td>
+              <td><code>Ring 0（全四层完备性）</code></td>
+              <td><code>compile-v2</code> → <code>completeness-v2</code>(L1) → <code>back-translate-v2 --prd</code>(L2) → <code>state-matrix-v2</code>(L3) → <code>feature-map-v2</code>(L4) → <code>glossary-v2</code> + <code>review-pack-v2</code></td>
+              <td>人类逐项裁决 ADR 卡与盲译缺口并锁入 <code>truth/</code></td>
+              <td><code>~1m</code>（+ 人工裁决）</td>
+            </tr>
+            <tr>
+              <td><strong>2. Brownfield 旧系统逆向蒸馏</strong><br /><span style="color:var(--dim)">老代码迁移到 co-arising 2.0</span></td>
+              <td><code>Ring 0（U03 闭环）→ Ring 2</code></td>
+              <td><code>compile-v2</code> → <code>completeness-v2</code> → <code>review-pack-v2 --legacy-manifest</code> → 盲译对照旧源码</td>
+              <td><code>closureReady=true</code> 且 <code>MISSING_IN_TRUTH=0</code> 后再进 <code>generate-v2</code></td>
+              <td>每轮 <code>~1–2m</code></td>
+            </tr>
+            <tr>
+              <td><strong>3. 仅改文档 / 注释 / Skill 文案</strong><br /><span style="color:var(--dim)"><code>knowledge_base/</code>、<code>skills/*/SKILL.md</code></span></td>
+              <td><code>Ring 1</code>（改 Skill 加 <code>U11</code>）</td>
+              <td><code>npm run lint</code> + <code>npm run check:contracts</code></td>
+              <td>同左（无需跑全量 CRAP / 变异）</td>
+              <td><code>~25s</code></td>
+            </tr>
+            <tr>
+              <td><strong>4. 改业务真源（<code>appssv-v2/truth/</code>）</strong><br /><span style="color:var(--dim)">YAML 结构、<code>.ears</code> 规则、bindings</span></td>
+              <td><code>Ring 0 → Ring 1 → Ring 2</code></td>
+              <td><code>compile-v2</code> + <code>state-matrix-v2</code> 严格模式 + <code>glossary-v2</code> + <code>generate-v2</code>(无 <code>--overwrite-cloze</code>) + <code>sbt compile</code></td>
+              <td><code>run-ring.sh appssv pre-pr</code></td>
+              <td>内循环 <code>~2m</code><br />收口 <code>~5.5m</code></td>
+            </tr>
+            <tr>
+              <td><strong>5. 改业务手写隔离区（<code>handwritten/</code>）</strong><br /><span style="color:var(--dim)"><code>@cloze</code> 实现、HTTP/SFTP 适配器</span></td>
+              <td><code>Ring 1 → Ring 2 → Ring 3</code></td>
+              <td><code>sbt compile</code>（Wart 硬门）→ 定向 <code>testOnly</code>（3s）→ <code>run-tck-v2</code> → <code>ring3</code>（HW 覆盖率 + 24 变异 + Scorecard）</td>
+              <td><code>run-ring.sh appssv ring3</code></td>
+              <td>内循环 <code>~15s</code><br />收口 <code>~5m</code></td>
+            </tr>
+            <tr>
+              <td><strong>6. 改编译器 / 门禁 / 生成器（<code>metarch-truthsrc</code>）</strong><br /><span style="color:var(--dim)">EARS、分析器、代码生成、拆 <code>_internal/</code></span></td>
+              <td><code>Ring 0 → Ring 1 → Ring 2(快) → Ring 3</code></td>
+              <td><code>lint</code> + <code>check-excuse-comments</code> + <code>check-regen-parity</code> + <code>crap --files/--changed-only</code>(8s) + <code>js-mutation-gate --diff HEAD</code>(15–60s)</td>
+              <td><code>run-ring.sh truthsrc pre-pr</code></td>
+              <td>内循环 <code>~40s</code><br />收口 <code>~10–14m</code></td>
+            </tr>
+            <tr>
+              <td><strong>7. 动 Play / Authz / CSRF / Guice / ReadSide / Monarch / <code>init-v2</code></strong></td>
+              <td><code>Ring 0 → Ring 1 → Ring 2 → Ring 3 → Ring 4</code></td>
+              <td><code>e2e-play-smoke --require-sbt</code> + <code>diff-fuzz-v2 --scala-exec</code> + <code>stateful-trace:strict</code> + <code>run-docker-smoke.sh</code></td>
+              <td><code>run-ring.sh truthsrc pre-pr</code> + <code>ring4</code></td>
+              <td>收口 <code>~18m</code></td>
+            </tr>
+            <tr>
+              <td><strong>8. 新切片验收 / 发版前 / 发版后巡检</strong><br /><span style="color:var(--dim)">端到端写后读验收与线上回归监控</span></td>
+              <td><code>Ring 4（U16, U17, U18）</code></td>
+              <td><code>feature-map-v2</code> Demo 写后读验收（<code>signoff/demo-acceptance.md</code>）+ <code>post_release_fuzz.yml</code> 定时巡检</td>
+              <td>人类验收 Demo 报告；Fuzz 异常生成 <code>needs-human-verdict</code> Issue</td>
+              <td><code>~3–10m</code></td>
+            </tr>
+            <tr>
+              <td><strong>9. 业务仓 / E2E / 线上发现故障或门禁误报</strong></td>
+              <td><code>Ring 5 → 对应 Ring 0–4 → pre-pr</code></td>
+              <td>先写复现探针（红）→ 修根因（绿）→ 探针永久入 <code>v2-wave9-regressions.test.mjs</code> 或门禁单测</td>
+              <td><code>pre-pr</code> + 下游真仓回灌复验</td>
+              <td>视根因而定</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section 6: Redlines & Toolchain -->
+    <section id="redlines">
+      <div class="sec-head">
+        <div>
+          <h2><span class="sec-num">06</span> 不可妥协的工程红线与本地工具链速查</h2>
+          <p class="sec-desc">所有规则在 <code>GEMINI.md</code> 与 <code>six-ring-feedback-loop</code> 技能中强制生效。</p>
+        </div>
+      </div>
+
+      <div class="redline-grid" style="margin-bottom:18px;">
+        <div class="redline-card">
+          <h4>1. Z3 过绿 ≠ 需求完备</h4>
+          <p><code>compile-v2</code> 仅证明内部逻辑自洽；新需求或大改真源必须走四层完备性（<code>completeness-v2</code> / <code>back-translate-v2</code> / <code>state-matrix-v2</code> / <code>feature-map-v2</code>）与 <code>glossary-v2</code>。</p>
+        </div>
+        <div class="redline-card">
+          <h4>2. 严禁手改生成物 &amp; 严禁 <code>--overwrite-cloze</code></h4>
+          <p><code>canonical-v2.json</code> 与 <code>generated-scaffold/</code> 严禁手改；已有实现的业务仓执行 <code>generate-v2</code> 绝不能带 <code>--overwrite-cloze</code>。</p>
+        </div>
+        <div class="redline-card">
+          <h4>3. 严禁削弱锁定测试或用白名单凑绿</h4>
+          <p><code>generated-tests/</code> 受 SHA-256 锁保护；禁止用 <code>testOnly</code> 替代全量 <code>sbt test</code>，禁止靠空断言/借口注释绕过门禁。</p>
+        </div>
+        <div class="redline-card">
+          <h4>4. 零重排宿主 + 30ms 专属单测纪律</h4>
+          <p>拆分大模块到 <code>_internal/</code> 时宿主未改行逐字节不动，并为新 <code>_internal/</code> 配毫秒级专属单测，保证增量 JS 变异 Phase 1 即可快速过线。</p>
+        </div>
+        <div class="redline-card">
+          <h4>5. 对抗评审与发布后 Fuzz 必须人类拍板</h4>
+          <p><code>review-pack-v2</code> 的被质疑 ADR 卡与 <code>post-release-fuzz</code> 产出的 Fix Issue 严禁自动修改真源或自动合并，必须人类裁决后锁入 <code>truth/</code>。</p>
+        </div>
+        <div class="redline-card">
+          <h4>6. 汇报纪律与 macOS CI 隔离工具链</h4>
+          <p>必须引用真实命令与精确数字（如 <code>365/365 PASS</code>、<code>1,033/1,033</code>）；固定 Node 22 + Scala 2.13.14 shim + <code>run-ring.sh</code> 隔离 <code>COARISING_SCALA_CP</code>。</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="plane-title" style="margin-bottom:12px;">
+          <h3>日常高频命令速查（完备性 + 极速内循环 + Pre-PR）</h3>
+          <span class="pill">macOS Ready · Node 22.23.4 · Scala 2.13.14</span>
+        </div>
+        <div class="grid-2" style="gap:14px;">
+          <div>
+            <div style="font-size:12.5px;color:var(--r0);font-family:var(--mono);margin-bottom:6px;"># metarch-truthsrc 极速内循环 → Pre-PR</div>
+            <div class="cmd-block"><button class="copy-btn" data-copy>复制</button><pre># 1) 8 秒单模块 CRAP + 覆盖率 / 25 秒纯单测快速回归
+npm run crap -- --files lib/v2/glossary-gate.mjs
+npm run crap:unit
+
+# 2) 增量 JS 变异（热缓存索引 ~0s）+ 反借口注释 + 重生成一致性
+node tools/js-mutation-gate.mjs --diff HEAD --workers 8
+node tools/check-excuse-comments.mjs
+node tools/check-regen-parity.mjs
+
+# 3) 推送前 1:1 镜像 GitHub CI
+.agents/skills/six-ring-feedback-loop/scripts/run-ring.sh truthsrc pre-pr</pre></div>
+          </div>
+          <div>
+            <div style="font-size:12.5px;color:var(--r1);font-family:var(--mono);margin-bottom:6px;"># appssv-v2 四层完备性 + 安全重生成 + Pre-PR</div>
+            <div class="cmd-block"><button class="copy-btn" data-copy>复制</button><pre># 1) Ring 0 编译 + 四层完备性 + 术语 + 对抗评审一键体检（秒级）
+.agents/skills/six-ring-feedback-loop/scripts/run-ring.sh appssv ring0
+node ../metarch-truthsrc/bin/truthsrc.js completeness-v2 --canonical .truthsrc/canonical-v2.json --format human
+node ../metarch-truthsrc/bin/truthsrc.js state-matrix-v2 --canonical .truthsrc/canonical-v2.json --fail-on-unhandled-reachable --fail-on-missing-fold --format human
+node ../metarch-truthsrc/bin/truthsrc.js glossary-v2 --canonical .truthsrc/canonical-v2.json --format human
+node ../metarch-truthsrc/bin/truthsrc.js review-pack-v2 --canonical .truthsrc/canonical-v2.json --format human
+
+# 2) 推送前 1:1 镜像 appssv-v2 CI（~5m41s）
+.agents/skills/six-ring-feedback-loop/scripts/run-ring.sh appssv pre-pr</pre></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>Co-Arising 2.0 Architecture, 18-Converter Completeness &amp; Six-Ring Feedback Loop Guide</span>
+      <span>Sources: GEMINI.md · uncertainty_converters_blueprint_2026_12.md · surface-registry.mjs · run-ring.sh</span>
+    </footer>
+  </main>
+
+  <script>
+    const RING_META = {
+      0: { label: 'Ring 0 · 规约/Z3/完备性', color: '#38bdf8' },
+      1: { label: 'Ring 1 · 编译/静态/架构', color: '#34d399' },
+      2: { label: 'Ring 2 · 契约/TCK', color: '#a78bfa' },
+      3: { label: 'Ring 3 · 变异/覆盖/计分卡', color: '#fbbf24' },
+      4: { label: 'Ring 4 · 真进程/Demo/仿真', color: '#fb7185' },
+      5: { label: 'Ring 5 · 门禁演进', color: '#f97316' },
+    };
+
+    const SCENARIOS = [
+      {
+        id: 'completeness',
+        tab: '需求建模 / PRD 完备性验收',
+        title: '新需求建模完成或里程碑签核前：四层完备性 + 术语 + 对抗评审',
+        subtitle: '在写任何业务代码前，把“漏译 PRD、死命令/死事件、不可达状态、术语分裂、聚合边界异味”全部拦截在 Ring 0。',
+        rings: [0],
+        time: '全部自动化检查 ~1 分钟（不含人工 ADR 裁决）',
+        tips: [
+          'Z3 绿灯只代表规则内部无矛盾，必须连跑 L1(completeness-v2)、L2(back-translate-v2)、L3(state-matrix-v2)、L4(feature-map-v2)。',
+          'back-translate-v2 --prd 输出的 candidateMissing 逐条确认是真漏译还是有意延期（写进 hotspots/waiveBehavior）。',
+          'review-pack-v2 产出的对抗 ADR 卡由架构师/领域专家拍板，严禁 Agent 自行改边界。',
+        ],
+        commands: [
+          '.agents/skills/six-ring-feedback-loop/scripts/run-ring.sh appssv ring0',
+          'cd appssv-v2 && node ../metarch-truthsrc/bin/truthsrc.js completeness-v2 --canonical .truthsrc/canonical-v2.json --format human',
+          'cd appssv-v2 && node ../metarch-truthsrc/bin/truthsrc.js back-translate-v2 --canonical .truthsrc/canonical-v2.json --prd <path/to/prd.md> --format human',
+          'cd appssv-v2 && node ../metarch-truthsrc/bin/truthsrc.js state-matrix-v2 --canonical .truthsrc/canonical-v2.json --fail-on-unhandled-reachable --fail-on-missing-fold --format human',
+          'cd appssv-v2 && node ../metarch-truthsrc/bin/truthsrc.js feature-map-v2 --canonical .truthsrc/canonical-v2.json --format human && node ../metarch-truthsrc/bin/truthsrc.js glossary-v2 --canonical .truthsrc/canonical-v2.json --format human && node ../metarch-truthsrc/bin/truthsrc.js review-pack-v2 --canonical .truthsrc/canonical-v2.json --format human',
+        ],
+      },
+      {
+        id: 'brownfield',
+        tab: '旧系统逆向蒸馏 (U03)',
+        title: 'Brownfield 遗留代码逆向蒸馏闭环',
+        subtitle: '防止多轮逆向蒸馏中静默丢分支、漏遗留端点/数据表或凭空捏造原系统不存在的不变量。',
+        rings: [0, 2],
+        time: '每轮收敛 ~1–2 分钟',
+        tips: [
+          '传入 --legacy-manifest <legacy.json> 核对遗留端点与表的对齐度（parityPct / closureReady）。',
+          '把 back-translate-v2 的去锚点盲译草稿交给独立盲审 Agent 对照老代码逐分支核对（MISSING_IN_TRUTH / INVENTED_IN_TRUTH / LEGACY_BUG_TO_DROP）。',
+          '在 closureReady=true 且所有遗留差异明确归类前，不推进到 generate-v2。',
+        ],
+        commands: [
+          'node metarch-truthsrc/bin/truthsrc.js compile-v2 --truth-root <truthDir> --out .truthsrc/canonical-v2.json --db .truthsrc/knowledge.sqlite --out-signoff signoff --format human',
+          'node metarch-truthsrc/bin/truthsrc.js review-pack-v2 --canonical .truthsrc/canonical-v2.json --legacy-manifest <legacy-manifest.json> --out-md signoff/review-pack.md --format human',
+          'node metarch-truthsrc/bin/truthsrc.js completeness-v2 --canonical .truthsrc/canonical-v2.json --format human && node metarch-truthsrc/bin/truthsrc.js back-translate-v2 --canonical .truthsrc/canonical-v2.json --out-md signoff/blind-prd-draft.md --format human',
+        ],
+      },
+      {
+        id: 'docs',
+        tab: '只改文档 / Skill',
+        title: '只改文档、注释或 Skill 文案',
+        subtitle: '不涉及编译、代码生成或业务逻辑，只需秒级格式与契约面校验。',
+        rings: [1],
+        time: '~20–30 秒',
+        tips: [
+          '修改 skills/*/SKILL.md 时必跑 npm run check:contracts 校验 11 份技能注册表。',
+          '文档集中放 knowledge_base/，文件名严禁空格（用下划线 _）。',
+        ],
+        commands: [
+          'cd metarch-truthsrc && npm run lint && npm run check:contracts',
+        ],
+      },
+      {
+        id: 'truth',
+        tab: '改业务真源 truth/',
+        title: '修改业务真源（YAML 结构 / .ears 规则 / bindings）',
+        subtitle: '先过 Ring 0（Z3 + 状态矩阵 + 术语门禁），再无损重生成并过 Ring 1–2。',
+        rings: [0, 1, 2],
+        time: '内循环 ~2 分钟 · 收口 ~5.5 分钟',
+        tips: [
+          'generate-v2 严禁携带 --overwrite-cloze，且必带 --package com.goldledger.appssv。',
+          '若修改了持久化事件结构，额外运行 Proto3 + Upcaster 兼容性校验（U15）。',
+          '新增受管文件时同步 governance/coverage-manifest.json 并确保 audit-coverage-v2 100% 零灰区。',
+        ],
+        commands: [
+          '.agents/skills/six-ring-feedback-loop/scripts/run-ring.sh appssv ring0',
+          'cd appssv-v2 && node ../metarch-truthsrc/bin/truthsrc.js state-matrix-v2 --canonical .truthsrc/canonical-v2.json --fail-on-unhandled-reachable --fail-on-missing-fold --format human && node ../metarch-truthsrc/bin/truthsrc.js glossary-v2 --canonical .truthsrc/canonical-v2.json --format human',
+          'cd appssv-v2 && node ../metarch-truthsrc/bin/truthsrc.js generate-v2 --in .truthsrc/canonical-v2.json --target scala-cqrs-play-service-v2 --out . --package com.goldledger.appssv && node ../metarch-truthsrc/bin/truthsrc.js emit-tests-v2 --in .truthsrc/canonical-v2.json --target scala-cqrs-play-service-v2 --out . --package com.goldledger.appssv',
+          '.agents/skills/six-ring-feedback-loop/scripts/run-ring.sh appssv ring1 && .agents/skills/six-ring-feedback-loop/scripts/run-ring.sh appssv ring2',
+        ],
+      },
+      {
+        id: 'cloze',
+        tab: '改手写隔离区 handwritten/',
+        title: '修改业务仓手写隔离区（@cloze 槽位 / 外部适配器）',
+        subtitle: '先用 sbt compile + WartRemover 硬门拦下 var/return/partial，再用定向 TCK 秒级迭代，提交前必跑 Ring 3。',
+        rings: [1, 2, 3],
+        time: '内循环 15–40 秒 · Ring 3 收口 ~5 分钟',
+        tips: [
+          '先跑 3 秒定向 TCK（OuterAdapterWiringTckSpec），不要每次微调都跑全量 sbt test。',
+          '改副作用协议适配器时跑 truthsrc run-tck-v2 校验 S1 协议一致性与故障注入。',
+          'Ring 3 强制校验 HW Scoverage ≥80%、领域变异 100%、手写变异 ≥85% 及 Scorecard 5 KPI。',
+        ],
+        commands: [
+          '.agents/skills/six-ring-feedback-loop/scripts/run-ring.sh appssv ring1',
+          'cd appssv-v2/generated-scaffold && sbt -batch "testOnly com.goldledger.appssv.infrastructure.connectors.OuterAdapterWiringTckSpec"',
+          '.agents/skills/six-ring-feedback-loop/scripts/run-ring.sh appssv ring3',
+        ],
+      },
+      {
+        id: 'compiler',
+        tab: '改编译器 / 门禁 (truthsrc)',
+        title: '修改编译器、分析器、生成器或拆解 _internal/ 深模块',
+        subtitle: '用 8 秒单文件 CRAP + 0 秒热缓存增量变异做高频迭代，改生成器时加跑 Regen Parity。',
+        rings: [0, 1, 2, 3],
+        time: '单次内循环 ~40 秒 · Pre-PR ~10–14 分钟',
+        tips: [
+          '拆 _internal/ 遵守“零重排宿主 + 30ms 专属单测”，新文件 ≤600 行、≤8 导出、0 循环、0 借口注释。',
+          '若改动 lib/v2/targets/scala-play/*，加跑 node tools/check-regen-parity.mjs 验证字节级重生成一致性。',
+          '增量变异不达标时用 --min-diff-kill-rate 0 --all-survivors 15 秒揪出幸存变异体并补强单测。',
+        ],
+        commands: [
+          '.agents/skills/six-ring-feedback-loop/scripts/run-ring.sh truthsrc ring0 && .agents/skills/six-ring-feedback-loop/scripts/run-ring.sh truthsrc ring1',
+          'cd metarch-truthsrc && node tools/check-excuse-comments.mjs && node tools/check-regen-parity.mjs',
+          'cd metarch-truthsrc && npm run crap -- --changed-only && npm run test:wave9',
+          'cd metarch-truthsrc && node tools/js-mutation-gate.mjs --diff HEAD --workers 8',
+        ],
+      },
+      {
+        id: 'runtime',
+        tab: '动 Play / Authz / 持久化 / 发版验收',
+        title: '改动运行时核心（Play/Authz/CSRF/Guice/ReadSide/Monarch）或发版前验收',
+        subtitle: '这类改动必须经真进程 HTTP 冒烟、Docker 实库、写后读 Demo 验收与差分/状态仿真验证。',
+        rings: [0, 1, 2, 3, 4],
+        time: '内循环 ~1 分钟 · Ring 4 收口 ~10–18 分钟',
+        tips: [
+          '先跑 --gen-only（30s），再跑 --require-sbt 起真实 Play JVM 验证真实 HTTP/CSRF/Authz。',
+          '新业务切片验收使用 feature-map-v2 Demo Plan 跑通写后读回显，产出 signoff/demo-acceptance.md。',
+          '发版后通过 post_release_fuzz.yml 定时巡检真实序列，异常自动提 needs-human-verdict Issue。',
+        ],
+        commands: [
+          'cd metarch-truthsrc && node tools/e2e-play-smoke.mjs --gen-only',
+          '.agents/skills/six-ring-feedback-loop/scripts/run-ring.sh truthsrc ring4',
+          '.agents/skills/six-ring-feedback-loop/scripts/run-ring.sh appssv ring4',
+        ],
+      },
+      {
+        id: 'bugfix',
+        tab: '修 Bug / E2E 故障 / 误报 (Ring 5)',
+        title: '业务仓 / 联调 / E2E / Post-Release Fuzz 发现故障或误报（Ring 5 强制）',
+        subtitle: '缺陷绝不靠手工补丁收尾：修根因 + 在 metarch-truthsrc 沉淀永久回归探针或升级门禁。',
+        rings: [5, 1, 2, 3],
+        time: '视根因而定 + Pre-PR 收口',
+        tips: [
+          '先在 test/v2-wave9-regressions.test.mjs 或对应门禁单测写最小复现探针，确认红灯。',
+          '修编译器/门禁根因后确认探针转绿、增量变异 ≥80%，再回到真实业务仓（如 appssv-v2）复验。',
+        ],
+        commands: [
+          'cd metarch-truthsrc && node --test test/v2-wave9-regressions.test.mjs',
+          'cd metarch-truthsrc && node tools/js-mutation-gate.mjs --diff HEAD --workers 8',
+          '.agents/skills/six-ring-feedback-loop/scripts/run-ring.sh truthsrc pre-pr',
+        ],
+      },
+      {
+        id: 'prepr',
+        tab: 'Push / 提 PR 前最终闸门',
+        title: '推送远程分支或提 PR 前（本地 1:1 镜像 GitHub Actions CI）',
+        subtitle: '本地绿灯后再 git push，绝不把远程 CI 当试错环境。',
+        rings: [0, 1, 2, 3],
+        time: 'appssv-v2 ~5m41s · truthsrc ~10–14m',
+        tips: [
+          'run-ring.sh pre-pr 自动使用与 GitHub Actions 1:1 相同的隔离 COARISING_SCALA_CP。',
+          '上游 push 成功后，同步锁定下游 .truthsrc-pin.json 到该已推送的 commit SHA。',
+        ],
+        commands: [
+          '.agents/skills/six-ring-feedback-loop/scripts/run-ring.sh truthsrc pre-pr',
+          '.agents/skills/six-ring-feedback-loop/scripts/run-ring.sh appssv pre-pr',
+        ],
+      },
+    ];
+
+    const tabsEl = document.getElementById('scenarioTabs');
+    const titleEl = document.getElementById('routerTitle');
+    const subEl = document.getElementById('routerSubtitle');
+    const flowEl = document.getElementById('routerFlow');
+    const timeEl = document.getElementById('routerTime');
+    const tipsEl = document.getElementById('routerTips');
+    const cmdsEl = document.getElementById('routerCommands');
+    const ringCards = [...document.querySelectorAll('.ring-card')];
+
+    function attachCopyHandlers(scope) {
+      scope.querySelectorAll('[data-copy]').forEach(btn => {
+        btn.onclick = async () => {
+          const pre = btn.parentElement.querySelector('pre');
+          try {
+            await navigator.clipboard.writeText(pre.textContent);
+            btn.textContent = '已复制 ✓';
+            setTimeout(() => { btn.textContent = '复制'; }, 1400);
+          } catch {
+            btn.textContent = '手动选中';
+            setTimeout(() => { btn.textContent = '复制'; }, 1400);
+          }
+        };
+      });
+    }
+
+    function selectScenario(id) {
+      const sc = SCENARIOS.find(s => s.id === id) || SCENARIOS[0];
+      tabsEl.querySelectorAll('.sc-btn').forEach(b => b.classList.toggle('active', b.dataset.id === sc.id));
+      titleEl.textContent = sc.title;
+      subEl.textContent = sc.subtitle;
+      timeEl.textContent = sc.time;
+
+      flowEl.innerHTML = sc.rings.map((r, idx) => {
+        const meta = RING_META[r];
+        const pill = `<span class="rf-pill" style="background:${meta.color}">${meta.label}</span>`;
+        return idx < sc.rings.length - 1 ? `${pill}<span class="rf-arrow">→</span>` : pill;
+      }).join('');
+
+      tipsEl.innerHTML = sc.tips.map(t => `<li style="margin-bottom:4px;">${t}</li>`).join('');
+      cmdsEl.innerHTML = sc.commands.map(cmd => `
+        <div class="cmd-block">
+          <button class="copy-btn" data-copy>复制</button>
+          <pre>${cmd.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</pre>
+        </div>
+      `).join('');
+      attachCopyHandlers(cmdsEl);
+
+      const activeSet = new Set(sc.rings.map(String));
+      ringCards.forEach(card => {
+        const hit = activeSet.has(card.dataset.ring);
+        card.classList.toggle('highlighted', hit);
+        card.classList.toggle('dimmed', !hit);
+      });
+    }
+
+    SCENARIOS.forEach(sc => {
+      const btn = document.createElement('button');
+      btn.className = 'sc-btn';
+      btn.dataset.id = sc.id;
+      btn.textContent = sc.tab;
+      btn.onclick = () => selectScenario(sc.id);
+      tabsEl.appendChild(btn);
+    });
+
+    // 18-Converter stage filter
+    document.getElementById('uFilter').addEventListener('click', e => {
+      const btn = e.target.closest('.toggle-btn');
+      if (!btn) return;
+      document.querySelectorAll('#uFilter .toggle-btn').forEach(b => b.classList.toggle('active', b === btn));
+      const stage = btn.dataset.stage;
+      document.querySelectorAll('#uTableBody tr').forEach(tr => {
+        tr.style.display = (stage === 'all' || tr.dataset.uStage === stage) ? '' : 'none';
+      });
+    });
+
+    // Repo filter toggle on Ring cards
+    document.getElementById('repoToggle').addEventListener('click', e => {
+      const btn = e.target.closest('.toggle-btn');
+      if (!btn) return;
+      document.querySelectorAll('#repoToggle .toggle-btn').forEach(b => b.classList.toggle('active', b === btn));
+      const mode = btn.dataset.repo;
+      document.querySelectorAll('[data-repo-item]').forEach(li => {
+        const itemRepo = li.dataset.repoItem;
+        li.style.display = (mode === 'both' || itemRepo === 'both' || itemRepo === mode) ? '' : 'none';
+      });
+    });
+
+    attachCopyHandlers(document);
+    selectScenario('completeness');
+  </script>
+</body>
+</html>

@@ -2701,3 +2701,68 @@ describe('Ring 5 regression probe: strict InterfacesHttpSpec spyCoreLines comma 
     assert.match(withoutPdp.content, /override def dispatch\(target: String, payload: Map\[String, Any\]\): Unit = \(\)\n {6}\}\n {4}\)/u);
   });
 });
+
+describe('Ring 5 regression probe: nested VO/Record sub-field truth completeness must not be masked by active parent field', () => {
+  test('compileCanonicalV2 --strict-lineage blocks dead/write-only nested VO sub-fields even when sibling sub-field is active', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ring5-nested-vo-'));
+    try {
+      const sDir = path.join(tmp, 'structures');
+      const bDir = path.join(tmp, 'behaviors');
+      fs.mkdirSync(sDir, { recursive: true });
+      fs.mkdirSync(bDir, { recursive: true });
+      fs.writeFileSync(path.join(sDir, 'domain.struct.yaml'), `
+system: ring5vo
+context: core
+valueObjects:
+  - name: AuditMeta
+    fields:
+      - version: Int = 0
+      - ghostField: String = ""
+aggregates:
+  - name: Doc
+    aliases: [doc, state]
+    stateFields:
+      - meta: AuditMeta
+    commands:
+      - name: Bump
+        parameters: []
+        produces: [Bumped]
+    events:
+      - name: Bumped
+        fields: []
+`, 'utf8');
+      fs.writeFileSync(path.join(bDir, 'bump.ears'), `
+slice Doc.Bump
+rules:
+  [B1] WHILE doc.meta.version >= 0
+       WHEN Bump
+       SHALL emit Bumped
+       post:
+         doc.meta.version' = doc.meta.version + 1
+`, 'utf8');
+      const warnRes = compileCanonicalV2({
+        structuresDir: sDir,
+        specsPath: bDir,
+        checkGaps: false,
+        strictLineage: false,
+      });
+      assert.equal(warnRes.passed, true);
+      assert.deepEqual(warnRes.canonical.lineage.coverage.deadStateFields, []);
+      assert.deepEqual(warnRes.canonical.lineage.coverage.deadNestedStateFields, ['Doc.meta.ghostField']);
+
+      const strictRes = compileCanonicalV2({
+        structuresDir: sDir,
+        specsPath: bDir,
+        checkGaps: false,
+        strictLineage: true,
+      });
+      assert.equal(strictRes.passed, false, 'dead nested VO sub-field must block strict-lineage');
+      assert.ok(
+        strictRes.diagnostics.some(d => d.severity === 'error' && d.code === 'V2_LINEAGE_DEAD_STATE_FIELD' && d.message.includes('Doc.meta.ghostField')),
+        JSON.stringify(strictRes.diagnostics),
+      );
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
