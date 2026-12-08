@@ -4,7 +4,7 @@
     "maxLines": 600,
     "maxExports": 8
   },
-  "grandfatheredCount": 35,
+  "grandfatheredCount": 19,
   "grandfathered": {
     "lib/ears/binder.mjs": {
       "maxLines": 1346,
@@ -30,80 +30,28 @@
       "maxLines": 922,
       "maxExports": 8
     },
-    "lib/v2/back-translation.mjs": {
-      "maxLines": 686,
-      "maxExports": 8
-    },
-    "lib/v2/codegen/onion-scala.mjs": {
-      "maxLines": 646,
-      "maxExports": 8
-    },
     "lib/v2/codegen/onion-ts.mjs": {
       "maxLines": 811,
-      "maxExports": 8
-    },
-    "lib/v2/codegen/scala.mjs": {
-      "maxLines": 747,
       "maxExports": 8
     },
     "lib/v2/codegen/typescript.mjs": {
       "maxLines": 1123,
       "maxExports": 8
     },
-    "lib/v2/compiler.mjs": {
-      "maxLines": 710,
-      "maxExports": 8
-    },
     "lib/v2/completeness.mjs": {
       "maxLines": 1007,
-      "maxExports": 8
-    },
-    "lib/v2/diagrams.mjs": {
-      "maxLines": 992,
-      "maxExports": 8
-    },
-    "lib/v2/effect-tck.mjs": {
-      "maxLines": 622,
-      "maxExports": 8
-    },
-    "lib/v2/event-matrix.mjs": {
-      "maxLines": 772,
-      "maxExports": 8
-    },
-    "lib/v2/feature-map.mjs": {
-      "maxLines": 855,
       "maxExports": 8
     },
     "lib/v2/first-hit-witness.mjs": {
       "maxLines": 794,
       "maxExports": 8
     },
-    "lib/v2/init-v2.mjs": {
-      "maxLines": 771,
-      "maxExports": 8
-    },
     "lib/v2/lineage.mjs": {
       "maxLines": 1328,
       "maxExports": 8
     },
-    "lib/v2/locate-v2.mjs": {
-      "maxLines": 716,
-      "maxExports": 8
-    },
-    "lib/v2/mutation-gate.mjs": {
-      "maxLines": 700,
-      "maxExports": 8
-    },
     "lib/v2/structure-loader.mjs": {
       "maxLines": 2701,
-      "maxExports": 8
-    },
-    "lib/v2/system-lineage.mjs": {
-      "maxLines": 623,
-      "maxExports": 8
-    },
-    "lib/v2/targets/scala-play/block-c-persistence.mjs": {
-      "maxLines": 634,
       "maxExports": 8
     },
     "lib/v2/targets/scala-play/families/service-runtime.mjs": {
@@ -126,24 +74,12 @@
       "maxLines": 1497,
       "maxExports": 8
     },
-    "lib/v2/test-emitter/connector-protocol-tck.mjs": {
-      "maxLines": 645,
-      "maxExports": 8
-    },
     "lib/v2/test-emitter/interfaces-http.mjs": {
       "maxLines": 1327,
       "maxExports": 8
     },
     "lib/v2/test-emitter/witness-materialize.mjs": {
       "maxLines": 854,
-      "maxExports": 8
-    },
-    "lib/v2/verify-gate.mjs": {
-      "maxLines": 775,
-      "maxExports": 10
-    },
-    "lib/v2/view-v2.mjs": {
-      "maxLines": 1092,
       "maxExports": 8
     }
   }

@@ -77,11 +77,12 @@ function resolveLibLayer(relPath) {
 export function resolveV2Sublayer(relPath) {
   if (!relPath.startsWith('lib/v2/')) return null;
   if (relPath === 'lib/v2/cli.mjs' || relPath.startsWith('lib/v2/cli/')) return 'surface';
-  if (V2_FRONTEND_SET.has(relPath) || relPath.startsWith('lib/v2/structure-loader/')) return 'frontend';
+  const v2Match = relPath.match(/^lib\/v2\/([^/]+)\//u);
+  if (V2_FRONTEND_SET.has(relPath) || (v2Match && V2_FRONTEND_SET.has(`lib/v2/${v2Match[1]}.mjs`))) return 'frontend';
   if (relPath.startsWith('lib/v2/codegen/')) return 'codegen';
   if (relPath.startsWith('lib/v2/targets/')) return 'targets';
   if (relPath.startsWith('lib/v2/test-emitter/')) return 'test-emitter';
-  if (V2_PROJECT_SET.has(relPath) || relPath.startsWith('lib/v2/diagrams/') || relPath.startsWith('lib/v2/atlas-viewer/') || relPath.startsWith('lib/v2/state-event-matrix/')) {
+  if (V2_PROJECT_SET.has(relPath) || (v2Match && V2_PROJECT_SET.has(`lib/v2/${v2Match[1]}.mjs`))) {
     return 'project';
   }
   return 'other';
