@@ -17,7 +17,7 @@
 | **6** | **良率** | **OPT-Y3** | `U15` Event-Store Upcaster 语义兼容性转换器 | 扩展 [tools/check-proto-compat.mjs](../../tools/check-proto-compat.mjs) | 持久化事件重命名/字段演进时强制携带历史回放 upcaster 测试夹具，补齐线协议外的语义兼容闭环。 |
 | **7** | **成本** | **OPT-C2** | `#19` 深模块棘轮第二波（高变更热点拆解） | `diagrams.mjs`（991 行）、`scala-domain.mjs`（1,497 行）、`interfaces-http.mjs`（1,327 行）、`readside.mjs`（1,303 行）、`orchestration.mjs`（1,347 行）、`view-v2.mjs`（1,092 行）、`lineage.mjs`（1,328 行） | 沿用“零重排宿主 + `_internal/` + 50ms 专属单测”范式，豁免基线 `35 → ≤20`，单次修改上下文 Token 显著下降。 |
 | **8** | **成本** | **OPT-C3** | `#18` 双轮对抗领域事件互审（`U07`）+ Brownfield 蒸馏闭环（`U03`）产品化 | 独立只读 CLI / workflow + 结构化 ADR 裁决卡模板 | 自动化输出 5–8 张双轮辩论后的 ADR 裁决卡供人类终裁，评审耗时小时级 → 分钟级。 |
-| **9** | **良率** | **OPT-Y4** | `state-matrix-v2` 可选严格门禁开关 | [lib/v2/state-event-matrix.mjs](../../lib/v2/state-event-matrix.mjs)、[lib/v2/cli/_internal/query-commands.mjs](../../lib/v2/cli/_internal/query-commands.mjs) | 保持默认只读 exit 0，新增 `--fail-on-unhandled-reachable` / `--fail-on-missing-fold` 供成熟服务在 CI 升级为硬门禁。 |
+| **9** | **良率** | **OPT-Y4** | `state-matrix-v2` 可选严格门禁开关 | [lib/v2/state-event-matrix.mjs](../../lib/v2/state-event-matrix.mjs)、[lib/v2/cli/_internal/query-commands.mjs](../../lib/v2/cli/_internal/query-commands.mjs) | **DONE** — 保持默认只读 exit 0，新增 `--fail-on-unhandled-reachable` 与 `--fail-on-missing-fold` 及 `evaluateStateMatrixGateV2`（违规时 exit 1 并输出样本目标）；增量变异与单测全绿。 |
 
 ---
 

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import {
   buildStateEventMatrixV2,
   evaluateGuardForStateValue,
+  evaluateStateMatrixGateV2,
   renderStateEventMatrixHumanV2,
   renderStateEventMatrixMarkdownV2,
   writeStateEventMatrixFiles,
@@ -553,6 +554,58 @@ describe('Layer 3 Completeness: State x Event / Command Exhaustion (#13C)', () =
       const binJson = JSON.parse(execFileSync(process.execPath, [BIN, 'state-matrix-v2', '--root', tmp], { encoding: 'utf8' }));
       assert.equal(binJson.schemaVersion, 'co-arising.state-event-matrix/v1');
       assert.equal(binJson.summary.stateMachineCount, 8);
+      assert.equal(binJson.passed, true);
+      assert.equal(binJson.gate.enabled, false);
+
+      // OPT-Y4: opt-in strict CI gate flags
+      const defaultGate = evaluateStateMatrixGateV2(report);
+      assert.deepEqual(defaultGate, { enabled: false, passed: true, failures: [] });
+      assert.deepEqual(
+        evaluateStateMatrixGateV2(null, { failOnUnhandledReachable: true, failOnMissingFold: true }),
+        { enabled: true, passed: true, failures: [] },
+      );
+
+      const cleanGate = evaluateStateMatrixGateV2(
+        { summary: { unhandledReachableCells: 0 }, gaps: [] },
+        { failOnUnhandledReachable: true, failOnMissingFold: true },
+      );
+      assert.deepEqual(cleanGate, { enabled: true, passed: true, failures: [] });
+
+      const unhandledGate = evaluateStateMatrixGateV2(report, { failOnUnhandledReachable: true });
+      assert.equal(unhandledGate.enabled, true);
+      assert.equal(unhandledGate.passed, false);
+      assert.equal(unhandledGate.failures.length, 1);
+      assert.match(unhandledGate.failures[0], /unhandledReachableCells=\d+ \(e\.g\. [A-Za-z]/u);
+      assert.equal(unhandledGate.failures[0].split(', ').length <= 5, true);
+
+      const missingFoldGate = evaluateStateMatrixGateV2(report, { failOnMissingFold: true });
+      assert.equal(missingFoldGate.enabled, true);
+      assert.equal(missingFoldGate.passed, false);
+      assert.equal(missingFoldGate.failures.length, 1);
+      assert.match(missingFoldGate.failures[0], /missingEventFolds=\d+ \(e\.g\. [A-Za-z]/u);
+      assert.equal(missingFoldGate.failures[0].includes('['), false);
+
+      const bothGate = evaluateStateMatrixGateV2(report, { failOnUnhandledReachable: true, failOnMissingFold: true });
+      assert.equal(bothGate.passed, false);
+      assert.equal(bothGate.failures.length, 2);
+
+      const strictCli = stateMatrixV2Cli(['--root', tmp, '--fail-on-unhandled-reachable', '--fail-on-missing-fold']);
+      assert.equal(strictCli.passed, false);
+      assert.equal(strictCli.gate.failures.length, 2);
+
+      let strictExitCode = 0;
+      try {
+        execFileSync(process.execPath, [BIN, 'state-matrix-v2', '--root', tmp, '--fail-on-unhandled-reachable'], { encoding: 'utf8' });
+      } catch (err) {
+        strictExitCode = err.status;
+      }
+      assert.equal(strictExitCode, 1);
+
+      const cleanCanonPath = join(tmp, 'clean-canonical.json');
+      writeFileSync(cleanCanonPath, `${JSON.stringify({ system: 'ok', context: 'core', structures: { aggregates: [] }, behaviors: [], eventFolds: [] })}\n`, 'utf8');
+      const cleanBinOut = JSON.parse(execFileSync(process.execPath, [BIN, 'state-matrix-v2', '--canonical', cleanCanonPath, '--fail-on-unhandled-reachable', '--fail-on-missing-fold'], { encoding: 'utf8' }));
+      assert.equal(cleanBinOut.passed, true);
+      assert.equal(cleanBinOut.gate.enabled, true);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
