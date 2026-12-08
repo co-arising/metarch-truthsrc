@@ -97,6 +97,8 @@ Requires Node >=${MIN_NODE_VERSION}. Start with: truthsrc init-v2 my-service --t
                                                            Layer 3 exhaustive State x Command / Event lifecycle matrix, reachability & trap audit (default read-only exit 0; opt-in strict CI flags)
   truthsrc glossary-v2 (--canonical <file> | --root <dir>) [--glossary <glossary.json>] [--prd <prd.md>] [--strict] [--out-json <file>] [--out-md <file>] [--format human|json]
                                                            U02 ubiquitous-language drift gate across aggregates, commands, events, VOs, ReadModels & PRD (exit 1 on --strict errors)
+  truthsrc review-pack-v2 (--canonical <file> | --root <dir>) [--legacy-manifest <manifest.json>] [--out-json <file>] [--out-md <file>] [--format human|json]
+                                                           U03/U07 read-only adversarial ADR human-verdict card pack & brownfield parity ledger (exit 0)
   truthsrc feature-map-v2 (--canonical <file> | --root <dir>) [--out-json <file>] [--out-md <file>]
                           [--out-screen-spec <file>] [--format human|json]
                                                            read-only Role x Stage Feature Map, cross-story wiring, screen spec & write-then-read demo plan (exit 0)
@@ -370,6 +372,15 @@ switch (cmd) {
       const result = glossaryV2Cli(process.argv.slice(3));
       console.log(result.format === 'human' ? renderGlossaryHumanV2(result) : JSON.stringify(result, null, 2));
       if (result.passed === false) process.exitCode = 1;
+    } catch (error) { die(`[FAIL] ${error.message}`); }
+    break;
+  }
+  case 'review-pack-v2': {
+    try {
+      const { reviewPackV2Cli } = await import('../lib/v2/cli.mjs');
+      const { renderReviewPackHumanV2 } = await import('../lib/v2/review-pack.mjs');
+      const result = reviewPackV2Cli(process.argv.slice(3));
+      console.log(result.format === 'human' ? renderReviewPackHumanV2(result) : JSON.stringify(result, null, 2));
     } catch (error) { die(`[FAIL] ${error.message}`); }
     break;
   }
