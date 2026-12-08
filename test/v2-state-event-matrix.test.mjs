@@ -610,4 +610,139 @@ describe('Layer 3 Completeness: State x Event / Command Exhaustion (#13C)', () =
       rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it('Ring 5: skips immutable-config enum discriminators and treats terminal boolean flags (cleared/timedOut=true) as terminal', () => {
+    const canonical = {
+      system: 'ledger-ops',
+      context: 'quota',
+      canonicalSha256: 'ring5-state-matrix',
+      structures: {
+        aggregates: [
+          {
+            name: 'BatchRelease',
+            stateFields: [
+              {
+                name: 'stageTag',
+                defaultValue: 'pre',
+                waiveLineage: { reason: 'immutable-config' },
+                resolvedType: { kind: 'string', enumValues: ['pre', 'post', 'retry'] },
+              },
+              {
+                name: 'legacyTag',
+                defaultValue: 'v1',
+                waiveLineage: 'immutable-config',
+                resolvedType: { kind: 'string', enumValues: ['v1', 'v2'] },
+              },
+              {
+                name: 'timedOut',
+                defaultValue: false,
+                resolvedType: { kind: 'bool' },
+              },
+            ],
+            commands: [{ name: 'Expire' }],
+            events: [{ name: 'Expired' }],
+          },
+          {
+            name: 'LedgerPool',
+            stateFields: [
+              {
+                name: 'cleared',
+                defaultValue: false,
+                resolvedType: { kind: 'bool' },
+              },
+            ],
+            commands: [{ name: 'Clear' }],
+            events: [{ name: 'Cleared' }],
+          },
+        ],
+      },
+      behaviors: [
+        {
+          layer: 'domain',
+          kind: 'slice',
+          target: 'BatchRelease.Expire',
+          rules: [
+            { id: 'BR_EXP', command: 'Expire', guard: not(mem('r', 'timedOut')), actions: [{ kind: 'emit', modality: 'SHALL', event: 'Expired' }] },
+            { id: 'BR_ALREADY', command: 'Expire', guard: mem('r', 'timedOut'), actions: [{ kind: 'reject', modality: 'SHALL', code: 'ALREADY_EXPIRED' }] },
+          ],
+        },
+        {
+          layer: 'domain',
+          kind: 'slice',
+          target: 'LedgerPool.Clear',
+          rules: [
+            { id: 'LP_CLR', command: 'Clear', guard: not(mem('p', 'cleared')), actions: [{ kind: 'emit', modality: 'SHALL', event: 'Cleared' }] },
+            { id: 'LP_ALREADY', command: 'Clear', guard: mem('p', 'cleared'), actions: [{ kind: 'reject', modality: 'SHALL', code: 'ALREADY_CLEARED' }] },
+          ],
+        },
+      ],
+      eventFolds: [
+        {
+          aggregate: 'BatchRelease',
+          event: 'Expired',
+          assignments: [{ target: { segments: ['state', 'timedOut'], index: null }, value: { kind: 'boolean', value: true } }],
+          sourceRuleIds: ['BR_EXP'],
+        },
+        {
+          aggregate: 'LedgerPool',
+          event: 'Cleared',
+          assignments: [{ target: { segments: ['state', 'cleared'], index: null }, value: { kind: 'boolean', value: true } }],
+          sourceRuleIds: ['LP_CLR'],
+        },
+      ],
+    };
+
+    const report = buildStateEventMatrixV2(canonical);
+    assert.deepEqual(report.machines.map(m => m.id), ['BatchRelease.timedOut', 'LedgerPool.cleared']);
+    assert.equal(report.summary.unreachableStates, 0);
+    assert.equal(report.summary.suspiciousDeadEnds, 0);
+    assert.equal(report.summary.totalNamedGaps, 0);
+    const md = renderStateEventMatrixMarkdownV2(report);
+    assert.match(md, /true --> \[\*\]/u);
+    assert.doesNotMatch(md, /false --> \[\*\]/u);
+
+    // Negative boundary checks: false on a terminal boolean AND non-terminal enum state on a terminal-named field remain suspicious dead-ends
+    const trapReport = buildStateEventMatrixV2({
+      system: 'ledger-ops',
+      context: 'quota',
+      canonicalSha256: 'ring5-trap',
+      structures: {
+        aggregates: [
+          {
+            name: 'StuckPool',
+            stateFields: [{ name: 'cleared', defaultValue: false, resolvedType: { kind: 'bool' } }],
+            commands: [{ name: 'Ping' }],
+            events: [],
+          },
+          {
+            name: 'EnumCleared',
+            stateFields: [{ name: 'cleared', defaultValue: 'pending', resolvedType: { kind: 'string', enumValues: ['pending', 'true'] } }],
+            commands: [{ name: 'Flip' }],
+            events: [{ name: 'Flipped' }],
+          },
+        ],
+      },
+      behaviors: [
+        {
+          layer: 'domain',
+          kind: 'slice',
+          target: 'EnumCleared.Flip',
+          rules: [{ id: 'EC_FLIP', command: 'Flip', guard: eq(mem('e', 'cleared'), str('pending')), actions: [{ kind: 'emit', modality: 'SHALL', event: 'Flipped' }] }],
+        },
+      ],
+      eventFolds: [
+        {
+          aggregate: 'EnumCleared',
+          event: 'Flipped',
+          assignments: [{ target: { segments: ['state', 'cleared'], index: null }, value: str('true') }],
+          sourceRuleIds: ['EC_FLIP'],
+        },
+      ],
+    });
+    assert.deepEqual(trapReport.machines[0].reachability.suspiciousDeadEnds, ['false']);
+    assert.deepEqual(trapReport.machines[1].reachability.suspiciousDeadEnds, ['true']);
+    const trapMd = renderStateEventMatrixMarkdownV2(trapReport);
+    assert.doesNotMatch(trapMd, /false --> \[\*\]/u);
+    assert.doesNotMatch(trapMd, /true --> \[\*\]/u);
+  });
 });
