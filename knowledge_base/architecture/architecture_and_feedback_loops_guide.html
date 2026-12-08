@@ -873,7 +873,7 @@
             </tr>
             <tr data-u-stage="completeness">
               <td><code>U03</code></td>
-              <td><strong>Brownfield 蒸馏闭环</strong>：遗留系统端点与数据表是否全部对齐到真源？</td>
+              <td><strong>Brownfield 蒸馏闭环（直达 Field/Column 级）</strong>：遗留端点/数据表及 <code>table.column</code>、<code>endpoint.param</code>、<code>responseField</code> 是否全部映射到真源或显式退役？</td>
               <td><code>truthsrc review-pack-v2 --legacy-manifest &lt;json&gt;</code></td>
               <td><span class="ring-tag" style="background:var(--r0)">Ring 0</span></td>
               <td><code>~0.08s</code></td>

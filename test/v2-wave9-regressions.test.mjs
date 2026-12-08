@@ -2766,3 +2766,32 @@ rules:
     }
   });
 });
+
+describe('Ring 5 regression probe: U03 brownfield closure enforces table.column & endpoint.param parity', () => {
+  test('buildReviewPackV2 blocks closureReady and raises high ADR card when a mapped legacy table misses a column', async () => {
+    const { buildReviewPackV2 } = await import('../lib/v2/review-pack.mjs');
+    const pack = buildReviewPackV2(
+      {
+        system: 'legacy-check',
+        context: 'core',
+        structures: {
+          aggregates: [{ name: 'SalaryPlan', stateFields: [{ name: 'amount', resolvedType: { kind: 'int' } }], commands: [], events: [] }],
+          ports: [{ name: 'PlanPort', operations: [{ name: 'save', parameters: [{ name: 'amount' }] }] }],
+        },
+        behaviors: [],
+        eventFolds: [],
+      },
+      {
+        legacyManifest: {
+          endpoints: ['PlanPort.save'],
+          tables: ['salary_plan'],
+          tableColumns: { salary_plan: ['amount', 'promo_code'] },
+        },
+      },
+    );
+    assert.equal(pack.brownfieldClosure.mappedTableCount, 1);
+    assert.deepEqual(pack.brownfieldClosure.unmappedColumns, ['salary_plan.promo_code']);
+    assert.equal(pack.brownfieldClosure.closureReady, false);
+    assert.ok(pack.adrCards.some(c => c.category === 'brownfield-field-distill-gap' && c.severity === 'high'));
+  });
+});

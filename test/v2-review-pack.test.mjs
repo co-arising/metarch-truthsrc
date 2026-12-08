@@ -216,6 +216,12 @@ describe('U03/U07 Adversarial Review Pack & Brownfield Closure CLI (OPT-C3)', ()
     const closedMd = renderReviewPackMarkdownV2(closed);
     assert.match(closedMd, /Endpoints mapped: 1\/1 \(unmapped: none\)/u);
     assert.match(closedMd, /Tables mapped: 1\/1 \(unmapped: none\)/u);
+    assert.doesNotMatch(closedMd, /Table columns mapped/u);
+    assert.doesNotMatch(closedMd, /Endpoint params mapped/u);
+    assert.doesNotMatch(closedMd, /Response fields mapped/u);
+    assert.doesNotMatch(closedMd, /Invalid fieldAliases/u);
+    assert.doesNotMatch(closedMd, /Retired Legacy Item/u);
+    assert.doesNotMatch(renderReviewPackHumanV2(closed), /cols=/u);
     const medLc = closed.adrCards.find(c => c.category === 'lifecycle-asymmetry-or-gap');
     assert.equal(medLc.severity, 'medium');
     assert.equal(medLc.strictDddCritique.includes('unhandled reachable'), false);
@@ -268,5 +274,152 @@ describe('U03/U07 Adversarial Review Pack & Brownfield Closure CLI (OPT-C3)', ()
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
+  });
+
+  it('U03 field-level closure audits table.column (including nested VO leaves), endpoint.param, responseField, verified fieldAliases, and retiredFields', () => {
+    const canonical = {
+      system: 'salary-migration',
+      context: 'plan',
+      canonicalSha256: 'sha-u03-fields',
+      structures: {
+        valueObjects: [
+          { name: 'AuditMeta', fields: [{ name: 'lastReason', resolvedType: { kind: 'string' } }] },
+          { name: 'ConfigureAck', fields: [{ name: 'accepted', resolvedType: { kind: 'bool' } }, { name: 'today', resolvedType: { kind: 'string' } }] },
+        ],
+        aggregates: [{
+          name: 'SalaryPlan',
+          stateFields: [
+            { name: 'executionDay', resolvedType: { kind: 'int' } },
+            { name: 'salaryCardToken', resolvedType: { kind: 'string' } },
+            { name: 'meta', resolvedType: { kind: 'record', typeName: 'AuditMeta', fields: { lastReason: { kind: 'string' } } } },
+          ],
+          commands: [],
+          events: [{ name: 'PlanConfigured', fields: [{ name: 'channelSource', resolvedType: { kind: 'string' } }] }],
+        }],
+        readModels: [{
+          name: 'plan-detail-view',
+          sourceAggregate: 'SalaryPlan',
+          fields: [{ name: 'planSummary', resolvedType: { kind: 'string' } }],
+        }],
+        materializedViews: [{ name: 'mv_salary_plan', columns: ['mv_col_only', { name: 'mv_obj_col' }] }],
+        ports: [{
+          name: 'PlanPortal',
+          operations: [
+            {
+              name: 'configure',
+              http: { method: 'POST', path: '/api/v1/plan/configure' },
+              parameters: [
+                { name: 'executionDay', resolvedType: { kind: 'int' } },
+                { name: 'cardToken', resolvedType: { kind: 'string' } },
+              ],
+              returns: 'ConfigureAck',
+              returnsResolvedType: {
+                kind: 'record',
+                typeName: 'ConfigureAck',
+                fields: { accepted: { kind: 'bool' }, today: { kind: 'string' } },
+              },
+            },
+            {
+              name: 'getDetail',
+              http: { method: 'GET', path: '/api/v1/plan/detail' },
+              parameters: [{ name: 'planId', resolvedType: { kind: 'string' } }],
+              returns: 'plan-detail-view',
+            },
+          ],
+        }],
+      },
+      behaviors: [],
+      eventFolds: [],
+    };
+
+    // 1. Open gaps: unmapped column, unmapped param, unmapped responseField, invalid alias, blank retired reason
+    const gappedLegacy = {
+      endpoints: [
+        { path: '/api/v1/plan/configure', params: ['execution_day', 'legacy_card', 'ghost_param'], responseFields: ['accepted', 'ghost_resp'] },
+        { name: 'PlanPortal.getDetail', params: ['plan_id'], responseFields: ['plan_summary'] },
+      ],
+      tables: [
+        { name: 'salary_plan', columns: ['execution_day', 'salary_card', 'last_reason', 'channel_source', 'mv_col_only', 'mv_obj_col', 'row_version', 'blank_retired', 'promo_code', 'bad_alias_col'] },
+      ],
+      fieldAliases: {
+        'salary_plan.salary_card': 'SalaryPlan.salaryCardToken',
+        '/api/v1/plan/configure.legacy_card': 'PlanPortal.configure.cardToken',
+        'salary_plan.bad_alias_col': 'SalaryPlan.nonExistentField',
+      },
+      retiredFields: {
+        'salary_plan.row_version': 'replaced by Akka event sequenceNr',
+        'salary_plan.blank_retired': '   ',
+      },
+    };
+
+    const gappedPack = buildReviewPackV2(canonical, { legacyManifest: gappedLegacy });
+    const bc = gappedPack.brownfieldClosure;
+    assert.equal(bc.legacyEndpointCount, 2);
+    assert.equal(bc.mappedEndpointCount, 2);
+    assert.equal(bc.legacyTableCount, 1);
+    assert.equal(bc.mappedTableCount, 1);
+    assert.equal(bc.legacyColumnCount, 10);
+    assert.equal(bc.mappedColumnCount, 6);
+    assert.equal(bc.retiredColumnCount, 1);
+    assert.deepEqual(bc.unmappedColumns, ['salary_plan.blank_retired', 'salary_plan.promo_code', 'salary_plan.bad_alias_col']);
+    assert.equal(bc.legacyEndpointParamCount, 4);
+    assert.equal(bc.mappedEndpointParamCount, 3);
+    assert.deepEqual(bc.unmappedEndpointParams, ['/api/v1/plan/configure.ghost_param']);
+    assert.equal(bc.legacyResponseFieldCount, 3);
+    assert.equal(bc.mappedResponseFieldCount, 2);
+    assert.deepEqual(bc.unmappedResponseFields, ['/api/v1/plan/configure.ghost_resp']);
+    assert.deepEqual(bc.invalidAliases, [{ legacy: 'salary_plan.bad_alias_col', target: 'SalaryPlan.nonExistentField' }]);
+    assert.deepEqual(bc.retiredEntries, [{ target: 'salary_plan.row_version', kind: 'table-column', reason: 'replaced by Akka event sequenceNr' }]);
+    assert.equal(bc.closureReady, false);
+    assert.equal(bc.parityPct, 75);
+
+    const fieldCard = gappedPack.adrCards.find(c => c.category === 'brownfield-field-distill-gap');
+    assert.ok(fieldCard, 'expected brownfield-field-distill-gap ADR card');
+    assert.equal(fieldCard.severity, 'high');
+    assert.match(fieldCard.strictDddCritique, /3 unmapped legacy table column/u);
+    assert.match(fieldCard.strictDddCritique, /1 unmapped legacy endpoint param/u);
+    assert.match(fieldCard.strictDddCritique, /1 unmapped legacy response field/u);
+    assert.match(fieldCard.strictDddCritique, /1 invalid fieldAlias/u);
+
+    const md = renderReviewPackMarkdownV2(gappedPack);
+    assert.match(md, /Table columns mapped\/retired: 6\+1\/10 \(unmapped: salary_plan\.blank_retired, salary_plan\.promo_code, salary_plan\.bad_alias_col\)/u);
+    assert.match(md, /Endpoint params mapped\/retired: 3\+0\/4 \(unmapped: \/api\/v1\/plan\/configure\.ghost_param\)/u);
+    assert.match(md, /Response fields mapped\/retired: 2\+0\/3 \(unmapped: \/api\/v1\/plan\/configure\.ghost_resp\)/u);
+    assert.match(md, /Invalid fieldAliases: salary_plan\.bad_alias_col -> SalaryPlan\.nonExistentField/u);
+    assert.match(md, /\| `salary_plan\.row_version` \| `table-column` \| replaced by Akka event sequenceNr \|/u);
+    const human = renderReviewPackHumanV2(gappedPack);
+    assert.match(human, /cols=6\+1\/10 params=3\+0\/4 resp=2\+0\/3/u);
+
+    // 2. Closed 100% via flat tableColumns / endpointParams / endpointResponseFields + retiredFields
+    const closedLegacy = {
+      endpoints: ['/api/v1/plan/configure'],
+      tables: ['salary_plan'],
+      tableColumns: { salary_plan: ['execution_day', 'last_reason', 'old_flag'] },
+      endpointParams: { '/api/v1/plan/configure': ['execution_day', 'deprecated_hdr'] },
+      endpointResponseFields: { '/api/v1/plan/configure': ['accepted', 'today'] },
+      retiredFields: {
+        'salary_plan.old_flag': 'obsolete soft-lock flag',
+        '/api/v1/plan/configure.deprecated_hdr': 'removed in v2 API',
+      },
+    };
+    const closedPack = buildReviewPackV2(canonical, { legacyManifest: closedLegacy });
+    assert.equal(closedPack.brownfieldClosure.closureReady, true);
+    assert.equal(closedPack.brownfieldClosure.parityPct, 100);
+    assert.equal(closedPack.adrCards.some(c => c.category === 'brownfield-field-distill-gap'), false);
+    const closedMd = renderReviewPackMarkdownV2(closedPack);
+    assert.match(closedMd, /Table columns mapped\/retired: 2\+1\/3 \(unmapped: none\)/u);
+    assert.match(closedMd, /Endpoint params mapped\/retired: 1\+1\/2 \(unmapped: none\)/u);
+    assert.match(closedMd, /Response fields mapped\/retired: 2\+0\/2 \(unmapped: none\)/u);
+    assert.doesNotMatch(closedMd, /Invalid fieldAliases/u);
+
+    // 3. Individual field-kind triggers for human renderer & scoped fallback when endpoint is unmapped
+    const paramOnly = buildReviewPackV2(canonical, {
+      legacyManifest: { endpointParams: { '/api/v1/unknown': ['execution_day', 'missing_p'] } },
+    });
+    assert.match(renderReviewPackHumanV2(paramOnly), /cols=0\+0\/0 params=1\+0\/2 resp=0\+0\/0/u);
+    const respOnly = buildReviewPackV2(canonical, {
+      legacyManifest: { endpointResponseFields: { '/api/v1/unknown': ['accepted', 'missing_r'] } },
+    });
+    assert.match(renderReviewPackHumanV2(respOnly), /cols=0\+0\/0 params=0\+0\/0 resp=1\+0\/2/u);
   });
 });
