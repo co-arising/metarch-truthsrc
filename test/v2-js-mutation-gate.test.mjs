@@ -12,6 +12,7 @@ import {
   loadKnownTestDurations,
   mergeCoverageIndices,
   partitionTestsByTier,
+  spawnManagedAsync,
 } from '../tools/js-mutation-index.mjs';
 import {
   evaluateMutationGate,
@@ -522,6 +523,45 @@ test('OPT-T1: two-phase execution skips deferred deep tests on fast-path pass an
     assert.equal(escalatedPass.escalated, true);
     assert.equal(escalatedPass.gate.passed, true);
     assert.equal(escalatedPass.summary.overall.killRatePct, 100);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('Ring 5: spawnManagedAsync kills entire child process group (including grandchildren) on timeout', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'truthsrc-js-mut-pgid-'));
+  const pidFile = path.join(tmpDir, 'grandchild.pid');
+  try {
+    const parentScript = path.join(tmpDir, 'parent.mjs');
+    fs.writeFileSync(
+      parentScript,
+      [
+        'import { spawn } from "node:child_process";',
+        'import fs from "node:fs";',
+        `const gc = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });`,
+        `fs.writeFileSync(${JSON.stringify(pidFile)}, String(gc.pid), "utf8");`,
+        'setInterval(() => {}, 1000);',
+      ].join('\n'),
+      'utf8',
+    );
+    const res = await spawnManagedAsync(process.execPath, [parentScript], {
+      cwd: tmpDir,
+      env: process.env,
+      timeoutMs: 600,
+    });
+    assert.equal(res.timedOut, true);
+    assert.equal(fs.existsSync(pidFile), true, 'grandchild must have spawned before timeout');
+    const gcPid = Number(fs.readFileSync(pidFile, 'utf8').trim());
+    assert.ok(Number.isInteger(gcPid) && gcPid > 0);
+    // Allow OS a brief moment to reap SIGKILL'd process group
+    await new Promise((r) => setTimeout(r, 150));
+    let alive = true;
+    try {
+      process.kill(gcPid, 0);
+    } catch (err) {
+      if (err.code === 'ESRCH') alive = false;
+    }
+    assert.equal(alive, false, `grandchild PID ${gcPid} must not survive parent timeout`);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

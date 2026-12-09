@@ -56,18 +56,73 @@ function cleanTestEnv(baseEnv = process.env) {
   return env;
 }
 
-function spawnAsync(cmd, args, { cwd, env, timeoutMs }) {
+const ACTIVE_CHILD_PIDS = new Set();
+let cleanupHooksInstalled = false;
+
+export function killProcessGroup(pid, signal = 'SIGKILL') {
+  if (!Number.isInteger(pid) || pid <= 0) return;
+  if (process.platform !== 'win32') {
+    try {
+      process.kill(-pid, signal);
+      return;
+    } catch {
+      // Fallback to direct pid kill if process group already exited.
+    }
+  }
+  try {
+    process.kill(pid, signal);
+  } catch {
+    // Already exited.
+  }
+}
+
+function killAllActiveChildren() {
+  for (const pid of [...ACTIVE_CHILD_PIDS]) {
+    killProcessGroup(pid, 'SIGKILL');
+    ACTIVE_CHILD_PIDS.delete(pid);
+  }
+}
+
+function ensureChildCleanupHooks() {
+  if (cleanupHooksInstalled) return;
+  cleanupHooksInstalled = true;
+  process.on('exit', killAllActiveChildren);
+  for (const [sig, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) {
+    process.on(sig, () => {
+      killAllActiveChildren();
+      process.exit(code);
+    });
+  }
+}
+
+export function spawnManagedAsync(cmd, args, { cwd, env, timeoutMs }) {
+  ensureChildCleanupHooks();
   return new Promise((resolvePromise) => {
     const startedAt = Date.now();
-    const child = spawn(cmd, args, { cwd, env: cleanTestEnv(env), stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(cmd, args, {
+      cwd,
+      env: cleanTestEnv(env),
+      stdio: ['ignore', 'pipe', 'pipe'],
+      detached: process.platform !== 'win32',
+    });
+    const pid = child.pid;
+    if (pid) ACTIVE_CHILD_PIDS.add(pid);
     const stdoutChunks = [];
     const stderrChunks = [];
     let timedOut = false;
 
+    const cleanup = () => {
+      if (timer) clearTimeout(timer);
+      if (pid) {
+        killProcessGroup(pid, 'SIGKILL');
+        ACTIVE_CHILD_PIDS.delete(pid);
+      }
+    };
+
     const timer = timeoutMs > 0
       ? setTimeout(() => {
           timedOut = true;
-          child.kill('SIGKILL');
+          if (pid) killProcessGroup(pid, 'SIGKILL');
         }, timeoutMs)
       : null;
 
@@ -75,7 +130,7 @@ function spawnAsync(cmd, args, { cwd, env, timeoutMs }) {
     child.stderr.on('data', (chunk) => stderrChunks.push(chunk));
 
     child.on('error', (err) => {
-      if (timer) clearTimeout(timer);
+      cleanup();
       resolvePromise({
         code: -1,
         timedOut,
@@ -86,7 +141,7 @@ function spawnAsync(cmd, args, { cwd, env, timeoutMs }) {
     });
 
     child.on('close', (code) => {
-      if (timer) clearTimeout(timer);
+      cleanup();
       resolvePromise({
         code: code ?? -1,
         timedOut,
@@ -379,7 +434,7 @@ async function measureOneTestCoverage({ rootDir, testFile, neededTargets }) {
     ...includeFlags,
     testFile,
   ];
-  const res = await spawnAsync(process.execPath, args, {
+  const res = await spawnManagedAsync(process.execPath, args, {
     cwd: rootDir,
     env: process.env,
     timeoutMs: 180_000,

@@ -15,7 +15,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DEFAULT_TIER1_FILES, extractMutantsFromSource } from './js-mutation-ast.mjs';
 import {
@@ -27,6 +27,7 @@ import {
   mergeCoverageIndices,
   parseLcovLineHits,
   partitionTestsByTier,
+  spawnManagedAsync,
 } from './js-mutation-index.mjs';
 
 export { discoverTestFiles, filterRelevantTestFiles, parseLcovLineHits };
@@ -99,54 +100,6 @@ export async function buildCoverageIndex({ rootDir, targetFiles, testFiles, work
     workers,
     useCache,
     quiet,
-  });
-}
-
-function cleanTestEnv(baseEnv = process.env) {
-  const env = { ...baseEnv };
-  delete env.NODE_TEST_CONTEXT;
-  return env;
-}
-
-function spawnAsync(cmd, args, { cwd, env, timeoutMs }) {
-  return new Promise((resolvePromise) => {
-    const startedAt = Date.now();
-    const child = spawn(cmd, args, { cwd, env: cleanTestEnv(env), stdio: ['ignore', 'pipe', 'pipe'] });
-    const stdoutChunks = [];
-    const stderrChunks = [];
-    let timedOut = false;
-
-    const timer = timeoutMs > 0
-      ? setTimeout(() => {
-          timedOut = true;
-          child.kill('SIGKILL');
-        }, timeoutMs)
-      : null;
-
-    child.stdout.on('data', (chunk) => stdoutChunks.push(chunk));
-    child.stderr.on('data', (chunk) => stderrChunks.push(chunk));
-
-    child.on('error', (err) => {
-      if (timer) clearTimeout(timer);
-      resolvePromise({
-        code: -1,
-        timedOut,
-        durationMs: Date.now() - startedAt,
-        stdout: Buffer.concat(stdoutChunks).toString('utf8'),
-        stderr: `${Buffer.concat(stderrChunks).toString('utf8')}\n${err.message}`,
-      });
-    });
-
-    child.on('close', (code) => {
-      if (timer) clearTimeout(timer);
-      resolvePromise({
-        code: code ?? -1,
-        timedOut,
-        durationMs: Date.now() - startedAt,
-        stdout: Buffer.concat(stdoutChunks).toString('utf8'),
-        stderr: Buffer.concat(stderrChunks).toString('utf8'),
-      });
-    });
   });
 }
 
@@ -325,7 +278,7 @@ export async function runSingleMutant({
       ...chunk.files,
     ];
     const timeoutMs = Math.max(12_000, Math.ceil(chunk.baselineMs * 4 + 5_000));
-    const res = await spawnAsync(process.execPath, args, { cwd: rootDir, env, timeoutMs });
+    const res = await spawnManagedAsync(process.execPath, args, { cwd: rootDir, env, timeoutMs });
     totalDurationMs += res.durationMs;
     ranTests.push(...chunk.files);
 
