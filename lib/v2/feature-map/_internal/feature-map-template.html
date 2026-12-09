@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{FEATURE_MAP_TITLE}}</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #111c33; --card: #16223d; --card-hover: #1d2d52;
+    --border: #263659; --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8;
+    --human: #f59e0b; --human-bg: rgba(245,158,11,.14);
+    --system: #38bdf8; --system-bg: rgba(56,189,248,.14);
+    --notify: #c084fc; --notify-bg: rgba(192,132,252,.14);
+    --ok: #34d399; --ok-bg: rgba(52,211,153,.14); --warn: #fbbf24; --err: #f87171;
+  }
+  [data-theme="light"] {
+    --bg: #f8fafc; --panel: #ffffff; --card: #ffffff; --card-hover: #f1f5f9;
+    --border: #cbd5e1; --text: #0f172a; --muted: #475569; --accent: #0284c7;
+    --human: #d97706; --human-bg: rgba(217,119,6,.10);
+    --system: #0284c7; --system-bg: rgba(2,132,199,.10);
+    --notify: #9333ea; --notify-bg: rgba(147,51,234,.10);
+    --ok: #059669; --ok-bg: rgba(5,150,105,.10); --warn: #b45309; --err: #dc2626;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  header {
+    position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 14px 22px; background: var(--panel); border-bottom: 1px solid var(--border);
+  }
+  .brand { display: flex; flex-direction: column; gap: 2px; }
+  .brand h1 { margin: 0; font-size: 17px; letter-spacing: .2px; }
+  .brand small { color: var(--muted); font-size: 12px; }
+  button {
+    background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 8px;
+    padding: 7px 12px; font-size: 13px; cursor: pointer;
+  }
+  button.active { border-color: var(--accent); color: var(--accent); background: var(--system-bg); }
+  .kpi-bar { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 22px; border-bottom: 1px solid var(--border); background: var(--panel); }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; min-width: 118px; }
+  .kpi .v { font-size: 19px; font-weight: 700; }
+  .kpi .k { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .kpi.human .v { color: var(--human); }
+  .kpi.system .v { color: var(--system); }
+  .kpi.notify .v { color: var(--notify); }
+  .layout { display: grid; grid-template-columns: 1fr 410px; min-height: calc(100vh - 140px); }
+  @media (max-width: 1180px) { .layout { grid-template-columns: 1fr; } }
+  main { padding: 18px 22px; overflow-x: auto; }
+  aside { border-left: 1px solid var(--border); background: var(--panel); padding: 18px; overflow-y: auto; max-height: calc(100vh - 110px); position: sticky; top: 64px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .matrix-wrap { position: relative; overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+  table.matrix, table.plan { border-collapse: collapse; width: 100%; }
+  table.matrix { min-width: 820px; }
+  table.matrix th, table.matrix td, table.plan th, table.plan td { border: 1px solid var(--border); padding: 10px; vertical-align: top; font-size: 12.5px; }
+  table.matrix thead th, table.plan thead th { background: var(--card); font-size: 13px; text-align: left; }
+  table.matrix tbody th { background: var(--card); width: 118px; font-size: 13px; text-align: left; }
+  .stage-sub { display: block; font-size: 11px; font-weight: 400; color: var(--muted); margin-top: 3px; }
+  .empty-cell { color: var(--muted); text-align: center; font-size: 18px; opacity: .45; padding: 18px 0; }
+  .story-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 9px 10px;
+    transition: .15s border-color; cursor: pointer;
+  }
+  .story-card:hover { border-color: var(--accent); background: var(--card-hover); }
+  .story-card.hl-from { border-color: var(--human); box-shadow: 0 0 0 2px var(--human-bg); }
+  .story-card.hl-to { border-color: var(--system); box-shadow: 0 0 0 2px var(--system-bg); }
+  .cell-flow { text-align: center; font-size: 11px; color: var(--muted); padding: 3px 0; user-select: none; }
+  .cell-flow.human { color: var(--human); font-weight: 600; }
+  .cell-flow.system { color: var(--system); font-weight: 600; }
+  .cell-flow.notification { color: var(--notify); font-weight: 600; }
+  .step-num {
+    display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px;
+    border-radius: 999px; font-size: 10.5px; font-weight: 700; margin-right: 5px;
+    background: var(--system-bg); color: var(--accent); flex-shrink: 0;
+  }
+  .story-title { font-weight: 650; font-size: 13px; display: flex; justify-content: space-between; gap: 6px; align-items: center; }
+  .story-title-left { display: flex; align-items: center; min-width: 0; }
+  .story-goal { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .chip { font-size: 10.5px; padding: 2px 6px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+  .chip.feat { border-color: rgba(245,158,11,.5); color: var(--human); background: var(--human-bg); }
+  .chip.ev { border-color: rgba(56,189,248,.45); color: var(--system); }
+  .chip.rm { border-color: rgba(52,211,153,.45); color: var(--ok); }
+  .edge-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 12px; align-items: center; }
+  .edge-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; }
+  .edge-card {
+    background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--border);
+    border-radius: 10px; padding: 11px 12px; cursor: pointer; transition: .15s;
+  }
+  .edge-card:hover, .edge-card.selected { border-color: var(--accent); background: var(--card-hover); }
+  .edge-card.human { border-left-color: var(--human); }
+  .edge-card.system { border-left-color: var(--system); }
+  .edge-card.notification { border-left-color: var(--notify); }
+  .badge { font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; display: inline-block; }
+  .badge.human { background: var(--human-bg); color: var(--human); }
+  .badge.system { background: var(--system-bg); color: var(--system); }
+  .badge.notification { background: var(--notify-bg); color: var(--notify); }
+  .badge.feat, .badge.runnable { background: var(--ok-bg); color: var(--ok); }
+  .badge.unconf, .badge.blocked { background: rgba(251,191,36,.15); color: var(--warn); }
+  .edge-route { font-weight: 650; font-size: 13px; margin: 6px 0 4px; word-break: break-word; }
+  .edge-sub { font-size: 12px; color: var(--muted); }
+  .svg-box { border: 1px solid var(--border); border-radius: 12px; background: var(--panel); overflow: auto; padding: 12px; }
+  .drawer-title { font-size: 15px; font-weight: 700; margin: 0 0 10px; }
+  .chain-step { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); margin-bottom: 10px; }
+  .chain-step .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); margin-bottom: 4px; }
+  .chain-step .val { font-size: 13px; word-break: break-word; }
+  .chain-arrow { text-align: center; color: var(--muted); font-size: 12px; margin: -6px 0 4px; }
+  .diag-item { border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; background: var(--card); margin-bottom: 8px; font-size: 12.5px; }
+  .diag-item.warning { border-left: 4px solid var(--warn); }
+  .diag-item.info { border-left: 4px solid var(--accent); }
+  .diag-item.filtered { border-left: 4px solid var(--muted); }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; background: rgba(148,163,184,.14); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; overflow: auto; font-size: 12px; max-height: 68vh; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>{{FEATURE_MAP_TITLE}}</h1>
+    <small id="subtitle"></small>
+  </div>
+  <div>
+    <button id="themeBtn" type="button">Light / Dark</button>
+  </div>
+</header>
+
+<section class="kpi-bar" id="kpiBar"></section>
+
+<div class="layout">
+  <main>
+    <div class="tabs" id="viewTabs">
+      <button data-tab="matrix" class="active">1. Role × Stage Blueprint &amp; Relays</button>
+      <button data-tab="graph">2. Interactive Relay Graph (SVG)</button>
+      <button data-tab="demo">3. Write-Then-Read Demo Plan</button>
+      <button data-tab="diagnostics">4. Diagnostics &amp; Filtered Noise</button>
+      <button data-tab="json">5. Canonical Feature Map JSON</button>
+    </div>
+
+    <div id="tab-matrix">
+      <div class="matrix-wrap"><table class="matrix" id="matrixTable"></table></div>
+      <div class="edge-filters" id="edgeFilters"></div>
+      <div class="edge-list" id="edgeList"></div>
+    </div>
+
+    <div id="tab-graph" style="display:none">
+      <div class="edge-filters" id="graphLegend"></div>
+      <div class="svg-box" id="svgContainer"></div>
+    </div>
+
+    <div id="tab-demo" style="display:none">
+      <div class="matrix-wrap"><table class="plan" id="demoTable"></table></div>
+    </div>
+
+    <div id="tab-diagnostics" style="display:none">
+      <div id="diagContent"></div>
+    </div>
+
+    <div id="tab-json" style="display:none">
+      <pre id="jsonPreview"></pre>
+    </div>
+  </main>
+
+  <aside>
+    <h2 class="drawer-title">Lineage &amp; Inspector</h2>
+    <div id="drawer"></div>
+  </aside>
+</div>
+
+<script id="feature-map-data" type="application/json">{{FEATURE_MAP_JSON}}</script>
+<script>
+const FM = JSON.parse(document.getElementById('feature-map-data').textContent);
+let currentTab = 'matrix';
+let edgeFilter = 'all';
+let selectedEdgeId = FM.edges && FM.edges.length > 0 ? FM.edges[0].id : null;
+
+const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+function initControls() {
+  document.getElementById('themeBtn').onclick = () => {
+    const cur = document.documentElement.getAttribute('data-theme');
+    document.documentElement.setAttribute('data-theme', cur === 'light' ? 'dark' : 'light');
+  };
+  document.querySelectorAll('#viewTabs button').forEach(btn => {
+    btn.onclick = () => {
+      currentTab = btn.dataset.tab;
+      document.querySelectorAll('#viewTabs button').forEach(b => b.classList.toggle('active', b === btn));
+      ['matrix','graph','demo','diagnostics','json'].forEach(t => {
+        document.getElementById('tab-' + t).style.display = t === currentTab ? '' : 'none';
+      });
+      if (currentTab === 'graph') renderSvgGraph();
+    };
+  });
+}
+
+function renderKpis() {
+  const s = FM.summary;
+  document.getElementById('subtitle').textContent =
+    `${FM.system}/${FM.context} · Role × Stage Service Blueprint · schema ${FM.schemaVersion} · policy: ${s.automatedPolicyStatus}`;
+  const items = [
+    { k: 'Role × Stage Cells', v: `${s.roleCount} × ${s.stageCount} = ${s.totalCells}`, cls: '' },
+    { k: 'Populated / Empty', v: `${s.populatedCells} / ${s.emptyCells}`, cls: '' },
+    { k: 'Stories / Screens', v: `${s.storyCount} / ${s.screenCount}`, cls: '' },
+    { k: 'Human Relays', v: s.humanDecisionEdges, cls: 'human' },
+    { k: 'System Policy Relays', v: s.automatedEdges, cls: 'system' },
+    { k: 'Notification Relays', v: s.notificationEdges, cls: 'notify' },
+    { k: 'Same-Feature / Filtered / Diag', v: `${s.sameFeatureEdges || 0} / ${s.filteredNoiseEdges} / ${s.diagnosticCount}`, cls: '' },
+  ];
+  document.getElementById('kpiBar').innerHTML = items
+    .map(i => `<div class="kpi ${i.cls}"><div class="v">${esc(i.v)}</div><div class="k">${esc(i.k)}</div></div>`).join('');
+}
+
+function findDirectEdge(fromStory, toStory) {
+  return (FM.edges || []).find(e => e.fromStory === fromStory && e.toStory === toStory) || null;
+}
+
+function renderMatrix() {
+  const selectedEdge = (FM.edges || []).find(e => e.id === selectedEdgeId) || null;
+  let html = '<thead><tr><th>Role \\ Stage</th>';
+  for (const st of FM.stages || []) {
+    html += `<th>${esc(st.name)}<span class="stage-sub">${esc(st.timeline || st.timelineSource)} · ${(st.storyNames || []).length} story</span></th>`;
+  }
+  html += '</tr></thead><tbody>';
+  for (const row of FM.matrix || []) {
+    html += `<tr><th>${esc(row.role)}</th>`;
+    for (const cell of row.cells || []) {
+      if (cell.empty) {
+        html += '<td><div class="empty-cell">—</div></td>';
+      } else {
+        const showOrder = cell.stories.length > 1;
+        let cellHtml = '';
+        cell.stories.forEach((s, idx) => {
+          if (idx > 0) {
+            const prev = cell.stories[idx - 1];
+            const direct = findDirectEdge(prev.name, s.name);
+            if (direct) {
+              const via = direct.viaReadModel || (direct.viaEvent || '').split('.').pop();
+              cellHtml += `<div class="cell-flow ${esc(direct.relayType)}">↓ ${esc(direct.relayType)}: ${esc(via)}</div>`;
+            } else {
+              cellHtml += '<div class="cell-flow">↓</div>';
+            }
+          }
+          const isFrom = selectedEdge && selectedEdge.fromStory === s.name;
+          const isTo = selectedEdge && selectedEdge.toStory === s.name;
+          const hl = isFrom ? 'hl-from' : (isTo ? 'hl-to' : '');
+          const featChip = s.feature ? `<span class="chip feat">feature:${esc(s.feature)}</span>` : '';
+          const epicChip = s.epic ? `<span class="chip feat">epic:${esc(s.epic)}</span>` : '';
+          const evChips = (s.emittedEvents || []).slice(0, 2).map(ev => `<span class="chip ev">${esc(ev.split('.').pop())}</span>`).join('');
+          const rmChips = (s.updatedReadModels || []).slice(0, 2).map(rm => `<span class="chip rm">→ ${esc(rm.name)}</span>`).join('');
+          const numBadge = showOrder ? `<span class="step-num">${idx + 1}</span>` : '';
+          cellHtml += `<div class="story-card ${hl}" data-story="${esc(s.name)}">
+            <div class="story-title"><span class="story-title-left">${numBadge}<span>${esc(s.name)}</span></span><span class="chip">${esc(s.triggerKind)}</span></div>
+            ${s.goal ? `<div class="story-goal">${esc(s.goal)}</div>` : ''}
+            <div class="chips">${featChip}${epicChip}${evChips}${rmChips}</div>
+          </div>`;
+        });
+        html += `<td>${cellHtml}</td>`;
+      }
+    }
+    html += '</tr>';
+  }
+  html += '</tbody>';
+  const tbl = document.getElementById('matrixTable');
+  tbl.innerHTML = html;
+  tbl.querySelectorAll('.story-card').forEach(card => {
+    card.onclick = () => renderStoryDrawer(card.dataset.story);
+  });
+}
+
+function getFilteredEdges() {
+  const edges = FM.edges || [];
+  if (edgeFilter === 'all') return edges;
+  if (edgeFilter === 'same-feature') return edges.filter(e => e.sameFeature);
+  return edges.filter(e => e.relayType === edgeFilter);
+}
+
+function renderEdges() {
+  const s = FM.summary;
+  const filters = [
+    ['all', `All (${(FM.edges || []).length})`],
+    ['human', `Human (${s.humanDecisionEdges})`],
+    ['system', `System (${s.automatedEdges})`],
+    ['notification', `Notification (${s.notificationEdges})`],
+    ['same-feature', `Same-Feature Handoff (${s.sameFeatureEdges || 0})`],
+  ];
+  const bar = document.getElementById('edgeFilters');
+  bar.innerHTML = '<strong style="font-size:13px">Story Relay Edges (click to inspect lineage):</strong>' +
+    filters.map(([k, lbl]) => `<button class="${edgeFilter === k ? 'active' : ''}" data-ef="${k}">${esc(lbl)}</button>`).join('');
+  bar.querySelectorAll('button').forEach(b => {
+    b.onclick = () => { edgeFilter = b.dataset.ef; renderEdges(); };
+  });
+
+  const list = getFilteredEdges();
+  const el = document.getElementById('edgeList');
+  if (list.length === 0) {
+    el.innerHTML = '<div class="diag-item info">No relay edges match this filter.</div>';
+    return;
+  }
+  el.innerHTML = list.map(e => {
+    const typeLbl = e.relayType === 'human' ? 'Human Relay' : (e.relayType === 'system' ? 'System Policy' : 'Notification');
+    const summary = e.relayType === 'human'
+      ? (e.queueChange ? e.queueChange.summary : `reads ${e.viaReadModel}`)
+      : (e.relayType === 'system'
+        ? `${e.viaEvent} → policy ${e.lineage?.policyChain?.policy || e.toStory}`
+        : `${e.channel} · ${e.viaEvent} → reloads ${(e.lineage?.notification?.reloadsViews || []).join(', ') || '—'}`);
+    return `<div class="edge-card ${e.relayType} ${selectedEdgeId === e.id ? 'selected' : ''}" data-eid="${esc(e.id)}">
+      <div>
+        <span class="badge ${e.relayType}">${typeLbl}</span>
+        ${e.sameFeature ? `<span class="badge feat">Feature: ${esc(e.fromFeature)}</span>` : ''}
+        ${!e.confirmed ? '<span class="badge unconf">Unconfirmed</span>' : ''}
+      </div>
+      <div class="edge-route">${esc(e.fromStory)} → ${esc(e.toStory)}</div>
+      <div class="edge-sub">${esc(summary)}</div>
+    </div>`;
+  }).join('');
+
+  el.querySelectorAll('.edge-card').forEach(card => {
+    card.onclick = () => {
+      selectedEdgeId = card.dataset.eid;
+      const edge = (FM.edges || []).find(x => x.id === selectedEdgeId);
+      renderMatrix();
+      renderEdges();
+      renderEdgeDrawer(edge);
+    };
+  });
+}
+
+function renderSvgGraph() {
+  const edges = FM.edges || [];
+  document.getElementById('graphLegend').innerHTML =
+    '<span class="badge system">━━ Solid: System Policy</span>' +
+    '<span class="badge human">┅┅ Dashed: Human Relay</span>' +
+    '<span class="badge notification">══ Dash-Dot: Notification</span>' +
+    '<span style="font-size:12px;color:var(--muted)">Click any edge to expand its lineage chain</span>';
+
+  if (edges.length === 0) {
+    document.getElementById('svgContainer').innerHTML = '<div class="diag-item info">No relay edges detected.</div>';
+    return;
+  }
+
+  const sliceByName = new Map((FM.matrix || []).flatMap(r => r.cells).flatMap(c => c.stories).map(s => [s.name, s]));
+  const nodeKeys = [];
+  const nodeSet = new Set();
+  const addNode = story => {
+    if (!nodeSet.has(story)) {
+      nodeSet.add(story);
+      const sl = sliceByName.get(story);
+      nodeKeys.push({ story, role: sl?.role || '', feature: sl?.feature || '' });
+    }
+  };
+  edges.forEach(e => { addNode(e.fromStory); addNode(e.toStory); });
+
+  const cols = Math.min(4, Math.max(2, Math.ceil(Math.sqrt(nodeKeys.length))));
+  const colW = 280, rowH = 115, padX = 36, padY = 42;
+  const pos = new Map();
+  nodeKeys.forEach((n, idx) => {
+    const c = idx % cols;
+    const r = Math.floor(idx / cols);
+    pos.set(n.story, { x: padX + c * colW, y: padY + r * rowH, w: 224, h: 48 });
+  });
+  const totalW = padX * 2 + cols * colW;
+  const totalH = padY * 2 + Math.ceil(nodeKeys.length / cols) * rowH + 40;
+
+  let svg = `<svg width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}" xmlns="http://www.w3.org/2000/svg">`;
+  svg += `<defs>
+    <marker id="arr-system" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/></marker>
+    <marker id="arr-human" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/></marker>
+    <marker id="arr-notification" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c084fc"/></marker>
+  </defs>`;
+
+  edges.forEach((e, idx) => {
+    const p1 = pos.get(e.fromStory), p2 = pos.get(e.toStory);
+    const x1 = p1.x + p1.w / 2, y1 = p1.y + p1.h / 2;
+    const x2 = p2.x + p2.w / 2, y2 = p2.y + p2.h / 2;
+    const curve = ((idx % 3) - 1) * 28 + 26;
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2 - curve;
+    const color = e.relayType === 'human' ? '#f59e0b' : (e.relayType === 'system' ? '#38bdf8' : '#c084fc');
+    const dash = e.relayType === 'human' ? 'stroke-dasharray="6 4"' : (e.relayType === 'notification' ? 'stroke-dasharray="10 3 2 3"' : '');
+    const width = selectedEdgeId === e.id ? 3.5 : (e.relayType === 'notification' ? 2.8 : 2);
+    const shortLbl = e.relayType === 'human' ? (e.viaReadModel || 'view') : (e.relayType === 'system' ? (e.viaEvent || '').split('.').pop() : (e.channel || 'notify'));
+    svg += `<g class="svg-edge" data-eid="${esc(e.id)}" style="cursor:pointer">
+      <path d="M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}" fill="none" stroke="${color}" stroke-width="${width}" ${dash} marker-end="url(#arr-${e.relayType})"/>
+      <rect x="${mx - 60}" y="${my - 11}" width="120" height="20" rx="6" fill="#0f172a" stroke="${color}" stroke-opacity="0.7"/>
+      <text x="${mx}" y="${my + 3}" text-anchor="middle" fill="${color}" font-size="10.5" font-weight="600">${esc(shortLbl.slice(0, 20))}</text>
+    </g>`;
+  });
+
+  for (const n of nodeKeys) {
+    const p = pos.get(n.story);
+    const sub = [n.role, n.feature].filter(Boolean).join(' · ');
+    svg += `<g>
+      <rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="10" fill="#16223d" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="${p.x + p.w / 2}" y="${p.y + (sub ? 20 : 28)}" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="650">${esc(n.story)}</text>
+      ${sub ? `<text x="${p.x + p.w / 2}" y="${p.y + 37}" text-anchor="middle" fill="#94a3b8" font-size="10.5">${esc(sub)}</text>` : ''}
+    </g>`;
+  }
+  svg += '</svg>';
+  const box = document.getElementById('svgContainer');
+  box.innerHTML = svg;
+  box.querySelectorAll('.svg-edge').forEach(g => {
+    g.onclick = () => {
+      selectedEdgeId = g.dataset.eid;
+      const edge = (FM.edges || []).find(x => x.id === selectedEdgeId);
+      renderSvgGraph();
+      renderEdgeDrawer(edge);
+    };
+  });
+}
+
+function renderDemoPlan() {
+  const steps = FM.demoPlan || [];
+  if (steps.length === 0) {
+    document.getElementById('demoTable').innerHTML = '<tbody><tr><td>No write stories available for demo plan.</td></tr></tbody>';
+    return;
+  }
+  let html = '<thead><tr><th>#</th><th>Stage</th><th>Role</th><th>Story</th><th>Write Route</th><th>Read-Back Model &amp; Route</th><th>Status</th></tr></thead><tbody>';
+  for (const st of steps) {
+    const rb = st.readBackModel ? `<code>${esc(st.readBackModel)}</code> (${esc(st.readBackRoute || 'no-http-route')})` : '—';
+    const badge = st.runnable ? '<span class="badge runnable">RUNNABLE</span>' : `<span class="badge blocked">BLOCKED (${esc(st.blockReason)})</span>`;
+    html += `<tr><td>${st.stepNo}</td><td>${esc(st.stageName)}</td><td>${esc(st.role)}</td><td><code>${esc(st.story)}</code></td><td>${st.writeRoute ? `<code>${esc(st.writeRoute)}</code>` : '—'}</td><td>${rb}</td><td>${badge}</td></tr>`;
+  }
+  html += '</tbody>';
+  document.getElementById('demoTable').innerHTML = html;
+}
+
+function renderEdgeDrawer(e) {
+  const drawer = document.getElementById('drawer');
+  if (!e) {
+    drawer.innerHTML = '<div class="diag-item info">Click any relay edge or story card to inspect its full lineage chain.</div>';
+    return;
+  }
+  const typeLbl = e.relayType === 'human' ? 'Human Relay (human-decision)' : (e.relayType === 'system' ? 'System Policy (automated-policy)' : 'Notification');
+  let steps = '';
+  steps += `<div class="chain-step"><div class="lbl">1. From Story &amp; Command</div><div class="val"><strong>${esc(e.fromStory)}</strong><br>Commands: <code>${esc((e.lineage?.fromCommands || []).join(', ') || '—')}</code></div></div><div class="chain-arrow">↓ emits</div>`;
+  steps += `<div class="chain-step"><div class="lbl">2. Domain Event</div><div class="val"><code>${esc((e.viaEvents || []).join(', ') || e.viaEvent || '—')}</code></div></div>`;
+
+  if (e.relayType === 'human') {
+    const flds = (e.lineage?.updatedFields || []).map(f => `<code>${esc(f.field)}</code> (${esc(f.source || '—')})`).join('<br>') || '—';
+    const filterTxt = e.filter ? (typeof e.filter === 'string' ? e.filter : Object.entries(e.filter).map(([k,v]) => `${k}=${v}`).join(', ')) : 'none';
+    steps += `<div class="chain-arrow">↓ projects to ReadModel</div>
+      <div class="chain-step"><div class="lbl">3. ReadModel &amp; Updated Fields</div><div class="val"><code>${esc(e.viaReadModel)}</code><br>${flds}</div></div>
+      <div class="chain-arrow">↓ queue change</div>
+      <div class="chain-step"><div class="lbl">4. Queue &amp; Filter Semantics</div><div class="val"><strong>${esc(e.queueChange ? e.queueChange.summary : 'No explicit queue filter')}</strong><br>Filter: <code>${esc(filterTxt)}</code><br>Query: <code>${esc(e.lineage?.viewer?.queryOperation || (e.viaHttpRoutes || []).join(', ') || '—')}</code></div></div>
+      <div class="chain-arrow">↓ human decision</div>
+      <div class="chain-step"><div class="lbl">5. Actor &amp; Decision (To: ${esc(e.toStory)})</div><div class="val">Actor: <code>${esc(e.actor || '—')}</code> · When: <code>${esc(e.lineage?.viewer?.when || '—')}</code><br>Decision: <strong>${esc(e.decision || '(unconfirmed)')}</strong></div></div>`;
+  } else if (e.relayType === 'system') {
+    const pc = e.lineage?.policyChain || {};
+    steps += `<div class="chain-arrow">↓ triggers Policy</div>
+      <div class="chain-step"><div class="lbl">3. Policy Chain</div><div class="val">Policy: <code>${esc(pc.policy || e.toStory)}</code><br>Target Commands: <code>${esc((pc.targetCommands || []).join(', ') || '—')}</code><br>Resulting Events: <code>${esc((pc.resultingEvents || []).join(', ') || '—')}</code><br>Updated Views: <code>${esc((pc.updatedReadModels || []).join(', ') || '—')}</code></div></div>`;
+  } else {
+    const n = e.lineage?.notification || {};
+    steps += `<div class="chain-arrow">↓ notifies via channel</div>
+      <div class="chain-step"><div class="lbl">3. Notification Channel &amp; Refresh</div><div class="val">Channel: <code>${esc(n.channel || e.channel || '—')}</code><br>Actor: <code>${esc(n.actor || e.actor || '—')}</code><br>Refresh Mode: <code>${esc(n.refreshMode || '—')}</code><br>Reloads Views: <code>${esc((n.reloadsViews || []).join(', ') || '—')}</code></div></div>`;
+  }
+
+  drawer.innerHTML = `<div style="margin-bottom:10px">
+    <span class="badge ${e.relayType}">${typeLbl}</span>
+    ${e.sameFeature ? `<span class="badge feat">Feature: ${esc(e.fromFeature)}</span>` : ''}
+    <span class="chip" style="margin-left:4px">source: ${esc(e.source)}</span>
+  </div>${steps}`;
+}
+
+function renderStoryDrawer(storyName) {
+  const slice = (FM.matrix || []).flatMap(r => r.cells).flatMap(c => c.stories).find(s => s.name === storyName);
+  if (!slice) return;
+  const related = (FM.edges || []).filter(e => e.fromStory === storyName || e.toStory === storyName);
+  const grouping = [slice.epic ? `epic: ${slice.epic}` : '', slice.feature ? `feature: ${slice.feature}` : ''].filter(Boolean).join(' · ');
+  document.getElementById('drawer').innerHTML = `
+    <div class="chain-step"><div class="lbl">User Story</div><div class="val"><strong>${esc(slice.name)}</strong> (<code>${esc(slice.role)}</code>)${grouping ? `<br><code>${esc(grouping)}</code>` : ''}<br>${esc(slice.goal || '')}</div></div>
+    <div class="chain-step"><div class="lbl">Commands &amp; Events</div><div class="val">Cmds: <code>${esc((slice.dispatchedCommands || []).join(', ') || '—')}</code><br>Events: <code>${esc((slice.emittedEvents || []).join(', ') || '—')}</code></div></div>
+    <div class="chain-step"><div class="lbl">Related Relays (${related.length})</div><div class="val">${related.map(e => `• [${esc(e.relayType)}] ${esc(e.fromStory)} → ${esc(e.toStory)}`).join('<br>') || 'none'}</div></div>
+  `;
+}
+
+function renderDiagnostics() {
+  let html = `<h3 style="margin-top:0">Automated Policy Status: <code>${esc(FM.summary.automatedPolicyStatus)}</code></h3>`;
+  html += '<h4>Diagnostics</h4>';
+  if (!FM.diagnostics || FM.diagnostics.length === 0) {
+    html += '<div class="diag-item info">Zero diagnostics.</div>';
+  } else {
+    html += FM.diagnostics.map(d => `<div class="diag-item ${esc(d.severity)}"><strong>[${esc(d.severity)}] <code>${esc(d.code)}</code></strong> · <code>${esc(d.target)}</code><div style="margin-top:4px;color:var(--muted)">${esc(d.message)}</div></div>`).join('');
+  }
+  html += '<h4>Filtered Noise Edges</h4>';
+  if (!FM.filteredEdges || FM.filteredEdges.length === 0) {
+    html += '<div class="diag-item info">No filtered noise edges.</div>';
+  } else {
+    html += FM.filteredEdges.map(f => `<div class="diag-item filtered"><code>${esc(f.fromStory)}</code> → <code>${esc(f.toStory)}</code> via <code>${esc(f.viaReadModel)}</code> · <strong>${esc(f.reason)}</strong></div>`).join('');
+  }
+  document.getElementById('diagContent').innerHTML = html;
+}
+
+initControls();
+renderKpis();
+renderMatrix();
+renderEdges();
+renderDemoPlan();
+renderDiagnostics();
+renderEdgeDrawer((FM.edges || []).find(e => e.id === selectedEdgeId) || null);
+document.getElementById('jsonPreview').textContent = JSON.stringify(FM, null, 2);
+</script>
+</body>
+</html>

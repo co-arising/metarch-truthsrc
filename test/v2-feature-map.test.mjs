@@ -9,6 +9,7 @@ import {
   buildDemoAcceptanceReportV2,
   buildFeatureMapV2,
   renderDemoAcceptanceMarkdownV2,
+  renderFeatureMapHtmlV2,
   renderFeatureMapHumanV2,
   renderFeatureMapMarkdownV2,
   writeFeatureMapFiles,
@@ -352,21 +353,50 @@ describe('feature-map-v2 engine & executable demo acceptance (#21)', () => {
 
     assert.equal(fm.summary.automatedEdges, 1);
     assert.equal(fm.summary.humanDecisionEdges, 1);
-    assert.deepEqual(fm.edges, [
-      {
-        kind: 'automated-policy',
-        fromStory: 'AssignParcel',
-        viaEvent: 'Parcel.ParcelAssigned',
-        toStory: 'NotifyOnAssign',
-      },
-      {
-        kind: 'human-decision',
-        fromStory: 'CreateParcel',
-        viaReadModel: 'ParcelSummaryView',
-        viaHttpRoutes: ['GET /api/v1/dispatch/parcel-query-port/get-parcel-summary'],
-        toStory: 'AssignParcel',
-      },
+    assert.equal(fm.summary.notificationEdges, 0);
+    assert.equal(fm.summary.automatedPolicyStatus, 'declared');
+    assert.equal(fm.edges.length, 2);
+    assert.deepEqual(
+      fm.edges.map(({ kind, relayType, source, confirmed, fromStory, toStory, viaEvent, viaReadModel, viaHttpRoutes }) => ({
+        kind, relayType, source, confirmed, fromStory, toStory, viaEvent, viaReadModel, viaHttpRoutes,
+      })),
+      [
+        {
+          kind: 'automated-policy',
+          relayType: 'system',
+          source: 'derived',
+          confirmed: true,
+          fromStory: 'AssignParcel',
+          toStory: 'NotifyOnAssign',
+          viaEvent: 'Parcel.ParcelAssigned',
+          viaReadModel: null,
+          viaHttpRoutes: [],
+        },
+        {
+          kind: 'human-decision',
+          relayType: 'human',
+          source: 'derived',
+          confirmed: false,
+          fromStory: 'CreateParcel',
+          toStory: 'AssignParcel',
+          viaEvent: 'Parcel.ParcelCreated',
+          viaReadModel: 'ParcelSummaryView',
+          viaHttpRoutes: ['GET /api/v1/dispatch/parcel-query-port/get-parcel-summary'],
+        },
+      ],
+    );
+    assert.deepEqual(fm.edges[0].lineage.policyChain, {
+      triggerEvent: 'Parcel.ParcelAssigned',
+      policy: 'NotifyOnAssign',
+      targetCommands: ['Parcel.Ping'],
+      resultingEvents: [],
+      updatedReadModels: [],
+    });
+    assert.deepEqual(fm.edges[1].lineage.updatedFields, [
+      { field: 'status', source: 'eventField:Parcel.ParcelCreated.status' },
     ]);
+    assert.equal(fm.edges[1].lineage.viewer.actor, 'Courier');
+    assert.equal(fm.edges[1].lineage.decision, 'Accept or skip a parcel assignment');
 
     assert.equal(fm.summary.demoStepCount, 5);
     assert.equal(fm.summary.runnableDemoSteps, 2);
@@ -681,12 +711,30 @@ describe('feature-map-v2 engine & executable demo acceptance (#21)', () => {
 
       const outJson = join(tmp, 'out', 'feature-map.json');
       const outMd = join(tmp, 'out', 'feature-map.md');
+      const outHtml = join(tmp, 'out', 'feature-map.html');
       const outScreen = join(tmp, 'out', 'screen-spec.json');
       assert.deepEqual(writeFeatureMapFiles(fm), {});
-      const written = writeFeatureMapFiles(fm, { outJson, outMd, outScreenSpec: outScreen });
+      const written = writeFeatureMapFiles(fm, { outJson, outMd, outHtml, outScreenSpec: outScreen });
       assert.equal(existsSync(written.outJson), true);
       assert.equal(existsSync(written.outMd), true);
+      assert.equal(existsSync(written.outHtml), true);
       assert.equal(existsSync(written.outScreenSpec), true);
+      const htmlContent = readFileSync(written.outHtml, 'utf8');
+      assert.match(htmlContent, /<title>Feature Map &amp; Story Relays \(parcel-hub\/dispatch\)<\/title>/u);
+      assert.match(htmlContent, /id="feature-map-data"/u);
+      assert.doesNotMatch(htmlContent, /\{\{FEATURE_MAP_TITLE\}\}|\{\{FEATURE_MAP_JSON\}\}/u);
+
+      // Verify HTML/script injection escaping on renderFeatureMapHtmlV2
+      const unsafeHtml = renderFeatureMapHtmlV2({
+        ...fm,
+        system: 'sys<&>"test',
+        context: 'ctx\u2028\u2029</script>',
+      });
+      assert.match(unsafeHtml, /sys&lt;&amp;&gt;&quot;test/u);
+      assert.match(unsafeHtml, /\\u003c\/script\\u003e/u);
+      assert.match(unsafeHtml, /\\u2028\\u2029/u);
+      assert.doesNotMatch(unsafeHtml, /<\/script><\/script>/u);
+
       const screenDoc = JSON.parse(readFileSync(written.outScreenSpec, 'utf8'));
       assert.equal(screenDoc.schemaVersion, 'co-arising.screen-spec/v1');
       assert.equal(screenDoc.screens.length, 5);
@@ -695,16 +743,21 @@ describe('feature-map-v2 engine & executable demo acceptance (#21)', () => {
       const emitted = emitSignoffDocs(canonical, signoffDir);
       assert.ok(emitted.some(e => e.kind === 'signoff-feature-map-json'));
       assert.ok(emitted.some(e => e.kind === 'signoff-feature-map-md'));
+      assert.ok(emitted.some(e => e.kind === 'signoff-feature-map-html'));
       assert.equal(existsSync(join(signoffDir, 'feature-map.json')), true);
       assert.equal(existsSync(join(signoffDir, 'feature-map.md')), true);
+      assert.equal(existsSync(join(signoffDir, 'feature-map.html')), true);
 
       assert.throws(() => featureMapV2Cli(['--canonical', canonicalFile, '--format', 'xml']), /--format must be human or json/u);
-      // Default format is json and --out writes outJson
+      // Default format is json and --out / --out-html write outJson / outHtml
       const outAlias = join(tmp, 'alias', 'fm.json');
-      const cliDefault = featureMapV2Cli(['--canonical', canonicalFile, '--out', outAlias]);
+      const outCliHtml = join(tmp, 'alias', 'fm.html');
+      const cliDefault = featureMapV2Cli(['--canonical', canonicalFile, '--out', outAlias, '--out-html', outCliHtml]);
       assert.equal(cliDefault.format, 'json');
       assert.equal(cliDefault.outJson, outAlias);
+      assert.equal(cliDefault.outHtml, outCliHtml);
       assert.equal(existsSync(outAlias), true);
+      assert.equal(existsSync(outCliHtml), true);
 
       const cliHuman = featureMapV2Cli(['--canonical', canonicalFile, '--format', 'human']);
       assert.equal(cliHuman.format, 'human');

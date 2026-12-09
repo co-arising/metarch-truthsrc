@@ -83,6 +83,86 @@ function stableStructureSignature(item) {
   return JSON.stringify(stripMeta(item));
 }
 
+const JOURNEY_STAGE_SCALAR_KEYS = ['release', 'channel', 'emotionScore', 'timeline'];
+const JOURNEY_STAGE_LIST_KEYS = ['painPoints', 'stories', 'useCases', 'screens'];
+
+function unionOrderedStrings(a, b) {
+  const seen = new Set();
+  const out = [];
+  for (const item of [...(a ?? []), ...(b ?? [])]) {
+    if (!seen.has(item)) {
+      seen.add(item);
+      out.push(item);
+    }
+  }
+  return out;
+}
+
+function cloneJourneyStage(st) {
+  const out = { ...st };
+  for (const k of JOURNEY_STAGE_LIST_KEYS) {
+    if (Array.isArray(st[k])) out[k] = [...st[k]];
+  }
+  return out;
+}
+
+function mergeJourneyStageInto(existing, incoming, { journeyKey, stageName, sub }) {
+  for (const k of JOURNEY_STAGE_SCALAR_KEYS) {
+    if (existing.stage[k] !== undefined && incoming[k] !== undefined && existing.stage[k] !== incoming[k]) {
+      throw new Error(
+        `BC_MERGE_CONFLICT: conflicting journey "${journeyKey}" stage "${stageName}" field "${k}" across subdomains (${existing.sub} vs ${sub})`,
+      );
+    }
+    if (existing.stage[k] === undefined && incoming[k] !== undefined) {
+      existing.stage[k] = incoming[k];
+    }
+  }
+  for (const k of JOURNEY_STAGE_LIST_KEYS) {
+    const merged = unionOrderedStrings(existing.stage[k], incoming[k]);
+    if (merged.length > 0) existing.stage[k] = merged;
+  }
+}
+
+function mergeBcJourneys(canonicals) {
+  const byKey = new Map();
+  const order = [];
+  for (const c of canonicals) {
+    const sub = c.subdomain || c.context;
+    for (const j of c.structures?.journeys ?? []) {
+      const key = j.id || j.name;
+      const { stages: rawStages, ...meta } = j;
+      const metaSig = stableStructureSignature(meta);
+      let entry = byKey.get(key);
+      if (!entry) {
+        entry = { metaSig, sub, base: { ...meta }, stageOrder: [], stageByName: new Map() };
+        byKey.set(key, entry);
+        order.push(key);
+      } else if (entry.metaSig !== metaSig) {
+        throw new Error(
+          `BC_MERGE_CONFLICT: conflicting journey "${key}" metadata across subdomains (${entry.sub} vs ${sub}); unify journey metadata or rename one of them before monolith/BC packaging`,
+        );
+      }
+      for (const st of rawStages) {
+        const stageName = st.name;
+        const existing = entry.stageByName.get(stageName);
+        if (!existing) {
+          entry.stageOrder.push(stageName);
+          entry.stageByName.set(stageName, { stage: cloneJourneyStage(st), sub });
+        } else {
+          mergeJourneyStageInto(existing, st, { journeyKey: key, stageName, sub });
+        }
+      }
+    }
+  }
+  return order.map(key => {
+    const entry = byKey.get(key);
+    return {
+      ...entry.base,
+      stages: entry.stageOrder.map(stageName => entry.stageByName.get(stageName).stage),
+    };
+  });
+}
+
 function dedupStructuralChecked(canonicals, getter, kind, keyFn) {
   const seen = new Map();
   const out = [];
@@ -211,9 +291,12 @@ function mergeBcStructures(canonicals, context) {
   if (outboxTopics.length > 1) {
     throw new Error(`BC_MERGE_CONFLICT: bounded context "${context}" cannot mix outboxTopic values: ${outboxTopics.join(', ')}`);
   }
+  const mergedRelays = dedupStructuralChecked(canonicals, c => c.structures?.relays, 'relay', x => x.id);
+  const allConfirmedNoPolicies = canonicals.every(c => c.structures?.noAutomatedPolicies === true);
   return {
     ...(writeAuthorities[0] ? { writeAuthority: writeAuthorities[0] } : {}),
     ...(outboxTopics[0] ? { outboxTopic: outboxTopics[0] } : {}),
+    ...(allConfirmedNoPolicies ? { noAutomatedPolicies: true } : {}),
     roles: dedupStructuralChecked(canonicals, c => c.structures?.roles, 'role', x => (typeof x === 'string' ? x : x.name)),
     exactTypes: dedupStructuralChecked(canonicals, c => c.structures?.exactTypes, 'exactType', x => x.name),
     valueObjects: dedupStructuralChecked(canonicals, c => c.structures?.valueObjects, 'valueObject', x => x.name),
@@ -223,7 +306,8 @@ function mergeBcStructures(canonicals, context) {
     aggregates: dedupStructuralChecked(canonicals, c => c.structures?.aggregates, 'aggregate', x => x.name),
     stories: dedupStructuralChecked(canonicals, c => c.structures?.stories, 'story', x => x.name),
     useCases: dedupStructuralChecked(canonicals, c => c.structures?.useCases, 'useCase', x => x.id || x.name),
-    journeys: dedupStructuralChecked(canonicals, c => c.structures?.journeys, 'journey', x => x.id || x.name),
+    journeys: mergeBcJourneys(canonicals),
+    ...(mergedRelays.length > 0 ? { relays: mergedRelays } : {}),
     compliance: dedupStructuralChecked(canonicals, c => c.structures?.compliance, 'compliance', x => x.id || x.name),
     pipelines: dedupStructuralChecked(canonicals, c => c.structures?.pipelines ?? c.pipelines, 'pipeline', x => x.id || x.name),
     sagas: dedupStructuralChecked(canonicals, c => c.structures?.sagas ?? c.sagas, 'saga', x => x.name),

@@ -2837,4 +2837,65 @@ describe('Ring 5 regression probe: Issue #27 single-quadrant subdomain package i
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  test('Issue #28 & #29 regression: cross-subdomain journey union merge, single-role feature handoff, causal order & non-silent policy diagnostics', async () => {
+    const { buildFeatureMapV2 } = await import('../lib/v2/feature-map.mjs');
+    const makeCanon = (sub, stories, stages) => ({
+      schemaVersion: 'co-arising.canonical/v2',
+      system: 'demo',
+      subdomain: sub,
+      context: sub,
+      canonicalSha256: `${sub}`.padEnd(64, 'a'),
+      structures: {
+        roles: [{ name: 'Child', kind: 'human' }, { name: 'Parent', kind: 'human' }],
+        aggregates: [{ name: 'Wish', events: [{ name: 'WishSubmitted' }] }],
+        readModels: [{
+          name: 'wish-view',
+          sourceAggregate: 'Wish',
+          sourceEvents: ['Wish.WishSubmitted'],
+          fields: [{ name: 'status', type: 'String', source: 'eventField:Wish.WishSubmitted.status' }],
+        }],
+        ports: [],
+        stories,
+        journeys: [{ id: 'shared-loop', name: 'Shared Loop', persona: 'Family', stages }],
+        exactTypes: [],
+        valueObjects: [],
+        externContracts: [],
+        sagas: [],
+      },
+      behaviors: [
+        { layer: 'domain', target: 'Wish.Submit', rules: [{ command: 'Submit', actions: [{ kind: 'emit', modality: 'SHALL', event: 'WishSubmitted' }] }] },
+      ],
+      eventFolds: [],
+      clozeSlots: [],
+      verificationSummary: { solver: 'z3', passed: true, behaviorCount: 1, deterministicCount: 1, clozeCount: 0 },
+    });
+
+    const c1 = makeCanon('sub1', [{ name: 'SetupFamily', role: 'Parent', dispatches: [] }], [
+      { name: 'Onboard', stories: ['SetupFamily'] },
+      { name: 'Redeem', stories: [] },
+    ]);
+    const c2 = makeCanon('sub2', [
+      { name: 'SubmitWish', role: 'Child', feature: 'ManageWishList', dispatches: ['Wish.Submit'] },
+      {
+        name: 'ApproveWish',
+        role: 'Parent',
+        feature: 'ManageWishList',
+        dispatches: [],
+        readsViews: [{ view: 'wish-view', actor: 'Parent', decision: 'Approve wish', filter: { status: 'PENDING' } }],
+      },
+    ], [
+      { name: 'Onboard', stories: [] },
+      { name: 'Redeem', stories: ['SubmitWish', 'ApproveWish'] },
+    ]);
+
+    const { mergedCanonical } = mergeCanonicalsForBc([c1, c2], { bcName: 'demo-bc' });
+    assert.equal(mergedCanonical.structures.journeys.length, 1);
+    assert.equal(mergedCanonical.structures.journeys[0].stages.length, 2);
+    const fm = buildFeatureMapV2(mergedCanonical);
+    assert.equal(fm.summary.stageCount, 2);
+    assert.equal(fm.summary.sameFeatureEdges, 1);
+    assert.equal(fm.summary.automatedPolicyStatus, 'suspected-missing');
+    assert.ok(fm.diagnostics.some(d => d.code === 'FM_UNDECLARED_AUTOMATED_POLICY'));
+  });
 });

@@ -101,7 +101,7 @@ Requires Node >=${MIN_NODE_VERSION}. Start with: truthsrc init-v2 my-service --t
                                                            U02 ubiquitous-language drift gate across aggregates, commands, events, VOs, ReadModels & PRD (exit 1 on --strict errors)
   truthsrc review-pack-v2 (--canonical <file> | --root <dir>) [--legacy-manifest <manifest.json>] [--out-json <file>] [--out-md <file>] [--format human|json]
                                                            U03/U07 read-only adversarial ADR human-verdict card pack & brownfield parity ledger (exit 0)
-  truthsrc feature-map-v2 (--canonical <file> | --root <dir>) [--out-json <file>] [--out-md <file>]
+  truthsrc feature-map-v2 (--canonical <file> | --root <dir>) [--out-json <file>] [--out-md <file>] [--out-html <file>]
                           [--out-screen-spec <file>] [--format human|json]
                                                            read-only Role x Stage Feature Map, cross-story wiring, screen spec & write-then-read demo plan (exit 0)
   truthsrc where-read --event <Event> [--canonical <file> | --root <dir>] [--format line|json]

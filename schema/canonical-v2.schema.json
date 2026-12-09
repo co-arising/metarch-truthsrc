@@ -37,6 +37,8 @@
         "readModels": { "type": "array" },
         "ports": { "type": "array" },
         "stories": { "type": "array" },
+        "relays": { "type": "array" },
+        "noAutomatedPolicies": { "type": "boolean" },
         "useCases": { "type": "array" },
         "journeys": { "type": "array" },
         "eventFlow": { "type": "object" },
