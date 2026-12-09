@@ -39,6 +39,8 @@ Requires Node >=${MIN_NODE_VERSION}. Start with: truthsrc init-v2 my-service --t
                       [--format human|json]
                                                            co-arising 2.0 EARS-native compiler + SMT hard gate + projections (exit 2 if blocked)
   truthsrc generate-v2 --in <canonical-v2.json> --out <dir> [--target typescript,scala] [--package <pkg>]
+                       [--bc <name> --canonicals <a.json,b.json> --packaging monolith|context-map|subdomain-isolated]
+                       [--package-isolation] [--root-build] [--build-sbt-mode standard|omit|shim]
                        [--with-scaffold] [--force-scaffold] [--overwrite-cloze] [--sync-coverage-manifest]
                                                            direct EARS-IR Onion 5-layer codegen (domain/application/interfaces/infrastructure/modules) + @cloze skeletons
                                                            (--sync-coverage-manifest, strict Scala only: re-align the generated-file entries of governance/coverage-manifest.json; handwritten entries are never touched)

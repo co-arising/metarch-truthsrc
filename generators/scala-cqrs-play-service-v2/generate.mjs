@@ -19,6 +19,7 @@ import { scalaStrictCodegenPlugin, syncMissingScalaMethods } from '../../lib/v2/
 import { emitV1BlockC, emitV1BlockD } from '../../lib/v2/targets/scala-play/block-cd.mjs';
 import { emitV1OrchestrationSuite } from '../../lib/v2/targets/scala-play/orchestration.mjs';
 import { renderGeneratedServiceCiWorkflow } from '../../lib/v2/targets/scala-play/static-quality-suite.mjs';
+import { generateSubdomainIsolatedBc } from './subdomain-isolated.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 export const GENERATOR_MANIFEST = Object.freeze(
@@ -594,23 +595,17 @@ function selectBcCanonicals(canonicals, bcSpec) {
 function resolveBcGenerationOptions(opts = {}) {
   const packaging = opts.packaging ?? 'auto';
   const domainMap = opts.domainMap ?? null;
-  const isMonolith = packaging === 'monolith' || !domainMap;
-  const bcSpec = isMonolith
-    ? null
-    : ((domainMap?.boundedContexts ?? []).find(b => b.name === opts.bcName) ?? null);
+  const isSubdomainIsolated = packaging === 'subdomain-isolated' || Boolean(opts.packageIsolation);
+  const isMonolith = packaging === 'monolith' || (!domainMap && !isSubdomainIsolated);
+  const bcSpec = isMonolith ? null : (domainMap?.boundedContexts?.find(b => b.name === opts.bcName) ?? null);
   return {
+    ...opts,
+    packaging,
     domainMap,
-    bcName: opts.bcName,
-    canonicals: opts.canonicals,
-    outDir: opts.outDir,
-    packageName: opts.packageName ?? null,
     isMonolith,
+    isSubdomainIsolated,
     bcSpec,
-    overwriteCloze: opts.overwriteCloze ?? false,
-    runtimeProfile: opts.runtimeProfile ?? null,
-    includeCommonKernel: opts.includeCommonKernel ?? true,
-    includeFrameworkLayers: opts.includeFrameworkLayers ?? true,
-    syncCoverageManifest: opts.syncCoverageManifest ?? false,
+    buildSbtMode: opts.buildSbtMode ?? (opts.rootBuild ? 'omit' : 'standard'),
   };
 }
 
@@ -618,6 +613,8 @@ function resolveBcGenerationOptions(opts = {}) {
  * Multi-Subdomain -> Single Bounded Context packaging entrypoint.
  * Packages multiple subdomain canonical-v2 models assigned to one BC in domain-map.yaml
  * into a single unified Play/sbt service with cross-BC ExternalEventBridge wiring.
+ * When `packaging: 'subdomain-isolated'` (or `packageIsolation: 'subdomain'`), preserves
+ * a single set of four quadrants while isolating each subdomain under `<basePkg>.<subdomain>.*`.
  */
 export function generateScalaCqrsPlayServiceV2ForBc(options = {}) {
   const cfg = resolveBcGenerationOptions(options);
@@ -628,28 +625,66 @@ export function generateScalaCqrsPlayServiceV2ForBc(options = {}) {
   });
   const bcLabel = cfg.bcName || mergedCanonical.context;
   const effPkg = cfg.packageName || cfg.bcSpec?.package || `example.${String(bcLabel).replace(/[^a-z0-9_]/giu, '').toLowerCase()}`;
-  const res = generateScalaCqrsPlayServiceV2(mergedCanonical, {
-    outDir: cfg.outDir,
-    packageName: effPkg,
-    overwriteCloze: cfg.overwriteCloze,
-    runtimeProfile: cfg.runtimeProfile,
-    includeCommonKernel: cfg.includeCommonKernel,
-    includeFrameworkLayers: cfg.includeFrameworkLayers,
-    externalIntegrations,
-    syncCoverageManifest: cfg.syncCoverageManifest,
-  });
+
+  let effectiveMergedCanonical = mergedCanonical;
+  let res;
+  if (cfg.isSubdomainIsolated) {
+    const isolated = generateSubdomainIsolatedBc({
+      selectedCanonicals: selected,
+      mergedCanonical,
+      externalIntegrations,
+      basePackage: effPkg,
+      bcLabel,
+      outDir: cfg.outDir,
+      domainMap: cfg.domainMap,
+      subdomainConfigs: cfg.subdomainConfigs,
+      overwriteCloze: cfg.overwriteCloze,
+      runtimeProfile: cfg.runtimeProfile,
+      includeCommonKernel: cfg.includeCommonKernel,
+      includeFrameworkLayers: cfg.includeFrameworkLayers,
+      syncCoverageManifest: cfg.syncCoverageManifest,
+      buildSbtMode: cfg.buildSbtMode,
+      io: {
+        stampGeneratedHeader,
+        mapV1PathToV2Scaffold,
+        writeArtifact,
+        renderStarterHandwrittenBindings,
+        updateGeneratedScalaManifest,
+        auditOrSyncCoverageManifest,
+        generatorManifest: GENERATOR_MANIFEST,
+        generatedHeaderScala: GENERATED_HEADER_SCALA,
+      },
+    });
+    effectiveMergedCanonical = isolated.annotatedCanonical;
+    res = isolated.result;
+  } else {
+    res = generateScalaCqrsPlayServiceV2(mergedCanonical, {
+      outDir: cfg.outDir,
+      packageName: effPkg,
+      overwriteCloze: cfg.overwriteCloze,
+      runtimeProfile: cfg.runtimeProfile,
+      includeCommonKernel: cfg.includeCommonKernel,
+      includeFrameworkLayers: cfg.includeFrameworkLayers,
+      externalIntegrations,
+      syncCoverageManifest: cfg.syncCoverageManifest,
+    });
+  }
 
   const root = resolve(cfg.outDir);
-  const canonicalJsonText = `${JSON.stringify(mergedCanonical, null, 2)}\n`;
+  const canonicalJsonText = `${JSON.stringify(effectiveMergedCanonical, null, 2)}\n`;
   const mergedCanonicalRel = `.truthsrc/bc-${bcLabel}-canonical-v2.json`;
   writeArtifact(root, mergedCanonicalRel, canonicalJsonText, { overwrite: true });
   writeArtifact(root, '.truthsrc/canonical-v2.json', canonicalJsonText, { overwrite: true });
   const dbPath = join(root, '.truthsrc/knowledge.sqlite');
-  writeV2KnowledgeGraph(dbPath, mergedCanonical);
+  writeV2KnowledgeGraph(dbPath, effectiveMergedCanonical);
+
+  let packagingLabel = 'context-map';
+  if (cfg.isSubdomainIsolated) packagingLabel = 'subdomain-isolated';
+  else if (cfg.isMonolith) packagingLabel = 'monolith';
 
   return {
     ...res,
-    packaging: cfg.isMonolith ? 'monolith' : 'context-map',
+    packaging: packagingLabel,
     boundedContext: bcLabel,
     canonicalPath: join(root, '.truthsrc/canonical-v2.json'),
     mergedCanonicalPath: join(root, mergedCanonicalRel),

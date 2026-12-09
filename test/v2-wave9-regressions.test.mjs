@@ -2795,3 +2795,46 @@ describe('Ring 5 regression probe: U03 brownfield closure enforces table.column 
     assert.ok(pack.adrCards.some(c => c.category === 'brownfield-field-distill-gap' && c.severity === 'high'));
   });
 });
+
+describe('Ring 5 regression probe: Issue #27 single-quadrant subdomain package isolation gate', () => {
+  test('checkSubdomainPackageIsolation blocks direct cross-subdomain imports in handwritten/scala and honors domain-map ports', async () => {
+    const { checkSubdomainPackageIsolation, buildSubdomainIsolationMetadata } = await import('../lib/v2/subdomain-isolation.mjs');
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ring5-issue27-iso-'));
+    try {
+      const isolation = buildSubdomainIsolationMetadata({
+        basePackage: 'example.app',
+        subdomains: [
+          { name: 'identity', packageName: 'example.app.identity' },
+          { name: 'execution', packageName: 'example.app.execution' },
+        ],
+        domainMap: {
+          integrations: [
+            { id: 'id-to-exec', upstreamSubdomain: 'identity', downstreamSubdomain: 'execution' },
+          ],
+        },
+      });
+      const hwDir = path.join(tmp, 'handwritten/scala/example/app/execution/application');
+      fs.mkdirSync(hwDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(hwDir, 'AllowedPortBridge.scala'),
+        'package example.app.execution.application\nimport example.app.identity.application.ports.UserLookupPort\nobject AllowedPortBridge\n',
+        'utf8',
+      );
+      const ok = checkSubdomainPackageIsolation(tmp, { isolation });
+      assert.equal(ok.enabled, true);
+      assert.equal(ok.passed, true);
+
+      fs.writeFileSync(
+        path.join(hwDir, 'ForbiddenEntityLeak.scala'),
+        'package example.app.execution.application\nimport example.app.identity.domain.entities.UserEntity\nobject ForbiddenEntityLeak\n',
+        'utf8',
+      );
+      const blocked = checkSubdomainPackageIsolation(tmp, { isolation });
+      assert.equal(blocked.passed, false);
+      assert.equal(blocked.violations.length, 1);
+      assert.equal(blocked.violations[0].rule, 'V2_SUBDOMAIN_PACKAGE_ISOLATION_VIOLATION');
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
