@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { compileCanonicalV2 } from '../lib/v2/compiler.mjs';
 import { emitV1OrchestrationSuite } from '../lib/v2/targets/scala-play/orchestration.mjs';
+import { emitV1BlockD } from '../lib/v2/targets/scala-play/block-d-bootstrap.mjs';
 import { emitV1BlockC } from '../lib/v2/targets/scala-play/block-c-persistence.mjs';
 import { scalaStrictCodegenPlugin } from '../lib/v2/targets/scala-play/scala-domain.mjs';
 
@@ -467,5 +468,74 @@ describe('saga completion: TxContext only at protocol boundary (Barry 2026-12-11
     assert.match(conv, /amount = value\.reservation\.amount/);
     assert.match(conv, /TransferOutReserved\(transactionId = value\.transactionId, reservation = decodeTransferOutPO/);
     assert.doesNotMatch(conv, /TxContext/, 'persistence converters map domain types, not saga TxContext');
+  });
+});
+
+describe('saga completion: exactlyOnce reconciliation runtime + bootstrap assembly (Barry 2026-12-11 21:00)', () => {
+  function generated(mutate = () => {}) {
+    return withProject(mutate, res => {
+      assert.equal(res.passed, true, JSON.stringify(res.diagnostics, null, 1));
+      return emitV1BlockD(res.canonical, { packageName: 'example.transfer' }).files;
+    });
+  }
+  const find = (files, suffix) => Object.entries(files).find(([k]) => k.endsWith(suffix))?.[1];
+
+  test('reconciliation handler wired into JdbcProjection.exactlyOnce runtime', () => {
+    const files = generated();
+    const proj = find(files, 'MoneyTransferReconciliationProjection.scala');
+    assert.ok(proj, Object.keys(files).join('\n'));
+    assert.match(proj, /JdbcProjection\.exactlyOnce\(/);
+    assert.match(proj, /extends JdbcHandler\[EventEnvelope\[Any\], ScalikeJdbcProjectionSession\]/);
+    assert.match(proj, /MoneyTransferReconciliation\.onEvent\(/);
+    assert.match(proj, /repository\.upsertTx\(session, entry\)/);
+    assert.match(proj, /EventSourcedProvider\.eventsByTag/);
+    // projection session emitted even with no readModel/policy suite
+    assert.ok(find(files, 'ScalikeJdbcProjectionSession.scala'), 'projection session must be emitted for saga reconciliation');
+    assert.ok(find(files, 'TxSession.scala'), 'TxSession must be emitted for saga reconciliation');
+  });
+
+  test('reconciliation repository impl: idempotent upsert on composite PK through TxSession', () => {
+    const files = generated();
+    const impl = find(files, 'MoneyTransferReconciliationRepositoryImpl.scala');
+    assert.ok(impl, Object.keys(files).join('\n'));
+    assert.match(impl, /def upsertTx\(tx: TxSession, entry: MoneyTransferReconciliation\.Entry\)/);
+    assert.match(impl, /ON CONFLICT \(transaction_id, participant_role, phase\) DO UPDATE/);
+    assert.match(impl, /tx\.withTxConnection/);
+    assert.doesNotMatch(impl, /DB\.localTx/, 'no self-opened transaction outside the projection session');
+    assert.match(impl, /def byTransaction/);
+  });
+
+  test('saga bootstrap registers definition and starts reconciliation projection daemon', () => {
+    const files = generated();
+    const boot = find(files, 'MoneyTransferSagaBootstrap.scala');
+    assert.ok(boot, Object.keys(files).join('\n'));
+    assert.match(boot, /MoneyTransferSagaDefinition\.register/);
+    assert.match(boot, /MoneyTransferSagaDefinition\.strictDefinition\(accountRepository\)/);
+    assert.match(boot, /ShardedDaemonProcess/);
+    assert.match(boot, /MoneyTransferReconciliationProjection\.createProjection/);
+    assert.match(boot, /AccountAggregate\.tags/);
+    assert.match(boot, /DomainEventDecoder\.decode/);
+  });
+
+  test('Guice bindings: saga bootstrap eager, reconciliation view/repository bound, strict definition provided', () => {
+    const files = generated();
+    const mod = find(files, 'GeneratedBindingsModule.scala');
+    assert.ok(mod);
+    assert.match(mod, /bind\(classOf\[MoneyTransferSagaBootstrap\]\)\.asEagerSingleton\(\)/);
+    assert.match(mod, /bind\(classOf\[MoneyTransferReconciliationRepository\]\)\.to\(classOf\[MoneyTransferReconciliationRepositoryImpl\]\)/);
+    assert.match(mod, /bind\(classOf\[MoneyTransferReconciliationView\]\)\.to\(classOf\[MoneyTransferReconciliationRepositoryImpl\]\)/);
+    assert.match(mod, /StrictSagaDefinition\[MoneyTransferArgs\]/);
+  });
+
+  test('explicit binding: saga still registers, derived runtime not emitted', () => {
+    const files = generated(m => {
+      m.reconciliation = '    reconciliation:\n      binding: explicit\n      handler: example.transfer.handwritten.MoneyTransferReconciliationHandler\n';
+    });
+    const boot = find(files, 'MoneyTransferSagaBootstrap.scala');
+    assert.ok(boot, 'explicit-binding saga must still be assembled');
+    assert.match(boot, /MoneyTransferSagaDefinition\.register/);
+    assert.equal(find(files, 'MoneyTransferReconciliationProjection.scala'), undefined,
+      'explicit binding owns its handler; derived exactlyOnce runtime must not be emitted');
+    assert.equal(find(files, 'MoneyTransferReconciliationRepositoryImpl.scala'), undefined);
   });
 });
