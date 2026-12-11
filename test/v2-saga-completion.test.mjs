@@ -202,10 +202,11 @@ ${post}`;
   return dir;
 }
 
-function compile(dir) {
+function compile(dir, bindingsDir = null) {
   return compileCanonicalV2({
     structuresDir: path.join(dir, 'structures'),
     specsPath: path.join(dir, 'behaviors'),
+    ...(bindingsDir ? { bindingsPath: bindingsDir } : {}),
     strictLineage: false,
   });
 }
@@ -587,5 +588,65 @@ describe('conditional emission: api/snapshot only with HTTP declaration (Barry 2
     const mod = Object.entries(files).find(([k]) => k.endsWith('GeneratedBindingsModule.scala'))[1];
     assert.match(mod, /bind\(classOf\[ServerSnapshotProvider\]\)/);
     assert.match(files['conf/routes'], /HealthController/);
+  });
+});
+
+describe('sql dialect: bindings config, default postgresql (Barry 2026-12-11 21:39, H-08)', () => {
+  function generatedWithDialect(dialect) {
+    const dir = project();
+    try {
+      let bindingsDir = null;
+      if (dialect !== null) {
+        bindingsDir = path.join(dir, 'bindings');
+        fs.mkdirSync(bindingsDir, { recursive: true });
+        fs.writeFileSync(path.join(bindingsDir, 'runtime.yaml'),
+          `schemaVersion: co-arising.runtime-binding/v2\nsqlDialect: ${dialect}\n`);
+      }
+      const res = compile(dir, bindingsDir);
+      return { res, files: res.passed ? emitV1BlockD(res.canonical, { packageName: 'example.transfer' }).files : {} };
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  }
+  const find = (files, suffix) => Object.entries(files).find(([k]) => k.endsWith(suffix))?.[1];
+
+  test('no bindings declaration: default postgresql everywhere', () => {
+    const { res, files } = generatedWithDialect(null);
+    assert.equal(res.passed, true, JSON.stringify(res.diagnostics, null, 1));
+    const impl = find(files, 'MoneyTransferReconciliationRepositoryImpl.scala');
+    assert.match(impl, /ON CONFLICT \(transaction_id, participant_role, phase\) DO UPDATE/);
+    assert.doesNotMatch(impl, /pending Barry|H-08.*pending/);
+    assert.match(files['conf/service.conf'], /org\.postgresql\.Driver/);
+    assert.match(files['conf/projection.conf'], /dialect = postgres-dialect/);
+    assert.doesNotMatch(files['conf/service.conf'] + files['conf/projection.conf'], /mysql/i);
+    assert.match(files['build.sbt'], /postgresql/);
+    assert.doesNotMatch(files['build.sbt'], /mysql-connector/);
+  });
+
+  test('bindings sqlDialect: mysql switches SQL, conf and build dep', () => {
+    const { res, files } = generatedWithDialect('mysql');
+    assert.equal(res.passed, true, JSON.stringify(res.diagnostics, null, 1));
+    assert.equal(res.canonical.runtime?.sqlDialect, 'mysql');
+    const impl = find(files, 'MoneyTransferReconciliationRepositoryImpl.scala');
+    assert.match(impl, /ON DUPLICATE KEY UPDATE/);
+    assert.doesNotMatch(impl, /ON CONFLICT|EXCLUDED\./);
+    assert.match(files['conf/service.conf'], /com\.mysql\.cj\.jdbc\.Driver/);
+    assert.match(files['conf/projection.conf'], /dialect = mysql-dialect/);
+    assert.match(files['build.sbt'], /mysql-connector/);
+    assert.doesNotMatch(files['build.sbt'], /"org\.postgresql"/);
+  });
+
+  test('invalid sqlDialect in bindings fails compile (fail-closed)', () => {
+    const { res } = generatedWithDialect('oracle');
+    assert.equal(res.passed, false);
+    assert.ok(codes(res).includes('V2_RUNTIME_INVALID_SQL_DIALECT'), codes(res).join(','));
+  });
+
+  test('invalid sqlDialect in canonical fails generation (fail-closed)', () => {
+    const dir = project();
+    try {
+      const res = compile(dir);
+      assert.equal(res.passed, true);
+      res.canonical.runtime = { sqlDialect: 'oracle' };
+      assert.throws(() => emitV1BlockD(res.canonical, { packageName: 'example.transfer' }), /sqlDialect/);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 });

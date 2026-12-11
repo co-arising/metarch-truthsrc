@@ -75,17 +75,17 @@ const bySuffix = (files, suffix) => {
 };
 
 describe('H-08 conf/build reconciliation + validate fail-fast + dev.conf out of prod path', () => {
-  test('conf references (mongo journal, mysql driver, scalikejdbc PlayModule) all have build deps', () => {
+  test('conf references (mongo journal, postgresql driver by default, scalikejdbc PlayModule) all have build deps', () => {
     const files = blockDFiles();
     const conf = Object.entries(files)
       .filter(([k]) => k.startsWith('conf/'))
       .map(([, v]) => v).join('\n');
     const build = bySuffix(files, 'build.sbt');
     assert.match(conf, /akka-contrib-mongodb-persistence-journal/);
-    assert.match(conf, /com\.mysql\.cj\.jdbc\.Driver/);
+    assert.match(conf, /org\.postgresql\.Driver/); // H-08 decided 2026-12-11: bindings sqlDialect, default postgresql
     assert.match(conf, /scalikejdbc\.PlayModule/);
     assert.match(build, /akka-persistence-mongo-scala/, 'mongo journal plugin has no build dependency');
-    assert.match(build, /mysql-connector-java/, 'mysql driver has no build dependency');
+    assert.match(build, /"org\.postgresql" % "postgresql"/, 'postgresql driver has no build dependency');
     assert.match(build, /scalikejdbc-play-initializer/, 'scalikejdbc.PlayModule has no build dependency');
   });
 
