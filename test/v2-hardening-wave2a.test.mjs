@@ -56,10 +56,10 @@ const rulesInput = () => ({
 const renderedRules = () => renderInvariantRuleFiles(rulesInput())
   .find(f => f.path.endsWith('SalaryPlanRules.scala')).content;
 
-describe('H-02 rules fail-closed (no common Decision dependency)', () => {
+describe('H-02 rules fail-closed (common Decision contract)', () => {
   test('uncovered state combination returns Left UNCOVERED_STATE, not default event', () => {
     const src = renderedRules();
-    assert.match(src, /else if \(state\.status == "set" && !state\.deleted\) SalaryPlanAxioms\.checkAfter\(state, List\(PlanDeleted\(p\.today\)\)\)/);
+    assert.match(src, /else if \(state\.status == "set" && !state\.deleted\) \(SalaryPlanAxioms\.checkAfter\(state, List\(PlanDeleted\(p\.today\)\)\)\)\.map\(events => Decision\.fromEvents\(events\)\)/);
     assert.match(src, /else Left\(iMadzError\("UNCOVERED_STATE"/);
     assert.ok(!/else Right\(List\(/.test(src), `unguarded else emits default event:\n${src}`);
   });
@@ -72,10 +72,11 @@ describe('H-02 rules fail-closed (no common Decision dependency)', () => {
     assert.ok(emitIdx < src.indexOf('checkAfter(state, List(PlanDeleted'), '@knowledge must precede emit branch');
   });
 
-  test('Right(Nil) succeed-empty is explicitly marked already-applied/idempotent', () => {
+  test('succeed-empty is Decision.AlreadyApplied, not Right(Nil)', () => {
     const src = renderedRules();
-    assert.match(src, /succeed-empty \(already-applied\/idempotent\)/);
-    assert.match(src, /Right\(Nil\)/);
+    assert.match(src, /succeed-empty: Decision\.AlreadyApplied/);
+    assert.match(src, /Right\(Decision\.AlreadyApplied\(/);
+    assert.ok(!src.includes('Right(Nil)'));
   });
 
   test('multi-branch template does not discard last rule guard into else outcome', () => {
@@ -123,17 +124,17 @@ const aggregateInput = () => ({
   }],
 });
 
-describe('H-03 success reply carries real events (no common envelope dependency)', () => {
-  test('generated Behaviors replies Accepted(events.toVector), empty only when truly empty', () => {
+describe('H-03 success reply carries real events + disposition', () => {
+  test('generated Behaviors replies Accepted(events, Applied), empty only for AlreadyApplied', () => {
     const behaviors = renderAggregateLayerFiles(aggregateInput())
       .find(f => f.path.endsWith('SalaryPlanBehaviors.scala')).content;
-    assert.match(behaviors, /Accepted\(events\.toVector\)/);
-    // Accepted(Vector.empty) may appear only under an events.isEmpty guard
-    // (truthful succeed-empty), never as the unconditional success reply.
+    assert.match(behaviors, /Accepted\(events\.toVector, Disposition\.Applied\)/);
     const behaviorLines = behaviors.split('\n');
     behaviorLines.forEach((line, i) => {
-      if (line.includes('Accepted(Vector.empty)')) {
-        assert.match(behaviorLines[i - 1] ?? '', /events\.isEmpty/,
+      if (line.includes('Accepted(Vector.empty')) {
+        assert.match(line, /Disposition\.AlreadyApplied/,
+          `empty success reply without AlreadyApplied disposition: ${line}`);
+        assert.match(behaviorLines[i - 1] ?? '', /Decision\.AlreadyApplied/,
           `unconditional empty success reply: ${line}`);
       }
     });
@@ -160,7 +161,7 @@ describe('H-03 success reply carries real events (no common envelope dependency)
       const lines = read(rel).split('\n');
       lines.forEach((line, i) => {
         if (line.includes('Accepted(Vector.empty)') && !line.trim().startsWith('//')) {
-          assert.match(lines[i - 1] ?? '', /events\.isEmpty/,
+          assert.match(lines[i - 1] ?? '', /Decision\.AlreadyApplied|Disposition\.AlreadyApplied/,
             `${rel}: unconditional empty reply: ${line.trim()}`);
         }
       });
@@ -221,5 +222,32 @@ describe('H-11 axioms executed on write path before persist (Either channel)', (
     // Execution path goes through the rule, which now axiom-checks (above);
     // postconditions remain checked in Behaviors pre-persist.
     assert.match(behaviors, /checkEventPostconditions\(events\)/);
+  });
+});
+
+describe("H-02/H-03 common Decision contract wiring (Barry approved common change)", () => {
+  test("generated rules are DecisionInvariantRule with decide returning Emit/AlreadyApplied/Left", () => {
+    const src = renderedRules();
+    assert.match(src, /extends DecisionInvariantRule\[Event, State,/);
+    assert.match(src, /override def decide\(state: State, p: DeletePlanParams\): Either\[iMadzError, Decision\[Event\]\]/);
+    assert.match(src, /Decision\.AlreadyApplied\(/);
+    assert.match(src, /Decision\.fromEvents|Decision\.Emit\(/);
+    assert.ok(!src.includes("Right(Nil)"), "succeed-empty must be AlreadyApplied, not Right(Nil)");
+  });
+  test("Behaviors branches on Decision and stamps disposition on Accepted", () => {
+    const behaviors = renderAggregateLayerFiles(aggregateInput())
+      .find(f => f.path.endsWith("SalaryPlanBehaviors.scala")).content;
+    assert.match(behaviors, /\.decide\(state,/);
+    assert.match(behaviors, /Decision\.AlreadyApplied/);
+    assert.match(behaviors, /Accepted\(Vector\.empty, Disposition\.AlreadyApplied\)/);
+    assert.match(behaviors, /Accepted\(events\.toVector, Disposition\.Applied\)/);
+  });
+  test("Protocol Accepted carries disposition and commands carry optional CommandMeta", () => {
+    const files = renderProtocolLayerFiles(protocolInput());
+    const protocol = files.find(f => f.path.endsWith("SalaryPlanProtocol.scala")).content;
+    assert.match(protocol, /final case class Accepted\(events: Vector\[Event\], disposition: Disposition = Disposition\.Applied\)/);
+    assert.match(protocol, /meta: Option\[CommandMeta\] = None/);
+    const helpers = files.find(f => f.path.endsWith("SalaryPlanCommandHelpers.scala")).content;
+    assert.match(helpers, /createDispositionReply/);
   });
 });
