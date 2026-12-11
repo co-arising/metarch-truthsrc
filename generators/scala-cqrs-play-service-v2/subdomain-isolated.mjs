@@ -180,10 +180,17 @@ function renderRootBootstrapModule(basePackage, subdomains, isPostgresOutbox) {
 }
 
 export function mergeSubdomainRoutes(bcLabel, subdomainRouteBlocks) {
+  // Conditional emission (H-28 first slice): health route only when some
+  // subdomain actually declares an HTTP surface; otherwise the merged
+  // table is explicitly empty, matching per-subdomain conf/routes.
+  const hasHttp = subdomainRouteBlocks.some(block =>
+    String(block.content).split('\n').some(raw => /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+\S+\s+/u.test(raw.trim())));
   const lines = [
     `# Unified Play HTTP routes for ${bcLabel} (subdomain package isolation)`,
-    '# Single HTTP adapter: liveness -> controllers.HealthController; business routes grouped by isolated subdomain.',
-    'GET     /health                                                     controllers.HealthController.health()',
+    ...(hasHttp ? [
+      '# Single HTTP adapter: liveness -> controllers.HealthController; business routes grouped by isolated subdomain.',
+      'GET     /health                                                     controllers.HealthController.health()',
+    ] : ['# No HTTP surface declared in any subdomain truth: api/controller/snapshot suite not emitted (conditional emission, H-28).']),
   ];
   const seenRoutes = new Map();
   for (const block of subdomainRouteBlocks) {

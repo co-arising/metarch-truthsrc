@@ -539,3 +539,53 @@ describe('saga completion: exactlyOnce reconciliation runtime + bootstrap assemb
     assert.equal(find(files, 'MoneyTransferReconciliationRepositoryImpl.scala'), undefined);
   });
 });
+
+describe('conditional emission: api/snapshot only with HTTP declaration (Barry 2026-12-11 21:09)', () => {
+  function generated(mutateCanonical = () => {}) {
+    return withProject(() => {}, res => {
+      assert.equal(res.passed, true, JSON.stringify(res.diagnostics, null, 1));
+      mutateCanonical(res.canonical);
+      const out = emitV1BlockD(res.canonical, { packageName: 'example.transfer' });
+      return { files: out.files, handwrittenFiles: out.handwrittenFiles };
+    });
+  }
+  const has = (files, suffix) => Object.keys(files).some(k => k.endsWith(suffix));
+  const API_FILES = [
+    'infrastructure/api/ServerSnapshotProvider.scala',
+    'infrastructure/api/AggregateBackedServerSnapshotProvider.scala',
+    'infrastructure/api/AuthEndpointDsl.scala',
+    'infrastructure/api/CommandDsl.scala',
+    'interfaces/api/ApiDto.scala',
+    'controllers/HealthController.scala',
+    'controllers/HttpContract.scala',
+  ];
+
+  test('no API/controller/snapshot declaration: api suite not emitted, no cloze slot, no binding', () => {
+    const { files, handwrittenFiles } = generated();
+    for (const suffix of API_FILES) {
+      assert.equal(has(files, suffix), false, `${suffix} emitted without HTTP declaration`);
+    }
+    assert.equal(has(handwrittenFiles, 'infrastructure/api/ServerSnapshotProviderImpl.scala'), false,
+      'snapshot cloze slot emitted without HTTP declaration');
+    const mod = Object.entries(files).find(([k]) => k.endsWith('GeneratedBindingsModule.scala'))[1];
+    assert.doesNotMatch(mod, /ServerSnapshotProvider/, 'dangling snapshot binding without HTTP declaration');
+    const routes = files['conf/routes'];
+    assert.ok(routes, 'conf/routes still emitted');
+    assert.doesNotMatch(routes, /HealthController/, 'health route without declaration');
+    // saga + projection unaffected
+    assert.ok(has(files, 'MoneyTransferSagaDefinition.scala'));
+    assert.ok(has(files, 'MoneyTransferReconciliationProjection.scala'));
+    assert.ok(has(files, 'MoneyTransferSagaBootstrap.scala'));
+  });
+
+  test('declared HTTP surface (stateApi opt-in): api suite still emitted', () => {
+    const { files, handwrittenFiles } = generated(c => { c.structures.stateApi = { enabled: true }; });
+    for (const suffix of API_FILES) {
+      assert.ok(has(files, suffix), `${suffix} missing despite HTTP declaration`);
+    }
+    assert.ok(has(handwrittenFiles, 'infrastructure/api/ServerSnapshotProviderImpl.scala'));
+    const mod = Object.entries(files).find(([k]) => k.endsWith('GeneratedBindingsModule.scala'))[1];
+    assert.match(mod, /bind\(classOf\[ServerSnapshotProvider\]\)/);
+    assert.match(files['conf/routes'], /HealthController/);
+  });
+});

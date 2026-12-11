@@ -156,8 +156,10 @@ integrations:
     assert.equal(existsSync(join(isoOut, 'handwritten/test/cn/timedbox/identity/.gitkeep')), true);
     assert.equal(existsSync(join(isoOut, 'handwritten/test/cn/timedbox/planning/.gitkeep')), false);
     assert.equal(existsSync(join(isoOut, 'handwritten/test/cn/timedbox/execution/.gitkeep')), true);
-    assert.equal(existsSync(join(isoOut, 'generated-scaffold/scala/controllers/HealthController.scala')), true);
-    assert.equal(existsSync(join(isoOut, 'generated-scaffold/scala/controllers/identity/HttpContract.scala')), true);
+    // Conditional emission (H-28 first slice): fixture declares no HTTP
+    // surface, so no HealthController/HttpContract/api suite is emitted.
+    assert.equal(existsSync(join(isoOut, 'generated-scaffold/scala/controllers/HealthController.scala')), false);
+    assert.equal(existsSync(join(isoOut, 'generated-scaffold/scala/controllers/identity/HttpContract.scala')), false);
     assert.match(readFileSync(join(isoOut, 'generated-scaffold/conf/application.conf'), 'utf8'), /cn\.timedbox\.modules\.BootstrapModule/);
     // H-08: dev.conf moved out of production conf to handwritten/local.
     assert.equal(existsSync(join(isoOut, 'generated-scaffold/conf/dev.conf')), false);
@@ -320,7 +322,8 @@ integrations:
     assert.equal(existsSync(join(isoOut, 'generated-tests/scala/cn/timedbox/planning/domain/invariants/TimeBlockScheduleEarsSpec.scala')), true);
     assert.equal(existsSync(join(isoOut, 'generated-tests/scala/cn/timedbox/execution/domain/invariants/FocusSessionStartEarsSpec.scala')), true);
     assert.equal(isoEmit.emitted.filter(e => e.kind === 'typescript-interfaces-http').length, 1);
-    assert.equal(isoEmit.emitted.filter(e => e.kind === 'scala-strict-interfaces-http').length, 3);
+    // Conditional emission: no HTTP declaration in fixture => no locked HTTP oracle.
+    assert.equal(isoEmit.emitted.filter(e => e.kind === 'scala-strict-interfaces-http').length, 0);
     assert.equal(isoEmit.emitted.filter(e => e.kind === 'scala-interfaces-http').length, 3);
   } finally {
     rmSync(work, { recursive: true, force: true });
