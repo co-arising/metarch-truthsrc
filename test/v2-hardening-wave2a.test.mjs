@@ -77,6 +77,7 @@ describe('H-02 rules fail-closed (common Decision contract)', () => {
     assert.match(src, /succeed-empty: Decision\.AlreadyApplied/);
     assert.match(src, /Right\(Decision\.AlreadyApplied\(/);
     assert.ok(!src.includes('Right(Nil)'));
+    assert.ok(!src.includes('AlreadyApplied(undefined)'));
   });
 
   test('multi-branch template does not discard last rule guard into else outcome', () => {
