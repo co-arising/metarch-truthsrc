@@ -143,7 +143,7 @@ test('ReadSide projection TCK covers sampleScalaRecordExpr and literalScalaExpr 
   assert.equal(literalScalaExpr('v', { kind: 'unknown' }, nominalIdx), '"v"');
 });
 
-test('ScalaTest domain and application spec emitters cover snapshot assertions and all Scala literal/type branches', () => {
+test('ScalaTest domain and application spec emitters cover whole-command value assertions and all Scala literal/type branches', () => {
   const canonicalV2 = {
     system: 'wave9',
     context: 'orders',
@@ -330,12 +330,16 @@ test('ScalaTest domain and application spec emitters cover snapshot assertions a
   };
 
   const appSpec = emitExecutableScalaApplicationSpec(canonicalV2, appBehavior, { packageName: 'demo.orders' });
-  assert.match(appSpec.content, /expected non-empty string for snapshot-derived Order\.PlaceOrder\.snapStr/u);
-  assert.match(appSpec.content, /expected integer value for snapshot-derived Order\.PlaceOrder\.snapInt/u);
-  assert.match(appSpec.content, /expected decimal value for snapshot-derived Order\.PlaceOrder\.snapDec/u);
-  assert.match(appSpec.content, /expected boolean value for snapshot-derived Order\.PlaceOrder\.snapBool/u);
-  assert.match(appSpec.content, /expected principal-bound Order\.PlaceOrder\.actorId/u);
-  assert.match(appSpec.content, /expected non-empty collection for Order\.PlaceOrder\.items/u);
+  // H-10: whole dispatch command asserted by value (snapshot/principal/
+  // payload fields all pinned), replacing non-null/type-only assertions.
+  assert.match(appSpec.content, /assert\(dispatched_0 == \("Order\.PlaceOrder", Map\[String, Any\]\(/u);
+  assert.match(appSpec.content, /"snapStr" ->/u);
+  assert.match(appSpec.content, /"snapInt" ->/u);
+  assert.match(appSpec.content, /"snapDec" ->/u);
+  assert.match(appSpec.content, /"snapBool" ->/u);
+  assert.match(appSpec.content, /"actorId" ->/u);
+  assert.match(appSpec.content, /"items" ->/u);
+  assert.ok(!appSpec.content.includes('expected non-null dispatched field'));
   assert.match(appSpec.content, /res\.responseType\.contains\("SubmitAck"\)/u);
   assert.match(appSpec.content, /res\.viewName\.contains\("OrderView"\)/u);
 });

@@ -30,6 +30,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { auditExcuseComments } from './check-excuse-comments.mjs';
 import { auditModuleDependencies } from './check-module-deps.mjs';
+import { auditHardeningWave2c } from './check-hardening-wave2c.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -263,6 +264,10 @@ for (const retiredDir of ['emitter', 'src', 'scaffold', 'lib/v2/bridge']) {
 const excuseAudit = auditExcuseComments(ROOT);
 for (const v of excuseAudit.violations) {
   report(v.file, v.line, v.rule, `${v.label}: ${v.excerpt}`);
+}
+const wave2cAudit = auditHardeningWave2c(ROOT);
+for (const v of wave2cAudit.violations) {
+  report('tools/check-hardening-wave2c.mjs', 1, v.rule, v.message);
 }
 const depAudit = auditModuleDependencies(ROOT);
 for (const c of depAudit.cycles) {
