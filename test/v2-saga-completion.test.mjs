@@ -30,8 +30,9 @@ function project(mutate = () => {}) {
     extraEvents: '',
     reserveEmit: 'TransferOutReserved',
     reserveSlice: null,
-    zoneOutType: 'Map[String, TransferOut]',
-    zoneInType: 'Map[String, RecordIncoming]',
+    reservationsOutType: 'Map[String, TransferOut]',
+    reservationsInType: 'Map[String, RecordIncoming]',
+    reservationSlotOut: 'reservation: transferOut',
     resilienceLine: '    resilience: { maxRetries: 5, timeoutPerAttemptSeconds: 5, recovery: retryIfOngoing }\n',
   };
   mutate(model);
@@ -63,9 +64,9 @@ aggregates:
         type: Int
         default: 1000
       - name: transferOut
-        type: ${model.zoneOutType}
+        type: ${model.reservationsOutType}
       - name: transferIn
-        type: ${model.zoneInType}
+        type: ${model.reservationsInType}
     commands:
       - name: ReserveTransferOut
         parameters:
@@ -150,7 +151,7 @@ ${model.extraEvents}sagas:
       - name: transferOut
         aggregate: Account
         context: TransferOut
-        zone: transferOut
+        ${model.reservationSlotOut}
         direction: out
         entity: fromAccount
         contextFrom: { counterparty: toAccount }
@@ -160,7 +161,7 @@ ${model.extraEvents}sagas:
       - name: transferIn
         aggregate: Account
         context: RecordIncoming
-        zone: transferIn
+        reservation: transferIn
         direction: in
         entity: toAccount
         contextFrom: { counterparty: fromAccount }
@@ -265,30 +266,37 @@ describe('saga completion: metadata gates', () => {
     });
   });
 
-  test('tx zone declared with non-payload value type fails compile (truth/canonical/generated alignment)', () => {
-    withProject(m => { m.zoneOutType = 'Map[String, Int]'; }, res => {
+  test('reservations declared with non-payload value type fails compile (truth/canonical/generated alignment)', () => {
+    withProject(m => { m.reservationsOutType = 'Map[String, Int]'; }, res => {
       assert.equal(res.passed, false);
-      assert.ok(codes(res).includes('V2_SAGA_PARTICIPANT_ZONE_TYPE_MISMATCH'), codes(res).join(','));
+      assert.ok(codes(res).includes('V2_SAGA_PARTICIPANT_RESERVATION_TYPE_MISMATCH'), codes(res).join(','));
     });
   });
 
-  test('valid complete declaration: canonical carries context/zone/entity/expects/reconcileOn', () => {
+  test('old zone slot declaration fails loudly with rename guidance (no dual read)', () => {
+    withProject(m => { m.reservationSlotOut = 'zone: transferOut'; }, res => {
+      assert.equal(res.passed, false);
+      assert.ok(codes(res).includes('V2_SAGA_PARTICIPANT_ZONE_RENAMED'), codes(res).join(','));
+    });
+  });
+
+  test('valid complete declaration: canonical carries context/reservation/entity/expects/reconcileOn', () => {
     withProject(() => {}, res => {
       assert.equal(res.passed, true, JSON.stringify(res.diagnostics, null, 1));
       const saga = res.canonical.structures.sagas.find(s => s.name === 'moneyTransfer');
       const out = saga.participants[0];
       assert.equal(out.context, 'TransferOut');
-      assert.equal(out.zone, 'transferOut');
+      assert.equal(out.reservation, 'transferOut');
       assert.equal(out.entity, 'fromAccount');
       assert.equal(out.direction, 'out');
       assert.deepEqual(out.prepare.expects, ['TransferOutReserved']);
       assert.deepEqual(out.prepare.reconcileOn, ['TransferOutReserved']);
       assert.deepEqual(saga.reconciliation.columns.map(c => c.name), ['amount', 'orderRef', 'counterparty']);
       const agg = res.canonical.structures.aggregates.find(a => a.name === 'Account');
-      const zone = agg.stateFields.find(f => f.name === 'transferOut');
-      assert.equal(zone.resolvedType.kind, 'map');
-      assert.equal(zone.resolvedType.value.typeName, 'TransferOut',
-        'truth zone declaration must align with generated Map[String, TransferOut]');
+      const reservationsField = agg.stateFields.find(f => f.name === 'transferOut');
+      assert.equal(reservationsField.resolvedType.kind, 'map');
+      assert.equal(reservationsField.resolvedType.value.typeName, 'TransferOut',
+        'truth reservations declaration must align with generated Map[String, TransferOut]');
     });
   });
 });
@@ -329,17 +337,19 @@ describe('saga completion: generation', () => {
     assert.match(face, /result: Option\[TransferCompleted\]/);
   });
 
-  test('strict phase declaration: receipt helper + tx-zone query slots, no terminal zone', () => {
+  test('strict phase declaration: receipt helper + reservation query slots, no terminal reservation', () => {
     const files = generated();
     const def = find(files, 'MoneyTransferSagaDefinition.scala');
     assert.match(def, /\.prepare\(StrictPhase\.prepare\(/);
     assert.doesNotMatch(def, /phase = Phase\./, 'phase stated once, by the builder slot');
     assert.doesNotMatch(def, /StrictPhase\.ask/, 'no seven-type-parameter ask in generated code');
     assert.match(def, /receipt = MoneyTransferReceipts\.TransferOutPrepareReceiptHelper/);
-    assert.match(def, /QueryTransferOutTx\(txId, replyTo\)/);
-    assert.match(def, /zoneName = "transferOut"/);
+    assert.match(def, /QueryTransferOutReservation\(txId, replyTo\)/);
+    assert.match(def, /reservationQuery = transferOutReservationQuery/);
     assert.match(def, /receiptHelper\.fromEvents\(aggregateId\(request\.args\)\)\(events\)/);
     assert.doesNotMatch(def, /GetState/, 'query must not pull whole aggregate state');
+    assert.doesNotMatch(def, /zone|Zone/, 'no zone wording in generated declaration (reservation language)');
+    assert.doesNotMatch(def, /reservationName/, 'no reservationName parameter (set identity is the query function)');
   });
 
   test('reconciliation handler subscription set derived from reconcileOn declaration', () => {
@@ -442,7 +452,7 @@ describe('saga completion: TxContext only at protocol boundary (Barry 2026-12-11
     }
   });
 
-  test('fold stores reservation in tx zone on prepare and removes it on confirm/cancel', () => {
+  test('fold stores reservation in reservations on prepare and removes it on confirm/cancel', () => {
     const files = generated();
     const handler = find(files, 'AccountEventHandler.scala');
     assert.ok(handler, Object.keys(files).join('\n'));
@@ -470,7 +480,7 @@ describe('saga completion: TxContext only at protocol boundary (Barry 2026-12-11
     assert.match(rec, /amount = e\.reservation\.amount/);
   });
 
-  test('proto: event PO stays flat, state zone is map of payload PO, no TxContext PO', () => {
+  test('proto: event PO stays flat, state reservations is map of payload PO, no TxContext PO', () => {
     const files = generated();
     const proto = Object.entries(files).filter(([k]) => k.endsWith('.proto')).map(([, v]) => v).join('\n');
     assert.match(proto, /map<string, TransferOutPO> transferOut/);
@@ -749,27 +759,29 @@ describe('saga completion: strict DSL query slot; receipt paradigm (Barry 2026-1
   const find = (files, suffix) => Object.entries(files).find(([k]) => k.endsWith(suffix))?.[1];
   const count = (src, re) => (src.match(re) ?? []).length;
 
-  test('query: tx-zone slot per phase, dedicated command, polarity in library, no GetState', () => {
+  test('query: reservation slot per phase, dedicated command, polarity in library, no GetState', () => {
     const files = generated();
     const def = find(files, 'MoneyTransferSagaDefinition.scala');
     assert.ok(def, Object.keys(files).join('\n'));
-    // Six phase declarations, each with its zone query slot; polarity
-    // itself lives in saga-core StrictTxZone, not in generated copies.
-    assert.equal(count(def, /zoneQuery =/g), 6, def);
+    // Six phase declarations, each with its reservation query slot; polarity
+    // itself lives in saga-core StrictReservation, not in generated copies.
+    assert.equal(count(def, /reservationQuery =/g), 6, def);
     assert.doesNotMatch(def, /GetState/, 'query must not pull whole aggregate state');
-    assert.match(def, /AccountProtocol\.QueryTransferOutTx\(txId, replyTo\)/);
-    assert.match(def, /AccountProtocol\.QueryTransferInTx\(txId, replyTo\)/);
-    assert.match(def, /zoneName = "transferOut"/);
-    assert.match(def, /zoneName = "transferIn"/);
+    assert.doesNotMatch(def, /zone|Zone/, 'no zone wording in generated declaration (reservation language)');
+    assert.doesNotMatch(def, /reservationName/, 'no reservationName parameter (set identity is the query function)');
+    assert.match(def, /AccountProtocol\.QueryTransferOutReservation\(txId, replyTo\)/);
+    assert.match(def, /AccountProtocol\.QueryTransferInReservation\(txId, replyTo\)/);
+    assert.match(def, /reservationQuery = transferOutReservationQuery/);
+    assert.match(def, /reservationQuery = transferInReservationQuery/);
     assert.equal(find(files, 'MoneyTransferParticipantPorts.scala'), undefined);
     // Dedicated protocol commands + read-only handler.
     const protocol = find(files, 'AccountProtocol.scala');
-    assert.match(protocol, /final case class QueryTransferOutTx\(transactionId: String, replyTo: ActorRef\[Option\[TransferOut\]\]\) extends Command/);
-    assert.match(protocol, /final case class QueryTransferInTx\(transactionId: String, replyTo: ActorRef\[Option\[RecordIncoming\]\]\) extends Command/);
+    assert.match(protocol, /final case class QueryTransferOutReservation\(transactionId: String, replyTo: ActorRef\[Option\[TransferOut\]\]\) extends Command/);
+    assert.match(protocol, /final case class QueryTransferInReservation\(transactionId: String, replyTo: ActorRef\[Option\[RecordIncoming\]\]\) extends Command/);
     const behaviors = find(files, 'AccountBehaviors.scala');
     assert.ok(behaviors, Object.keys(files).join('\n'));
-    assert.match(behaviors, /case QueryTransferOutTx\(transactionId, replyTo\) =>\s*\n\s*Effect\.reply\(replyTo\)\(state\.transferOut\.get\(transactionId\)\)/);
-    assert.match(behaviors, /case QueryTransferInTx\(transactionId, replyTo\) =>\s*\n\s*Effect\.reply\(replyTo\)\(state\.transferIn\.get\(transactionId\)\)/);
+    assert.match(behaviors, /case QueryTransferOutReservation\(transactionId, replyTo\) =>\s*\n\s*Effect\.reply\(replyTo\)\(state\.transferOut\.get\(transactionId\)\)/);
+    assert.match(behaviors, /case QueryTransferInReservation\(transactionId, replyTo\) =>\s*\n\s*Effect\.reply\(replyTo\)\(state\.transferIn\.get\(transactionId\)\)/);
   });
 
   test('receipt paradigm: per-phase typed receipts, ReceiptHelpers fromEvents/fromConfirmation, per-phase pins', () => {
@@ -795,7 +807,7 @@ describe('saga completion: strict DSL query slot; receipt paradigm (Barry 2026-1
     assert.match(receipts, /orderRef: Option\[String\]/);
     assert.match(receipts, /aggregateId: String/);
     // Paradigm functions: fromEvents picks the declared event by type;
-    // fromConfirmation builds the same type from zone/confirmation info.
+    // fromConfirmation builds the same type from reservation/confirmation info.
     assert.equal(count(receipts, /override def fromEvents\(aggregateId: String\): Vector\[AccountEntity\.Event\] => Option\[/g), 6, receipts);
     assert.equal(count(receipts, /override def fromConfirmation\(/g), 6, receipts);
     assert.equal(count(receipts, /extends ReceiptHelper\[AccountEntity\.Event, /g), 6, receipts);
@@ -910,27 +922,27 @@ describe('saga completion: strict DSL declaration slimming (Barry 2026-12-12)', 
     assert.ok(start >= 0 && end > start, def);
     const declLines = end - start + 1;
     assert.ok(declLines < 100, `declaration segment ${declLines} lines, expected < 100 (was 172)`);
-    // Named functions beside the declaration: per-role ref/zoneQuery shared
+    // Named functions beside the declaration: per-role ref/reservationQuery shared
     // across the three phases, per-phase command constructors, one generic
     // mapReply helper for the aggregate (not six inline copies).
-    for (const fn of ['transferOutRef', 'transferInRef', 'transferOutZoneQuery', 'transferInZoneQuery',
+    for (const fn of ['transferOutRef', 'transferInRef', 'transferOutReservationQuery', 'transferInReservationQuery',
       'reserveTransferOut', 'commitTransferOut', 'releaseTransferOut',
       'recordIncomingTransfer', 'commitTransferIn', 'cancelIncomingTransfer']) {
       assert.match(def, new RegExp(`private def ${fn}\\(`), fn);
     }
-    assert.match(def, /private def mapAccountReply\[R, Zone\]\(/);
+    assert.match(def, /private def mapAccountReply\[R, Reservation\]\(/);
     assert.equal(count(def, /mapAccountReply\(/g), 6, 'six wiring calls; definition is the generic helper above');
     assert.equal(count(def, /case AccountProtocol\.Accepted/g), 2,
       'reply matching lives once in the generic helper, not per phase');
     assert.equal(count(def, /ref = transferOutRef/g), 3, 'role ref shared by three phases');
-    assert.equal(count(def, /zoneQuery = transferOutZoneQuery/g), 3, 'role zoneQuery shared by three phases');
+    assert.equal(count(def, /reservationQuery = transferOutReservationQuery/g), 3, 'role reservationQuery shared by three phases');
     // Semantics unchanged, now in the helper: AlreadyApplied ->
     // fromConfirmation, missing expected event -> Unknown, Refused -> Rejected.
     assert.match(def, /case AccountProtocol\.Accepted\(_, Disposition\.AlreadyApplied\)/);
     assert.match(def, /case None => Unknown\(request\.identity,/);
     assert.match(def, /case AccountProtocol\.Refused\(error\) =>\s*\n\s*Rejected\(request\.identity,/);
-    // Timeout binding value in both places: zone query ask + phase timeout.
+    // Timeout binding value in both places: reservation query ask + phase timeout.
     assert.equal(count(def, /timeout = 5\.seconds/g), 6, def);
-    assert.equal(count(def, /Timeout\(5\.seconds\)/g), 2, 'one per role zoneQuery');
+    assert.equal(count(def, /Timeout\(5\.seconds\)/g), 2, 'one per role reservationQuery');
   });
 });

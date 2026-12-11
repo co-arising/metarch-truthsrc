@@ -10,7 +10,7 @@
 // declaration wires participant -> prepare/confirm/cancel commands in
 // metadata. Compile gate: participant commands must carry a
 // transactionId slot, and the fold must record the txId into state
-// (the tx zone, e.g. transferOut[transactionId]); missing either is a
+// (the reservations, e.g. transferOut[transactionId]); missing either is a
 // compile failure.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
@@ -188,7 +188,7 @@ describe('saga participant compile gate', () => {
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 
-  test('generated aggregate rule: duplicate prepare (txId in state zone) -> AlreadyApplied before emit', () => {
+  test('generated aggregate rule: duplicate prepare (txId in state reservations) -> AlreadyApplied before emit', () => {
     const dir = project();
     try {
       const res = compile(dir);
@@ -199,25 +199,25 @@ describe('saga participant compile gate', () => {
       const found = fs.existsSync(rulesPath) ? [rulesPath] : [];
       assert.ok(found.length > 0, 'AccountRules.scala not generated');
       const rules = fs.readFileSync(rulesPath, 'utf8');
-      // Coordinator re-try of prepare: state zone already holds the txId,
+      // Coordinator re-try of prepare: state reservations already holds the txId,
       // so the generated decide answers AlreadyApplied and emits nothing;
       // the business event is emitted only on the first prepare.
       const guardIdx = rules.indexOf('state.transferOut.contains(p.transactionId)');
-      assert.ok(guardIdx >= 0, `tx zone guard missing:\n${rules}`);
+      assert.ok(guardIdx >= 0, `reservations guard missing:\n${rules}`);
       const alreadyIdx = rules.indexOf('Decision.AlreadyApplied', guardIdx);
       const emitIdx = rules.indexOf('TransferOutRequested(', guardIdx);
-      assert.ok(alreadyIdx > guardIdx, 'AlreadyApplied must follow tx zone guard');
+      assert.ok(alreadyIdx > guardIdx, 'AlreadyApplied must follow reservations guard');
       assert.ok(emitIdx > alreadyIdx, 'business event emit must come after AlreadyApplied branch');
       assert.ok(rules.includes('state.transferIn.contains(p.transactionId)'),
         'transfer-in role guard missing (same aggregate, second participant role)');
       // Confirm/cancel must NOT get the AlreadyApplied guard: txId in
-      // the zone is their precondition (commit/cancel closes it).
+      // the held reservation is their precondition (commit/cancel closes it).
       assert.equal(rules.split('state.transferOut.contains(p.transactionId)').length - 1, 1,
         'transferOut guard must appear only on prepare, not confirm/cancel');
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 
-  test('multi-branch aggregate rule also prepends AlreadyApplied tx zone check', () => {
+  test('multi-branch aggregate rule also prepends AlreadyApplied reservations check', () => {
     const dir = project();
     try {
       fs.writeFileSync(path.join(dir, 'behaviors/domain/reserve.ears'), `
@@ -238,7 +238,7 @@ rules:
       const rules = fs.readFileSync(
         path.join(outDir, 'generated-scaffold/scala/example/transfer/domain/invariants/AccountRules.scala'), 'utf8');
       const guardIdx = rules.indexOf('state.transferOut.contains(p.transactionId)');
-      assert.ok(guardIdx >= 0, `tx zone guard missing:\n${rules}`);
+      assert.ok(guardIdx >= 0, `reservations guard missing:\n${rules}`);
       assert.ok(rules.indexOf('PARTICIPANT_TXID_ALREADY_APPLIED', guardIdx) > guardIdx);
       assert.ok(rules.indexOf('TransferOutRequested(', guardIdx) > guardIdx);
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
