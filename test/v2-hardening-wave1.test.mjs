@@ -101,3 +101,32 @@ describe('H-07 generator write deny-zone (.github/)', () => {
     } finally { fs.rmSync(tmpDir, { recursive: true, force: true }); }
   });
 });
+
+import { parseEars } from '../lib/ears/parser.mjs';
+import { normalizeEars } from '../lib/ears/normalize.mjs';
+import { bindEarsSpec, buildSymbolTableFromCompiled } from '../lib/ears/binder.mjs';
+
+describe('H-15 binder reconciliation blind spots', () => {
+  test('slice header target command segment is validated', () => {
+    const canonical = { aggregates: [{ name: 'QuotaPool', commands: [{ name: 'ReserveQuota', produces: ['QuotaReserved'] }], events: [{ name: 'QuotaReserved' }] }], stories: [], readModels: [] };
+    const layout = { contexts: ['demo'], declarations: [
+      { ref: { context: 'demo', kind: 'aggregate', owner: [], id: 'QuotaPool' }, valueType: null },
+      { ref: { context: 'demo', kind: 'command', owner: ['QuotaPool'], id: 'ReserveQuota' }, valueType: null },
+      { ref: { context: 'demo', kind: 'event', owner: ['QuotaPool'], id: 'QuotaReserved' }, valueType: null },
+    ] };
+    const sym = buildSymbolTableFromCompiled({ canonical, layout, exactTypes: [] });
+    const norm = normalizeEars(parseEars(`
+slice QuotaPool.OldReserveName
+rules:
+  [Q_OK] WHEN ReserveQuota SHALL emit QuotaReserved
+`));
+    const bound = bindEarsSpec(norm, sym, {});
+    assert.ok(bound.diagnostics.some(d => d.code === 'EARS_UNKNOWN_COMMAND' && /OldReserveName/.test(d.message)),
+      `expected header command diagnostic, got ${JSON.stringify(bound.diagnostics)}`);
+  });
+  test('pin action with empty declared pins is not silently skipped', () => {
+    const src = read('lib/ears/binder.mjs');
+    assert.ok(!src.includes('if (pinsSet.size > 0 && !pinsSet.has(act.artifact))'));
+    assert.match(src, /EARS_PIN_UNDECLARED/);
+  });
+});
