@@ -32,6 +32,7 @@ function project(mutate = () => {}) {
     reserveSlice: null,
     zoneOutType: 'Map[String, TransferOut]',
     zoneInType: 'Map[String, RecordIncoming]',
+    resilienceLine: '    resilience: { maxRetries: 5, timeoutPerAttemptSeconds: 5, recovery: retryIfOngoing }\n',
   };
   mutate(model);
   fs.writeFileSync(path.join(dir, 'structures/model.yaml'), `
@@ -170,8 +171,7 @@ ${model.extraEvents}sagas:
       - positive: amount
       - distinct: [fromAccount, toAccount]
     onResult: TransferCompleted
-    resilience: { maxRetries: 5, timeoutPerAttemptSeconds: 5, recovery: retryIfOngoing }
-    errorRules: { nonRetryable: [BAD_AMOUNT] }
+${model.resilienceLine}    errorRules: { nonRetryable: [BAD_AMOUNT] }
 ${model.reconciliation}${model.sagaExtra}`);
   const slice = (aggCmd, event, post) => `
 slice Account.${aggCmd}
@@ -660,6 +660,76 @@ describe('sql dialect: bindings config, default postgresql (Barry 2026-12-11 21:
       assert.equal(res.passed, true);
       res.canonical.runtime = { sqlDialect: 'oracle' };
       assert.throws(() => emitV1BlockD(res.canonical, { packageName: 'example.transfer' }), /sqlDialect/);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+});
+
+
+describe('saga timeout: bindings config, truth declaration wins (Barry 2026-12-11 late)', () => {
+  function generatedWithTimeout({ binding = null, mutate = () => {} } = {}) {
+    const dir = project(mutate);
+    try {
+      let bindingsDir = null;
+      if (binding !== null) {
+        bindingsDir = path.join(dir, 'bindings');
+        fs.mkdirSync(bindingsDir, { recursive: true });
+        fs.writeFileSync(path.join(bindingsDir, 'runtime.yaml'),
+          `schemaVersion: co-arising.runtime-binding/v2\nsagaTimeoutSeconds: ${binding}\n`);
+      }
+      const res = compile(dir, bindingsDir);
+      const files = res.passed ? {
+        ...emitV1OrchestrationSuite(res.canonical, { packageName: 'example.transfer' }).files,
+        ...emitV1BlockD(res.canonical, { packageName: 'example.transfer' }).files,
+      } : {};
+      return { res, files };
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  }
+  const find = (files, suffix) => Object.entries(files).find(([k]) => k.endsWith(suffix))?.[1];
+  const noTruthTimeout = m => { m.resilienceLine = ''; };
+
+  test('no declaration anywhere: default 5 seconds in definition and client', () => {
+    const { res, files } = generatedWithTimeout({ mutate: noTruthTimeout });
+    assert.equal(res.passed, true, JSON.stringify(res.diagnostics, null, 1));
+    assert.match(find(files, 'MoneyTransferSagaDefinition.scala'), /Timeout\(5\.seconds\)/);
+    assert.match(find(files, 'MoneyTransferSagaClient.scala'), /Timeout\(5\.seconds\)/);
+  });
+
+  test('bindings sagaTimeoutSeconds applies when truth is silent', () => {
+    const { res, files } = generatedWithTimeout({ binding: 9, mutate: noTruthTimeout });
+    assert.equal(res.passed, true, JSON.stringify(res.diagnostics, null, 1));
+    assert.equal(res.canonical.runtime?.sagaTimeoutSeconds, 9);
+    assert.match(find(files, 'MoneyTransferSagaDefinition.scala'), /Timeout\(9\.seconds\)/);
+    assert.match(find(files, 'MoneyTransferSagaDefinition.scala'), /timeout = 9\.seconds/);
+    assert.match(find(files, 'MoneyTransferSagaClient.scala'), /Timeout\(9\.seconds\)/);
+    assert.doesNotMatch(find(files, 'MoneyTransferSagaDefinition.scala'), /Timeout\(5\.seconds\)/);
+  });
+
+  test('truth resilience.timeoutPerAttemptSeconds wins over bindings', () => {
+    const { res, files } = generatedWithTimeout({
+      binding: 9,
+      mutate: m => { m.resilienceLine = '    resilience: { maxRetries: 5, timeoutPerAttemptSeconds: 7, recovery: retryIfOngoing }\n'; },
+    });
+    assert.equal(res.passed, true, JSON.stringify(res.diagnostics, null, 1));
+    assert.match(find(files, 'MoneyTransferSagaDefinition.scala'), /Timeout\(7\.seconds\)/);
+    assert.match(find(files, 'MoneyTransferSagaClient.scala'), /Timeout\(7\.seconds\)/);
+  });
+
+  test('invalid sagaTimeoutSeconds in bindings fails compile (fail-closed)', () => {
+    for (const bad of ['0', '-3', 'abc']) {
+      const { res } = generatedWithTimeout({ binding: bad, mutate: noTruthTimeout });
+      assert.equal(res.passed, false, `binding ${bad} accepted`);
+      assert.ok(codes(res).includes('V2_RUNTIME_INVALID_SAGA_TIMEOUT'), codes(res).join(','));
+    }
+  });
+
+  test('invalid sagaTimeoutSeconds in canonical fails generation (fail-closed)', () => {
+    const dir = project(noTruthTimeout);
+    try {
+      const res = compile(dir);
+      assert.equal(res.passed, true);
+      res.canonical.runtime = { sagaTimeoutSeconds: -1 };
+      assert.throws(() => emitV1OrchestrationSuite(res.canonical, { packageName: 'example.transfer' }),
+        /sagaTimeoutSeconds/);
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 });
