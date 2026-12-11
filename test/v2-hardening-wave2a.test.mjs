@@ -145,6 +145,8 @@ describe('H-03 success reply carries real events (no common envelope dependency)
       .find(f => f.path.endsWith('SalaryPlanCommandHelpers.scala')).content;
     assert.ok(!helpers.includes('Accepted(Vector.empty)'),
       `helper still lies about events:\n${helpers}`);
+    assert.match(helpers, /SUCCESS_REPLY_EVENTS_UNAVAILABLE/);
+    assert.ok(!helpers.includes('throw new'), 'application layer must not throw');
     const template = read('lib/v2/targets/scala-play/families/protocol-layer.mjs');
     assert.ok(!template.includes('Accepted(Vector.empty)'),
       'protocol-layer template still contains hardcoded Accepted(Vector.empty)');
