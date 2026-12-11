@@ -29,6 +29,8 @@ function project(mutate = () => {}) {
     extraEvents: '',
     reserveEmit: 'TransferOutReserved',
     reserveSlice: null,
+    zoneOutType: 'Map[String, TransferOut]',
+    zoneInType: 'Map[String, RecordIncoming]',
   };
   mutate(model);
   fs.writeFileSync(path.join(dir, 'structures/model.yaml'), `
@@ -59,9 +61,9 @@ aggregates:
         type: Int
         default: 1000
       - name: transferOut
-        type: Map[String, Int]
+        type: ${model.zoneOutType}
       - name: transferIn
-        type: Map[String, Int]
+        type: ${model.zoneInType}
     commands:
       - name: ReserveTransferOut
         parameters:
@@ -181,17 +183,17 @@ rules:
 ${post}`;
   const slices = {
     'reserve.ears': model.reserveSlice ?? slice('ReserveTransferOut', model.reserveEmit,
-      "          account.transferOut'[transactionId] = amount\n          account.balance' = account.balance - amount\n"),
+      "          account.transferOut'[transactionId] = reservation\n          account.balance' = account.balance - amount\n"),
     'commit-out.ears': slice('CommitTransferOut', 'TransferOutCommitted',
-      "          account.transferOut'[transactionId] = amount\n"),
+      "          account.transferOut'[transactionId] = reservation\n"),
     'release-out.ears': slice('ReleaseTransferOut', 'TransferOutReleased',
-      "          account.transferOut'[transactionId] = amount\n          account.balance' = account.balance + amount\n"),
+      "          account.transferOut'[transactionId] = reservation\n          account.balance' = account.balance + amount\n"),
     'record-in.ears': slice('RecordIncomingTransfer', 'TransferInRecorded',
-      "          account.transferIn'[transactionId] = amount\n"),
+      "          account.transferIn'[transactionId] = reservation\n"),
     'commit-in.ears': slice('CommitTransferIn', 'TransferInCommitted',
-      "          account.transferIn'[transactionId] = amount\n          account.balance' = account.balance + amount\n"),
+      "          account.transferIn'[transactionId] = reservation\n          account.balance' = account.balance + amount\n"),
     'cancel-in.ears': slice('CancelIncomingTransfer', 'TransferInCancelled',
-      "          account.transferIn'[transactionId] = amount\n"),
+      "          account.transferIn'[transactionId] = reservation\n"),
   };
   for (const [name, content] of Object.entries(slices)) {
     fs.writeFileSync(path.join(dir, 'behaviors/domain', name), content);
@@ -261,6 +263,13 @@ describe('saga completion: metadata gates', () => {
     });
   });
 
+  test('tx zone declared with non-payload value type fails compile (truth/canonical/generated alignment)', () => {
+    withProject(m => { m.zoneOutType = 'Map[String, Int]'; }, res => {
+      assert.equal(res.passed, false);
+      assert.ok(codes(res).includes('V2_SAGA_PARTICIPANT_ZONE_TYPE_MISMATCH'), codes(res).join(','));
+    });
+  });
+
   test('valid complete declaration: canonical carries context/zone/entity/expects/reconcileOn', () => {
     withProject(() => {}, res => {
       assert.equal(res.passed, true, JSON.stringify(res.diagnostics, null, 1));
@@ -273,6 +282,11 @@ describe('saga completion: metadata gates', () => {
       assert.deepEqual(out.prepare.expects, ['TransferOutReserved']);
       assert.deepEqual(out.prepare.reconcileOn, ['TransferOutReserved']);
       assert.deepEqual(saga.reconciliation.columns.map(c => c.name), ['amount', 'orderRef', 'counterparty']);
+      const agg = res.canonical.structures.aggregates.find(a => a.name === 'Account');
+      const zone = agg.stateFields.find(f => f.name === 'transferOut');
+      assert.equal(zone.resolvedType.kind, 'map');
+      assert.equal(zone.resolvedType.value.typeName, 'TransferOut',
+        'truth zone declaration must align with generated Map[String, TransferOut]');
     });
   });
 });
@@ -340,13 +354,13 @@ rules:
         WHEN ReserveTransferOut
         SHALL emit TransferOutReserved
         post:
-          account.transferOut'[transactionId] = amount
+          account.transferOut'[transactionId] = reservation
           account.balance' = account.balance - amount
   [LARGE] WHILE amount > 10000
         WHEN ReserveTransferOut
         SHALL emit TransferOutAuditLogged
         post:
-          account.transferOut'[transactionId] = amount
+          account.transferOut'[transactionId] = reservation
           account.balance' = account.balance - amount
 `;
       m.prepareExpects = '[TransferOutReserved, TransferOutAuditLogged]';
@@ -370,7 +384,7 @@ rules:
   });
 });
 
-describe('saga completion: TxContext carried, not unpacked (Barry 2026-12-11 17:25)', () => {
+describe('saga completion: TxContext only at protocol boundary (Barry 2026-12-11 17:25 + 18:28)', () => {
   function generated(mutate = () => {}) {
     return withProject(mutate, res => {
       assert.equal(res.passed, true, JSON.stringify(res.diagnostics, null, 1));
@@ -390,17 +404,18 @@ describe('saga completion: TxContext carried, not unpacked (Barry 2026-12-11 17:
   }
   const find = (files, suffix) => Object.entries(files).find(([k]) => k.endsWith(suffix))?.[1];
 
-  test('protocol command and entity event/state carry TxContext[Payload] whole', () => {
+  test('command carries TxContext whole; event/state are domain types without TxContext', () => {
     const files = generated();
     const protocol = find(files, 'AccountProtocol.scala');
     assert.match(protocol, /final case class ReserveTransferOut\(\s*context: TxContext\[TransferOut\]/);
     assert.match(protocol, /final case class RecordIncomingTransfer\(\s*context: TxContext\[RecordIncoming\]/);
     assert.doesNotMatch(protocol, /ReserveTransferOut\(\s*transactionId: String/);
     const entity = find(files, 'AccountEntity.scala');
-    assert.match(entity, /transferOut: Map\[String, TxContext\[TransferOut\]\]/);
-    assert.match(entity, /transferIn: Map\[String, TxContext\[RecordIncoming\]\]/);
-    assert.match(entity, /final case class TransferOutReserved\(context: TxContext\[TransferOut\]\)/);
-    assert.doesNotMatch(entity, /TransferOutReserved\(\s*transactionId: String/);
+    assert.match(entity, /transferOut: Map\[String, TransferOut\]/);
+    assert.match(entity, /transferIn: Map\[String, RecordIncoming\]/);
+    assert.match(entity, /final case class TransferOutReserved\(transactionId: String, reservation: TransferOut\)/);
+    assert.match(entity, /final case class TransferInRecorded\(transactionId: String, reservation: RecordIncoming\)/);
+    assert.doesNotMatch(entity, /TxContext/, 'domain entity must not depend on saga TxContext');
   });
 
   test('SagaDefinition and ports pass context whole; no context.payload unpacking', () => {
@@ -414,34 +429,43 @@ describe('saga completion: TxContext carried, not unpacked (Barry 2026-12-11 17:
     }
   });
 
-  test('fold stores context in tx zone on prepare and removes it on confirm/cancel', () => {
+  test('fold stores reservation in tx zone on prepare and removes it on confirm/cancel', () => {
     const files = generated();
     const handler = find(files, 'AccountEventHandler.scala');
     assert.ok(handler, Object.keys(files).join('\n'));
-    assert.match(handler, /transferOut = state\.transferOut\.updated\(event\.context\.transactionId, event\.context\)/);
-    assert.match(handler, /transferOut = state\.transferOut - event\.context\.transactionId/);
-    assert.match(handler, /balance = \(state\.balance - event\.context\.payload\.amount\)/);
+    assert.match(handler, /transferOut = state\.transferOut\.updated\(event\.transactionId, event\.reservation\)/);
+    assert.match(handler, /transferOut = state\.transferOut - event\.transactionId/);
+    assert.match(handler, /balance = \(state\.balance - event\.reservation\.amount\)/);
+    assert.doesNotMatch(handler, /TxContext/, 'domain fold must not depend on saga TxContext');
   });
 
-  test('decide params carry context; event constructed from p.context; reconciliation reads context.payload', () => {
+  test('decide params are domain-shaped; boundary converts context; reconciliation reads reservation', () => {
     const files = generated();
     const params = find(files, 'AccountRuleParams.scala');
-    assert.match(params, /final case class ReserveTransferOutParams\(context: TxContext\[TransferOut\]\)/);
+    assert.match(params, /final case class ReserveTransferOutParams\(transactionId: String, reservation: TransferOut\)/);
+    assert.doesNotMatch(params, /TxContext/, 'domain params must not depend on saga TxContext');
+    const helpers = find(files, 'AccountCommandHelpers.scala');
+    assert.ok(helpers, Object.keys(files).join('\n'));
+    assert.match(helpers, /ReserveTransferOutParams\(command\.context\.transactionId, command\.context\.payload\)/);
     const rules = find(files, 'AccountRules.scala');
-    assert.match(rules, /TransferOutReserved\(p\.context\)/);
+    assert.match(rules, /TransferOutReserved\(p\.transactionId, p\.reservation\)/);
     assert.match(rules, /state\.transferOut\.contains\(p\.transactionId\)/); // AlreadyApplied guard kept
+    assert.match(rules, /e\.reservation\.counterparty/); // postconditions read domain event
+    assert.doesNotMatch(rules, /TxContext/, 'domain rules must not depend on saga TxContext');
     const rec = find(files, 'MoneyTransferReconciliation.scala');
-    assert.match(rec, /transactionId = e\.context\.transactionId/);
-    assert.match(rec, /amount = e\.context\.payload\.amount/);
+    assert.match(rec, /transactionId = e\.transactionId/);
+    assert.match(rec, /amount = e\.reservation\.amount/);
   });
 
-  test('proto: event PO stays flat, state zone is map of TxContext PO', () => {
+  test('proto: event PO stays flat, state zone is map of payload PO, no TxContext PO', () => {
     const files = generated();
     const proto = Object.entries(files).filter(([k]) => k.endsWith('.proto')).map(([, v]) => v).join('\n');
-    assert.match(proto, /map<string, TransferOutTxContextPO> transferOut/);
-    assert.match(proto, /message TransferOutTxContextPO/);
+    assert.match(proto, /map<string, TransferOutPO> transferOut/);
+    assert.match(proto, /map<string, RecordIncomingPO> transferIn/);
+    assert.doesNotMatch(proto, /TxContextPO/);
     const conv = find(files, 'AccountProtoConverters.scala');
-    assert.match(conv, /value\.context\.payload\.amount/);
-    assert.match(conv, /context = TxContext\(value\.transactionId, decodeTransferOutPO/);
+    assert.match(conv, /amount = value\.reservation\.amount/);
+    assert.match(conv, /TransferOutReserved\(transactionId = value\.transactionId, reservation = decodeTransferOutPO/);
+    assert.doesNotMatch(conv, /TxContext/, 'persistence converters map domain types, not saga TxContext');
   });
 });

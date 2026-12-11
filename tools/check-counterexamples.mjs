@@ -26,6 +26,9 @@
 // - TxContext unpacking (Barry 2026-12-11 17:25): saga wiring templates
 //   must pass TxContext[Payload] whole into the participant command;
 //   context.payload.* field unpacking makes the type constraint fake.
+// - TxContext in domain layer (Barry 2026-12-11 18:28): TxContext is a
+//   saga coordination type; domain params/event/state templates must
+//   not reference it — they carry the domain reservation instead.
 // - Participant saga assembly (H-22): orchestration must route complete
 //   participant declarations to the real SagaDefinition/PhasePort/
 //   reconciliation emission, never the string-fold shadow module; the
@@ -48,6 +51,25 @@ function walk(dir, out = []) {
     else if (e.name.endsWith(".mjs")) out.push(full);
   }
   return out;
+}
+
+// Domain-layer templates must not depend on saga TxContext.
+function auditDomainTxContext(root) {
+  const violations = [];
+  for (const rel of [
+    "lib/v2/targets/scala-play/families/domain-entity.mjs",
+    "lib/v2/targets/scala-play/families/aggregate-invariant-rules.mjs",
+    "lib/v2/targets/scala-play/families/proto-converter.mjs",
+  ]) {
+    const full = path.join(root, rel);
+    if (!fs.existsSync(full)) continue;
+    const text = fs.readFileSync(full, "utf8").split("\n")
+      .filter(l => !l.trim().startsWith("//")).join("\n");
+    if (/TxContext|tx-context/.test(text)) {
+      violations.push({ rule: "counterexample/txcontext-in-domain", message: `${rel} references TxContext; domain params/event/state must carry the domain reservation, TxContext stays at the protocol boundary` });
+    }
+  }
+  return violations;
 }
 
 export function auditCounterexamples(root) {
@@ -113,6 +135,7 @@ export function auditCounterexamples(root) {
       if (!sagaText.includes(needle)) violations.push({ rule: "counterexample/saga-shadow-module", message: `saga-definition.mjs missing ${label} (${needle})` });
     }
   }
+  violations.push(...auditDomainTxContext(root));
   if (silentNumericDefaults > BASELINES.silentNumericDefaults) {
     violations.push({ rule: "counterexample/silent-numeric-default", message: `silent numeric defaults ${silentNumericDefaults} > baseline ${BASELINES.silentNumericDefaults} (ratchet, only down; H-14)` });
   }
