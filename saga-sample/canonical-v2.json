@@ -1,0 +1,3111 @@
+{
+  "schemaVersion": "co-arising.canonical/v2",
+  "system": "transfer",
+  "subdomain": "account",
+  "context": "account",
+  "canonicalSha256": "2d024799e44349a84351bc44713db962f7febbd53400f50d5d5bdc3d8aeb162a",
+  "structures": {
+    "exactTypes": [],
+    "valueObjects": [
+      {
+        "name": "TransferOut",
+        "fields": [
+          {
+            "name": "counterparty",
+            "type": "String",
+            "enumValues": null,
+            "source": null,
+            "resolvedType": {
+              "kind": "string",
+              "typeName": "String"
+            }
+          },
+          {
+            "name": "amount",
+            "type": "Int",
+            "enumValues": null,
+            "source": null,
+            "resolvedType": {
+              "kind": "int",
+              "typeName": "Int"
+            }
+          },
+          {
+            "name": "orderRef",
+            "type": "String",
+            "enumValues": null,
+            "source": null,
+            "resolvedType": {
+              "kind": "string",
+              "typeName": "String"
+            }
+          }
+        ]
+      },
+      {
+        "name": "RecordIncoming",
+        "fields": [
+          {
+            "name": "counterparty",
+            "type": "String",
+            "enumValues": null,
+            "source": null,
+            "resolvedType": {
+              "kind": "string",
+              "typeName": "String"
+            }
+          },
+          {
+            "name": "amount",
+            "type": "Int",
+            "enumValues": null,
+            "source": null,
+            "resolvedType": {
+              "kind": "int",
+              "typeName": "Int"
+            }
+          },
+          {
+            "name": "orderRef",
+            "type": "String",
+            "enumValues": null,
+            "source": null,
+            "resolvedType": {
+              "kind": "string",
+              "typeName": "String"
+            }
+          }
+        ]
+      },
+      {
+        "name": "MoneyTransferArgs",
+        "fields": [
+          {
+            "name": "fromAccount",
+            "type": "String",
+            "enumValues": null,
+            "source": null,
+            "resolvedType": {
+              "kind": "string",
+              "typeName": "String"
+            }
+          },
+          {
+            "name": "toAccount",
+            "type": "String",
+            "enumValues": null,
+            "source": null,
+            "resolvedType": {
+              "kind": "string",
+              "typeName": "String"
+            }
+          },
+          {
+            "name": "amount",
+            "type": "Int",
+            "enumValues": null,
+            "source": null,
+            "resolvedType": {
+              "kind": "int",
+              "typeName": "Int"
+            }
+          },
+          {
+            "name": "orderRef",
+            "type": "String",
+            "enumValues": null,
+            "source": null,
+            "resolvedType": {
+              "kind": "string",
+              "typeName": "String"
+            }
+          }
+        ]
+      }
+    ],
+    "aggregates": [
+      {
+        "name": "Account",
+        "aliases": [
+          "account",
+          "state"
+        ],
+        "idField": "id",
+        "stateFields": [
+          {
+            "name": "balance",
+            "type": "Int",
+            "defaultValue": 1000,
+            "enumValues": null,
+            "source": null,
+            "resolvedType": {
+              "kind": "int",
+              "typeName": "Int"
+            }
+          },
+          {
+            "name": "transferOut",
+            "type": "Map[String, TransferOut]",
+            "enumValues": null,
+            "source": null,
+            "resolvedType": {
+              "kind": "map",
+              "key": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "value": {
+                "kind": "record",
+                "typeName": "TransferOut",
+                "fields": {
+                  "counterparty": {
+                    "kind": "string",
+                    "typeName": "String"
+                  },
+                  "amount": {
+                    "kind": "int",
+                    "typeName": "Int"
+                  },
+                  "orderRef": {
+                    "kind": "string",
+                    "typeName": "String"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "transferIn",
+            "type": "Map[String, RecordIncoming]",
+            "enumValues": null,
+            "source": null,
+            "resolvedType": {
+              "kind": "map",
+              "key": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "value": {
+                "kind": "record",
+                "typeName": "RecordIncoming",
+                "fields": {
+                  "counterparty": {
+                    "kind": "string",
+                    "typeName": "String"
+                  },
+                  "amount": {
+                    "kind": "int",
+                    "typeName": "Int"
+                  },
+                  "orderRef": {
+                    "kind": "string",
+                    "typeName": "String"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "commands": [
+          {
+            "name": "ReserveTransferOut",
+            "parameters": [
+              {
+                "name": "transactionId",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
+                "name": "counterparty",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
+                "name": "amount",
+                "type": "Int",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "int",
+                  "typeName": "Int"
+                }
+              },
+              {
+                "name": "orderRef",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              }
+            ],
+            "produces": [
+              "TransferOutReserved"
+            ]
+          },
+          {
+            "name": "CommitTransferOut",
+            "parameters": [
+              {
+                "name": "transactionId",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
+                "name": "counterparty",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
+                "name": "amount",
+                "type": "Int",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "int",
+                  "typeName": "Int"
+                }
+              },
+              {
+                "name": "orderRef",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              }
+            ],
+            "produces": [
+              "TransferOutCommitted"
+            ]
+          },
+          {
+            "name": "ReleaseTransferOut",
+            "parameters": [
+              {
+                "name": "transactionId",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
+                "name": "counterparty",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
+                "name": "amount",
+                "type": "Int",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "int",
+                  "typeName": "Int"
+                }
+              },
+              {
+                "name": "orderRef",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              }
+            ],
+            "produces": [
+              "TransferOutReleased"
+            ]
+          },
+          {
+            "name": "RecordIncomingTransfer",
+            "parameters": [
+              {
+                "name": "transactionId",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
+                "name": "counterparty",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
+                "name": "amount",
+                "type": "Int",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "int",
+                  "typeName": "Int"
+                }
+              },
+              {
+                "name": "orderRef",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              }
+            ],
+            "produces": [
+              "TransferInRecorded"
+            ]
+          },
+          {
+            "name": "CommitTransferIn",
+            "parameters": [
+              {
+                "name": "transactionId",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
+                "name": "counterparty",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
+                "name": "amount",
+                "type": "Int",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "int",
+                  "typeName": "Int"
+                }
+              },
+              {
+                "name": "orderRef",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              }
+            ],
+            "produces": [
+              "TransferInCommitted"
+            ]
+          },
+          {
+            "name": "CancelIncomingTransfer",
+            "parameters": [
+              {
+                "name": "transactionId",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
+                "name": "counterparty",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
+                "name": "amount",
+                "type": "Int",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "int",
+                  "typeName": "Int"
+                }
+              },
+              {
+                "name": "orderRef",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              }
+            ],
+            "produces": [
+              "TransferInCancelled"
+            ]
+          }
+        ],
+        "events": [
+          {
+            "name": "TransferOutReserved",
+            "fields": [
+              {
+                "name": "transactionId",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
+                "name": "counterparty",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
+                "name": "amount",
+                "type": "Int",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "int",
+                  "typeName": "Int"
+                }
+              },
+              {
+                "name": "orderRef",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              }
+            ]
+          },
+          {
+            "name": "TransferOutCommitted",
+            "fields": [
+              {
+                "name": "transactionId",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
+                "name": "counterparty",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
+                "name": "amount",
+                "type": "Int",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "int",
+                  "typeName": "Int"
+                }
+              },
+              {
+                "name": "orderRef",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              }
+            ]
+          },
+          {
+            "name": "TransferOutReleased",
+            "fields": [
+              {
+                "name": "transactionId",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
+                "name": "counterparty",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
+                "name": "amount",
+                "type": "Int",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "int",
+                  "typeName": "Int"
+                }
+              },
+              {
+                "name": "orderRef",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              }
+            ]
+          },
+          {
+            "name": "TransferInRecorded",
+            "fields": [
+              {
+                "name": "transactionId",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
+                "name": "counterparty",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
+                "name": "amount",
+                "type": "Int",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "int",
+                  "typeName": "Int"
+                }
+              },
+              {
+                "name": "orderRef",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              }
+            ]
+          },
+          {
+            "name": "TransferInCommitted",
+            "fields": [
+              {
+                "name": "transactionId",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
+                "name": "counterparty",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
+                "name": "amount",
+                "type": "Int",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "int",
+                  "typeName": "Int"
+                }
+              },
+              {
+                "name": "orderRef",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              }
+            ]
+          },
+          {
+            "name": "TransferInCancelled",
+            "fields": [
+              {
+                "name": "transactionId",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
+                "name": "counterparty",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
+                "name": "amount",
+                "type": "Int",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "int",
+                  "typeName": "Int"
+                }
+              },
+              {
+                "name": "orderRef",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              }
+            ]
+          }
+        ],
+        "ruleRefs": {}
+      }
+    ],
+    "sagas": [
+      {
+        "name": "moneyTransfer",
+        "version": 1,
+        "args": "MoneyTransferArgs",
+        "preCheck": [
+          {
+            "positive": "amount"
+          },
+          {
+            "distinct": [
+              "fromAccount",
+              "toAccount"
+            ]
+          }
+        ],
+        "onResult": "TransferCompleted",
+        "resilience": {
+          "maxRetries": 5,
+          "timeoutPerAttemptSeconds": 5,
+          "recovery": "retryIfOngoing"
+        },
+        "errorRules": {
+          "nonRetryable": [
+            "BAD_AMOUNT"
+          ]
+        },
+        "participants": [
+          {
+            "name": "transferOut",
+            "aggregate": "Account",
+            "prepare": {
+              "command": "ReserveTransferOut",
+              "expects": [
+                "TransferOutReserved"
+              ],
+              "reconcileOn": [
+                "TransferOutReserved"
+              ]
+            },
+            "confirm": {
+              "command": "CommitTransferOut",
+              "expects": [
+                "TransferOutCommitted"
+              ],
+              "reconcileOn": [
+                "TransferOutCommitted"
+              ]
+            },
+            "cancel": {
+              "command": "ReleaseTransferOut",
+              "expects": [
+                "TransferOutReleased"
+              ],
+              "reconcileOn": [
+                "TransferOutReleased"
+              ]
+            },
+            "context": "TransferOut",
+            "reservation": "transferOut",
+            "direction": "out",
+            "entity": "fromAccount",
+            "contextFrom": {
+              "counterparty": "toAccount",
+              "amount": "amount",
+              "orderRef": "orderRef"
+            }
+          },
+          {
+            "name": "transferIn",
+            "aggregate": "Account",
+            "prepare": {
+              "command": "RecordIncomingTransfer",
+              "expects": [
+                "TransferInRecorded"
+              ],
+              "reconcileOn": [
+                "TransferInRecorded"
+              ]
+            },
+            "confirm": {
+              "command": "CommitTransferIn",
+              "expects": [
+                "TransferInCommitted"
+              ],
+              "reconcileOn": [
+                "TransferInCommitted"
+              ]
+            },
+            "cancel": {
+              "command": "CancelIncomingTransfer",
+              "expects": [
+                "TransferInCancelled"
+              ],
+              "reconcileOn": [
+                "TransferInCancelled"
+              ]
+            },
+            "context": "RecordIncoming",
+            "reservation": "transferIn",
+            "direction": "in",
+            "entity": "toAccount",
+            "contextFrom": {
+              "counterparty": "fromAccount",
+              "amount": "amount",
+              "orderRef": "orderRef"
+            }
+          }
+        ],
+        "reconciliation": {
+          "binding": "derived",
+          "columns": [
+            {
+              "name": "amount",
+              "from": "amount",
+              "resolvedType": {
+                "kind": "int",
+                "typeName": "Int"
+              }
+            },
+            {
+              "name": "orderRef",
+              "from": "orderRef",
+              "resolvedType": {
+                "kind": "string",
+                "typeName": "String"
+              }
+            },
+            {
+              "name": "counterparty",
+              "from": "counterparty",
+              "resolvedType": {
+                "kind": "string",
+                "typeName": "String"
+              }
+            }
+          ]
+        },
+        "stateFields": []
+      }
+    ],
+    "readModels": [],
+    "ports": [],
+    "stories": [],
+    "externContracts": []
+  },
+  "behaviors": [
+    {
+      "schemaVersion": "co-arising.ears-ir/v2",
+      "kind": "slice",
+      "layer": "domain",
+      "target": "Account.CancelIncomingTransfer",
+      "sourceFile": "cancel-in.ears",
+      "hitPolicy": "FIRST",
+      "theory": {
+        "tier": "L1",
+        "logic": "QF_AUFLIA",
+        "codegenChannel": "deterministic",
+        "hasNonlinearMul": false,
+        "hasMultiStepBmc": false,
+        "externCount": 0
+      },
+      "verification": {
+        "solver": "z3",
+        "passed": true,
+        "bmcSteps": 4,
+        "canonicalSha256": "5554a8c1458fee2805bf0e5944f0012e0d236744ad375c629800960a68d23a38"
+      },
+      "axioms": [],
+      "externs": [],
+      "where": [],
+      "rules": [
+        {
+          "id": "BAD_AMOUNT",
+          "firstHitOrder": 0,
+          "pattern": "unwanted",
+          "command": "CancelIncomingTransfer",
+          "guard": {
+            "kind": "compare",
+            "op": "<=",
+            "left": {
+              "kind": "var",
+              "name": "amount"
+            },
+            "right": {
+              "kind": "number",
+              "value": "0",
+              "scale": 0
+            }
+          },
+          "actions": [
+            {
+              "kind": "reject",
+              "modality": "SHALL",
+              "code": "BAD_AMOUNT"
+            }
+          ],
+          "post": []
+        },
+        {
+          "id": "OK",
+          "firstHitOrder": 1,
+          "pattern": "complex",
+          "command": "CancelIncomingTransfer",
+          "guard": {
+            "kind": "compare",
+            "op": ">",
+            "left": {
+              "kind": "var",
+              "name": "amount"
+            },
+            "right": {
+              "kind": "number",
+              "value": "0",
+              "scale": 0
+            }
+          },
+          "actions": [
+            {
+              "kind": "emit",
+              "modality": "SHALL",
+              "event": "TransferInCancelled"
+            }
+          ],
+          "post": [
+            {
+              "target": {
+                "segments": [
+                  "account",
+                  "transferIn"
+                ],
+                "index": {
+                  "kind": "var",
+                  "name": "transactionId"
+                }
+              },
+              "value": {
+                "kind": "var",
+                "name": "reservation"
+              },
+              "source": "post"
+            }
+          ]
+        }
+      ],
+      "eventPropagations": [
+        {
+          "ruleId": "OK",
+          "command": "CancelIncomingTransfer",
+          "event": "TransferInCancelled",
+          "bindings": [
+            {
+              "eventField": "transactionId",
+              "source": "@PROPAGATED",
+              "paramName": "transactionId",
+              "stateField": null,
+              "sourceType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "eventFieldType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "type": "String"
+            },
+            {
+              "eventField": "counterparty",
+              "source": "@PROPAGATED",
+              "paramName": "counterparty",
+              "stateField": null,
+              "sourceType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "eventFieldType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "type": "String"
+            },
+            {
+              "eventField": "amount",
+              "source": "@PROPAGATED",
+              "paramName": "amount",
+              "stateField": null,
+              "sourceType": {
+                "kind": "int",
+                "typeName": "Int"
+              },
+              "eventFieldType": {
+                "kind": "int",
+                "typeName": "Int"
+              },
+              "type": "Int"
+            },
+            {
+              "eventField": "orderRef",
+              "source": "@PROPAGATED",
+              "paramName": "orderRef",
+              "stateField": null,
+              "sourceType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "eventFieldType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "type": "String"
+            }
+          ]
+        }
+      ],
+      "testIr": {
+        "schemaVersion": "co-arising.test-ir/v2",
+        "meta": {
+          "sourceFile": "cancel-in.ears",
+          "sourceSha256": "1e5f3bb5ddd13351a8624e3ed950f54fb0bd63f06ca69624153a55da1cbf1af1",
+          "canonicalSha256": "5554a8c1458fee2805bf0e5944f0012e0d236744ad375c629800960a68d23a38",
+          "kind": "slice",
+          "layer": "domain",
+          "target": "Account.CancelIncomingTransfer",
+          "aggregate": "Account",
+          "slice": "CancelIncomingTransfer",
+          "story": null,
+          "solver": "z3",
+          "logic": "QF_AUFLIA",
+          "verified": true
+        },
+        "scenarios": [
+          {
+            "id": "cancel-incoming-transfer-oracle",
+            "kind": "outline",
+            "command": "CancelIncomingTransfer",
+            "title": "Account.CancelIncomingTransfer — CancelIncomingTransfer First-Hit executable oracle",
+            "ruleIds": [
+              "BAD_AMOUNT",
+              "OK"
+            ],
+            "tags": [
+              "@spec:BAD_AMOUNT",
+              "@spec:OK",
+              "@z3-witness"
+            ],
+            "examples": [
+              {
+                "ruleId": "BAD_AMOUNT",
+                "firstHitOrder": 0,
+                "pattern": "unwanted",
+                "witness": {
+                  "scalars": {
+                    "amount": 0,
+                    "transactionId": "",
+                    "reservation": 0
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "secondaryWitness": {
+                  "scalars": {
+                    "amount": 0,
+                    "transactionId": "",
+                    "reservation": 1
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "boundaryWitnesses": [],
+                "outcome": "reject BAD_AMOUNT",
+                "actions": [
+                  {
+                    "kind": "reject",
+                    "modality": "SHALL",
+                    "code": "BAD_AMOUNT"
+                  }
+                ],
+                "post": []
+              },
+              {
+                "ruleId": "OK",
+                "firstHitOrder": 1,
+                "pattern": "complex",
+                "witness": {
+                  "scalars": {
+                    "amount": 1,
+                    "transactionId": "",
+                    "reservation": 0
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "secondaryWitness": {
+                  "scalars": {
+                    "amount": 2,
+                    "transactionId": "",
+                    "reservation": 1
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "boundaryWitnesses": [],
+                "outcome": "emit TransferInCancelled",
+                "actions": [
+                  {
+                    "kind": "emit",
+                    "modality": "SHALL",
+                    "event": "TransferInCancelled"
+                  }
+                ],
+                "post": [
+                  {
+                    "target": {
+                      "segments": [
+                        "account",
+                        "transferIn"
+                      ],
+                      "index": {
+                        "kind": "var",
+                        "name": "transactionId"
+                      }
+                    },
+                    "value": {
+                      "kind": "var",
+                      "name": "reservation"
+                    },
+                    "source": "post"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "sha256": "a9747216d03c94deecff8a5c0c9a78af6f9df706f0a8ddaac76fbcb5025e3d2d"
+      }
+    },
+    {
+      "schemaVersion": "co-arising.ears-ir/v2",
+      "kind": "slice",
+      "layer": "domain",
+      "target": "Account.CommitTransferIn",
+      "sourceFile": "commit-in.ears",
+      "hitPolicy": "FIRST",
+      "theory": {
+        "tier": "L1",
+        "logic": "QF_AUFLIA",
+        "codegenChannel": "deterministic",
+        "hasNonlinearMul": false,
+        "hasMultiStepBmc": false,
+        "externCount": 0
+      },
+      "verification": {
+        "solver": "z3",
+        "passed": true,
+        "bmcSteps": 4,
+        "canonicalSha256": "f599c07e697587cea013951e1e0baae9131aa7ebaa6451392a76218d25046346"
+      },
+      "axioms": [],
+      "externs": [],
+      "where": [],
+      "rules": [
+        {
+          "id": "BAD_AMOUNT",
+          "firstHitOrder": 0,
+          "pattern": "unwanted",
+          "command": "CommitTransferIn",
+          "guard": {
+            "kind": "compare",
+            "op": "<=",
+            "left": {
+              "kind": "var",
+              "name": "amount"
+            },
+            "right": {
+              "kind": "number",
+              "value": "0",
+              "scale": 0
+            }
+          },
+          "actions": [
+            {
+              "kind": "reject",
+              "modality": "SHALL",
+              "code": "BAD_AMOUNT"
+            }
+          ],
+          "post": []
+        },
+        {
+          "id": "OK",
+          "firstHitOrder": 1,
+          "pattern": "complex",
+          "command": "CommitTransferIn",
+          "guard": {
+            "kind": "compare",
+            "op": ">",
+            "left": {
+              "kind": "var",
+              "name": "amount"
+            },
+            "right": {
+              "kind": "number",
+              "value": "0",
+              "scale": 0
+            }
+          },
+          "actions": [
+            {
+              "kind": "emit",
+              "modality": "SHALL",
+              "event": "TransferInCommitted"
+            }
+          ],
+          "post": [
+            {
+              "target": {
+                "segments": [
+                  "account",
+                  "transferIn"
+                ],
+                "index": {
+                  "kind": "var",
+                  "name": "transactionId"
+                }
+              },
+              "value": {
+                "kind": "var",
+                "name": "reservation"
+              },
+              "source": "post"
+            },
+            {
+              "target": {
+                "segments": [
+                  "account",
+                  "balance"
+                ],
+                "index": null
+              },
+              "value": {
+                "kind": "arith",
+                "op": "+",
+                "left": {
+                  "kind": "member",
+                  "object": {
+                    "kind": "var",
+                    "name": "account"
+                  },
+                  "field": "balance"
+                },
+                "right": {
+                  "kind": "var",
+                  "name": "amount"
+                }
+              },
+              "source": "post"
+            }
+          ]
+        }
+      ],
+      "eventPropagations": [
+        {
+          "ruleId": "OK",
+          "command": "CommitTransferIn",
+          "event": "TransferInCommitted",
+          "bindings": [
+            {
+              "eventField": "transactionId",
+              "source": "@PROPAGATED",
+              "paramName": "transactionId",
+              "stateField": null,
+              "sourceType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "eventFieldType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "type": "String"
+            },
+            {
+              "eventField": "counterparty",
+              "source": "@PROPAGATED",
+              "paramName": "counterparty",
+              "stateField": null,
+              "sourceType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "eventFieldType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "type": "String"
+            },
+            {
+              "eventField": "amount",
+              "source": "@PROPAGATED",
+              "paramName": "amount",
+              "stateField": null,
+              "sourceType": {
+                "kind": "int",
+                "typeName": "Int"
+              },
+              "eventFieldType": {
+                "kind": "int",
+                "typeName": "Int"
+              },
+              "type": "Int"
+            },
+            {
+              "eventField": "orderRef",
+              "source": "@PROPAGATED",
+              "paramName": "orderRef",
+              "stateField": null,
+              "sourceType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "eventFieldType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "type": "String"
+            }
+          ]
+        }
+      ],
+      "testIr": {
+        "schemaVersion": "co-arising.test-ir/v2",
+        "meta": {
+          "sourceFile": "commit-in.ears",
+          "sourceSha256": "787f2d1c221a0895a2fe7f2d22a752115c56eb6a0a830f47f66ac6493ac944a9",
+          "canonicalSha256": "f599c07e697587cea013951e1e0baae9131aa7ebaa6451392a76218d25046346",
+          "kind": "slice",
+          "layer": "domain",
+          "target": "Account.CommitTransferIn",
+          "aggregate": "Account",
+          "slice": "CommitTransferIn",
+          "story": null,
+          "solver": "z3",
+          "logic": "QF_AUFLIA",
+          "verified": true
+        },
+        "scenarios": [
+          {
+            "id": "commit-transfer-in-oracle",
+            "kind": "outline",
+            "command": "CommitTransferIn",
+            "title": "Account.CommitTransferIn — CommitTransferIn First-Hit executable oracle",
+            "ruleIds": [
+              "BAD_AMOUNT",
+              "OK"
+            ],
+            "tags": [
+              "@spec:BAD_AMOUNT",
+              "@spec:OK",
+              "@z3-witness"
+            ],
+            "examples": [
+              {
+                "ruleId": "BAD_AMOUNT",
+                "firstHitOrder": 0,
+                "pattern": "unwanted",
+                "witness": {
+                  "scalars": {
+                    "account.balance": 0,
+                    "amount": 0,
+                    "transactionId": "",
+                    "reservation": 0
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "secondaryWitness": {
+                  "scalars": {
+                    "account.balance": 1,
+                    "amount": 0,
+                    "transactionId": "",
+                    "reservation": 1
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "boundaryWitnesses": [],
+                "outcome": "reject BAD_AMOUNT",
+                "actions": [
+                  {
+                    "kind": "reject",
+                    "modality": "SHALL",
+                    "code": "BAD_AMOUNT"
+                  }
+                ],
+                "post": []
+              },
+              {
+                "ruleId": "OK",
+                "firstHitOrder": 1,
+                "pattern": "complex",
+                "witness": {
+                  "scalars": {
+                    "account.balance": 0,
+                    "amount": 1,
+                    "transactionId": "",
+                    "reservation": 0
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "secondaryWitness": {
+                  "scalars": {
+                    "account.balance": 1,
+                    "amount": 2,
+                    "transactionId": "",
+                    "reservation": 1
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "boundaryWitnesses": [],
+                "outcome": "emit TransferInCommitted",
+                "actions": [
+                  {
+                    "kind": "emit",
+                    "modality": "SHALL",
+                    "event": "TransferInCommitted"
+                  }
+                ],
+                "post": [
+                  {
+                    "target": {
+                      "segments": [
+                        "account",
+                        "transferIn"
+                      ],
+                      "index": {
+                        "kind": "var",
+                        "name": "transactionId"
+                      }
+                    },
+                    "value": {
+                      "kind": "var",
+                      "name": "reservation"
+                    },
+                    "source": "post"
+                  },
+                  {
+                    "target": {
+                      "segments": [
+                        "account",
+                        "balance"
+                      ],
+                      "index": null
+                    },
+                    "value": {
+                      "kind": "arith",
+                      "op": "+",
+                      "left": {
+                        "kind": "member",
+                        "object": {
+                          "kind": "var",
+                          "name": "account"
+                        },
+                        "field": "balance"
+                      },
+                      "right": {
+                        "kind": "var",
+                        "name": "amount"
+                      }
+                    },
+                    "source": "post"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "sha256": "7880870e08b017780454633df997877266cfddb463b59365c7ef051b169d2571"
+      }
+    },
+    {
+      "schemaVersion": "co-arising.ears-ir/v2",
+      "kind": "slice",
+      "layer": "domain",
+      "target": "Account.CommitTransferOut",
+      "sourceFile": "commit-out.ears",
+      "hitPolicy": "FIRST",
+      "theory": {
+        "tier": "L1",
+        "logic": "QF_AUFLIA",
+        "codegenChannel": "deterministic",
+        "hasNonlinearMul": false,
+        "hasMultiStepBmc": false,
+        "externCount": 0
+      },
+      "verification": {
+        "solver": "z3",
+        "passed": true,
+        "bmcSteps": 4,
+        "canonicalSha256": "8e8f83cc9600f4890d63a027caade2806d2cb391834c25f0b77a929452f6ec3a"
+      },
+      "axioms": [],
+      "externs": [],
+      "where": [],
+      "rules": [
+        {
+          "id": "BAD_AMOUNT",
+          "firstHitOrder": 0,
+          "pattern": "unwanted",
+          "command": "CommitTransferOut",
+          "guard": {
+            "kind": "compare",
+            "op": "<=",
+            "left": {
+              "kind": "var",
+              "name": "amount"
+            },
+            "right": {
+              "kind": "number",
+              "value": "0",
+              "scale": 0
+            }
+          },
+          "actions": [
+            {
+              "kind": "reject",
+              "modality": "SHALL",
+              "code": "BAD_AMOUNT"
+            }
+          ],
+          "post": []
+        },
+        {
+          "id": "OK",
+          "firstHitOrder": 1,
+          "pattern": "complex",
+          "command": "CommitTransferOut",
+          "guard": {
+            "kind": "compare",
+            "op": ">",
+            "left": {
+              "kind": "var",
+              "name": "amount"
+            },
+            "right": {
+              "kind": "number",
+              "value": "0",
+              "scale": 0
+            }
+          },
+          "actions": [
+            {
+              "kind": "emit",
+              "modality": "SHALL",
+              "event": "TransferOutCommitted"
+            }
+          ],
+          "post": [
+            {
+              "target": {
+                "segments": [
+                  "account",
+                  "transferOut"
+                ],
+                "index": {
+                  "kind": "var",
+                  "name": "transactionId"
+                }
+              },
+              "value": {
+                "kind": "var",
+                "name": "reservation"
+              },
+              "source": "post"
+            }
+          ]
+        }
+      ],
+      "eventPropagations": [
+        {
+          "ruleId": "OK",
+          "command": "CommitTransferOut",
+          "event": "TransferOutCommitted",
+          "bindings": [
+            {
+              "eventField": "transactionId",
+              "source": "@PROPAGATED",
+              "paramName": "transactionId",
+              "stateField": null,
+              "sourceType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "eventFieldType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "type": "String"
+            },
+            {
+              "eventField": "counterparty",
+              "source": "@PROPAGATED",
+              "paramName": "counterparty",
+              "stateField": null,
+              "sourceType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "eventFieldType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "type": "String"
+            },
+            {
+              "eventField": "amount",
+              "source": "@PROPAGATED",
+              "paramName": "amount",
+              "stateField": null,
+              "sourceType": {
+                "kind": "int",
+                "typeName": "Int"
+              },
+              "eventFieldType": {
+                "kind": "int",
+                "typeName": "Int"
+              },
+              "type": "Int"
+            },
+            {
+              "eventField": "orderRef",
+              "source": "@PROPAGATED",
+              "paramName": "orderRef",
+              "stateField": null,
+              "sourceType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "eventFieldType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "type": "String"
+            }
+          ]
+        }
+      ],
+      "testIr": {
+        "schemaVersion": "co-arising.test-ir/v2",
+        "meta": {
+          "sourceFile": "commit-out.ears",
+          "sourceSha256": "ea76a3d8eb19631fdc94fd0533e146842a41004aed97f99ba8cc986c86003934",
+          "canonicalSha256": "8e8f83cc9600f4890d63a027caade2806d2cb391834c25f0b77a929452f6ec3a",
+          "kind": "slice",
+          "layer": "domain",
+          "target": "Account.CommitTransferOut",
+          "aggregate": "Account",
+          "slice": "CommitTransferOut",
+          "story": null,
+          "solver": "z3",
+          "logic": "QF_AUFLIA",
+          "verified": true
+        },
+        "scenarios": [
+          {
+            "id": "commit-transfer-out-oracle",
+            "kind": "outline",
+            "command": "CommitTransferOut",
+            "title": "Account.CommitTransferOut — CommitTransferOut First-Hit executable oracle",
+            "ruleIds": [
+              "BAD_AMOUNT",
+              "OK"
+            ],
+            "tags": [
+              "@spec:BAD_AMOUNT",
+              "@spec:OK",
+              "@z3-witness"
+            ],
+            "examples": [
+              {
+                "ruleId": "BAD_AMOUNT",
+                "firstHitOrder": 0,
+                "pattern": "unwanted",
+                "witness": {
+                  "scalars": {
+                    "amount": 0,
+                    "transactionId": "",
+                    "reservation": 0
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "secondaryWitness": {
+                  "scalars": {
+                    "amount": 0,
+                    "transactionId": "",
+                    "reservation": 1
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "boundaryWitnesses": [],
+                "outcome": "reject BAD_AMOUNT",
+                "actions": [
+                  {
+                    "kind": "reject",
+                    "modality": "SHALL",
+                    "code": "BAD_AMOUNT"
+                  }
+                ],
+                "post": []
+              },
+              {
+                "ruleId": "OK",
+                "firstHitOrder": 1,
+                "pattern": "complex",
+                "witness": {
+                  "scalars": {
+                    "amount": 1,
+                    "transactionId": "",
+                    "reservation": 0
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "secondaryWitness": {
+                  "scalars": {
+                    "amount": 2,
+                    "transactionId": "",
+                    "reservation": 1
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "boundaryWitnesses": [],
+                "outcome": "emit TransferOutCommitted",
+                "actions": [
+                  {
+                    "kind": "emit",
+                    "modality": "SHALL",
+                    "event": "TransferOutCommitted"
+                  }
+                ],
+                "post": [
+                  {
+                    "target": {
+                      "segments": [
+                        "account",
+                        "transferOut"
+                      ],
+                      "index": {
+                        "kind": "var",
+                        "name": "transactionId"
+                      }
+                    },
+                    "value": {
+                      "kind": "var",
+                      "name": "reservation"
+                    },
+                    "source": "post"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "sha256": "5f8aeb2a36aa485ad1b989b44304a220e4658b2196dcdbde5f7a882c698fb516"
+      }
+    },
+    {
+      "schemaVersion": "co-arising.ears-ir/v2",
+      "kind": "slice",
+      "layer": "domain",
+      "target": "Account.RecordIncomingTransfer",
+      "sourceFile": "record-in.ears",
+      "hitPolicy": "FIRST",
+      "theory": {
+        "tier": "L1",
+        "logic": "QF_AUFLIA",
+        "codegenChannel": "deterministic",
+        "hasNonlinearMul": false,
+        "hasMultiStepBmc": false,
+        "externCount": 0
+      },
+      "verification": {
+        "solver": "z3",
+        "passed": true,
+        "bmcSteps": 4,
+        "canonicalSha256": "62193dde06b2533446a4dd77462d001bfd404fafa65b26a6792c8efc9b57f8ef"
+      },
+      "axioms": [],
+      "externs": [],
+      "where": [],
+      "rules": [
+        {
+          "id": "BAD_AMOUNT",
+          "firstHitOrder": 0,
+          "pattern": "unwanted",
+          "command": "RecordIncomingTransfer",
+          "guard": {
+            "kind": "compare",
+            "op": "<=",
+            "left": {
+              "kind": "var",
+              "name": "amount"
+            },
+            "right": {
+              "kind": "number",
+              "value": "0",
+              "scale": 0
+            }
+          },
+          "actions": [
+            {
+              "kind": "reject",
+              "modality": "SHALL",
+              "code": "BAD_AMOUNT"
+            }
+          ],
+          "post": []
+        },
+        {
+          "id": "OK",
+          "firstHitOrder": 1,
+          "pattern": "complex",
+          "command": "RecordIncomingTransfer",
+          "guard": {
+            "kind": "compare",
+            "op": ">",
+            "left": {
+              "kind": "var",
+              "name": "amount"
+            },
+            "right": {
+              "kind": "number",
+              "value": "0",
+              "scale": 0
+            }
+          },
+          "actions": [
+            {
+              "kind": "emit",
+              "modality": "SHALL",
+              "event": "TransferInRecorded"
+            }
+          ],
+          "post": [
+            {
+              "target": {
+                "segments": [
+                  "account",
+                  "transferIn"
+                ],
+                "index": {
+                  "kind": "var",
+                  "name": "transactionId"
+                }
+              },
+              "value": {
+                "kind": "var",
+                "name": "reservation"
+              },
+              "source": "post"
+            }
+          ]
+        }
+      ],
+      "eventPropagations": [
+        {
+          "ruleId": "OK",
+          "command": "RecordIncomingTransfer",
+          "event": "TransferInRecorded",
+          "bindings": [
+            {
+              "eventField": "transactionId",
+              "source": "@PROPAGATED",
+              "paramName": "transactionId",
+              "stateField": null,
+              "sourceType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "eventFieldType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "type": "String"
+            },
+            {
+              "eventField": "counterparty",
+              "source": "@PROPAGATED",
+              "paramName": "counterparty",
+              "stateField": null,
+              "sourceType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "eventFieldType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "type": "String"
+            },
+            {
+              "eventField": "amount",
+              "source": "@PROPAGATED",
+              "paramName": "amount",
+              "stateField": null,
+              "sourceType": {
+                "kind": "int",
+                "typeName": "Int"
+              },
+              "eventFieldType": {
+                "kind": "int",
+                "typeName": "Int"
+              },
+              "type": "Int"
+            },
+            {
+              "eventField": "orderRef",
+              "source": "@PROPAGATED",
+              "paramName": "orderRef",
+              "stateField": null,
+              "sourceType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "eventFieldType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "type": "String"
+            }
+          ]
+        }
+      ],
+      "testIr": {
+        "schemaVersion": "co-arising.test-ir/v2",
+        "meta": {
+          "sourceFile": "record-in.ears",
+          "sourceSha256": "34f142e9d1153026cace309c0f26aa47cdb73863614247886010b61ee6cdbd97",
+          "canonicalSha256": "62193dde06b2533446a4dd77462d001bfd404fafa65b26a6792c8efc9b57f8ef",
+          "kind": "slice",
+          "layer": "domain",
+          "target": "Account.RecordIncomingTransfer",
+          "aggregate": "Account",
+          "slice": "RecordIncomingTransfer",
+          "story": null,
+          "solver": "z3",
+          "logic": "QF_AUFLIA",
+          "verified": true
+        },
+        "scenarios": [
+          {
+            "id": "record-incoming-transfer-oracle",
+            "kind": "outline",
+            "command": "RecordIncomingTransfer",
+            "title": "Account.RecordIncomingTransfer — RecordIncomingTransfer First-Hit executable oracle",
+            "ruleIds": [
+              "BAD_AMOUNT",
+              "OK"
+            ],
+            "tags": [
+              "@spec:BAD_AMOUNT",
+              "@spec:OK",
+              "@z3-witness"
+            ],
+            "examples": [
+              {
+                "ruleId": "BAD_AMOUNT",
+                "firstHitOrder": 0,
+                "pattern": "unwanted",
+                "witness": {
+                  "scalars": {
+                    "amount": 0,
+                    "transactionId": "",
+                    "reservation": 0
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "secondaryWitness": {
+                  "scalars": {
+                    "amount": 0,
+                    "transactionId": "",
+                    "reservation": 1
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "boundaryWitnesses": [],
+                "outcome": "reject BAD_AMOUNT",
+                "actions": [
+                  {
+                    "kind": "reject",
+                    "modality": "SHALL",
+                    "code": "BAD_AMOUNT"
+                  }
+                ],
+                "post": []
+              },
+              {
+                "ruleId": "OK",
+                "firstHitOrder": 1,
+                "pattern": "complex",
+                "witness": {
+                  "scalars": {
+                    "amount": 1,
+                    "transactionId": "",
+                    "reservation": 0
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "secondaryWitness": {
+                  "scalars": {
+                    "amount": 2,
+                    "transactionId": "",
+                    "reservation": 1
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "boundaryWitnesses": [],
+                "outcome": "emit TransferInRecorded",
+                "actions": [
+                  {
+                    "kind": "emit",
+                    "modality": "SHALL",
+                    "event": "TransferInRecorded"
+                  }
+                ],
+                "post": [
+                  {
+                    "target": {
+                      "segments": [
+                        "account",
+                        "transferIn"
+                      ],
+                      "index": {
+                        "kind": "var",
+                        "name": "transactionId"
+                      }
+                    },
+                    "value": {
+                      "kind": "var",
+                      "name": "reservation"
+                    },
+                    "source": "post"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "sha256": "03f646d7c5c8821477618b4cef724e16c3c8c8fdb445415a8421caf9ab907e75"
+      }
+    },
+    {
+      "schemaVersion": "co-arising.ears-ir/v2",
+      "kind": "slice",
+      "layer": "domain",
+      "target": "Account.ReleaseTransferOut",
+      "sourceFile": "release-out.ears",
+      "hitPolicy": "FIRST",
+      "theory": {
+        "tier": "L1",
+        "logic": "QF_AUFLIA",
+        "codegenChannel": "deterministic",
+        "hasNonlinearMul": false,
+        "hasMultiStepBmc": false,
+        "externCount": 0
+      },
+      "verification": {
+        "solver": "z3",
+        "passed": true,
+        "bmcSteps": 4,
+        "canonicalSha256": "89f4e409b039f9d6ea62d302084c730d55297407ffda8f6622e05291965241a9"
+      },
+      "axioms": [],
+      "externs": [],
+      "where": [],
+      "rules": [
+        {
+          "id": "BAD_AMOUNT",
+          "firstHitOrder": 0,
+          "pattern": "unwanted",
+          "command": "ReleaseTransferOut",
+          "guard": {
+            "kind": "compare",
+            "op": "<=",
+            "left": {
+              "kind": "var",
+              "name": "amount"
+            },
+            "right": {
+              "kind": "number",
+              "value": "0",
+              "scale": 0
+            }
+          },
+          "actions": [
+            {
+              "kind": "reject",
+              "modality": "SHALL",
+              "code": "BAD_AMOUNT"
+            }
+          ],
+          "post": []
+        },
+        {
+          "id": "OK",
+          "firstHitOrder": 1,
+          "pattern": "complex",
+          "command": "ReleaseTransferOut",
+          "guard": {
+            "kind": "compare",
+            "op": ">",
+            "left": {
+              "kind": "var",
+              "name": "amount"
+            },
+            "right": {
+              "kind": "number",
+              "value": "0",
+              "scale": 0
+            }
+          },
+          "actions": [
+            {
+              "kind": "emit",
+              "modality": "SHALL",
+              "event": "TransferOutReleased"
+            }
+          ],
+          "post": [
+            {
+              "target": {
+                "segments": [
+                  "account",
+                  "transferOut"
+                ],
+                "index": {
+                  "kind": "var",
+                  "name": "transactionId"
+                }
+              },
+              "value": {
+                "kind": "var",
+                "name": "reservation"
+              },
+              "source": "post"
+            },
+            {
+              "target": {
+                "segments": [
+                  "account",
+                  "balance"
+                ],
+                "index": null
+              },
+              "value": {
+                "kind": "arith",
+                "op": "+",
+                "left": {
+                  "kind": "member",
+                  "object": {
+                    "kind": "var",
+                    "name": "account"
+                  },
+                  "field": "balance"
+                },
+                "right": {
+                  "kind": "var",
+                  "name": "amount"
+                }
+              },
+              "source": "post"
+            }
+          ]
+        }
+      ],
+      "eventPropagations": [
+        {
+          "ruleId": "OK",
+          "command": "ReleaseTransferOut",
+          "event": "TransferOutReleased",
+          "bindings": [
+            {
+              "eventField": "transactionId",
+              "source": "@PROPAGATED",
+              "paramName": "transactionId",
+              "stateField": null,
+              "sourceType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "eventFieldType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "type": "String"
+            },
+            {
+              "eventField": "counterparty",
+              "source": "@PROPAGATED",
+              "paramName": "counterparty",
+              "stateField": null,
+              "sourceType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "eventFieldType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "type": "String"
+            },
+            {
+              "eventField": "amount",
+              "source": "@PROPAGATED",
+              "paramName": "amount",
+              "stateField": null,
+              "sourceType": {
+                "kind": "int",
+                "typeName": "Int"
+              },
+              "eventFieldType": {
+                "kind": "int",
+                "typeName": "Int"
+              },
+              "type": "Int"
+            },
+            {
+              "eventField": "orderRef",
+              "source": "@PROPAGATED",
+              "paramName": "orderRef",
+              "stateField": null,
+              "sourceType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "eventFieldType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "type": "String"
+            }
+          ]
+        }
+      ],
+      "testIr": {
+        "schemaVersion": "co-arising.test-ir/v2",
+        "meta": {
+          "sourceFile": "release-out.ears",
+          "sourceSha256": "49e7b9467d736de056bc4df78c8eaa37339f9dcd38ce95f3703a1eb67cf926dc",
+          "canonicalSha256": "89f4e409b039f9d6ea62d302084c730d55297407ffda8f6622e05291965241a9",
+          "kind": "slice",
+          "layer": "domain",
+          "target": "Account.ReleaseTransferOut",
+          "aggregate": "Account",
+          "slice": "ReleaseTransferOut",
+          "story": null,
+          "solver": "z3",
+          "logic": "QF_AUFLIA",
+          "verified": true
+        },
+        "scenarios": [
+          {
+            "id": "release-transfer-out-oracle",
+            "kind": "outline",
+            "command": "ReleaseTransferOut",
+            "title": "Account.ReleaseTransferOut — ReleaseTransferOut First-Hit executable oracle",
+            "ruleIds": [
+              "BAD_AMOUNT",
+              "OK"
+            ],
+            "tags": [
+              "@spec:BAD_AMOUNT",
+              "@spec:OK",
+              "@z3-witness"
+            ],
+            "examples": [
+              {
+                "ruleId": "BAD_AMOUNT",
+                "firstHitOrder": 0,
+                "pattern": "unwanted",
+                "witness": {
+                  "scalars": {
+                    "account.balance": 0,
+                    "amount": 0,
+                    "transactionId": "",
+                    "reservation": 0
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "secondaryWitness": {
+                  "scalars": {
+                    "account.balance": 1,
+                    "amount": 0,
+                    "transactionId": "",
+                    "reservation": 1
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "boundaryWitnesses": [],
+                "outcome": "reject BAD_AMOUNT",
+                "actions": [
+                  {
+                    "kind": "reject",
+                    "modality": "SHALL",
+                    "code": "BAD_AMOUNT"
+                  }
+                ],
+                "post": []
+              },
+              {
+                "ruleId": "OK",
+                "firstHitOrder": 1,
+                "pattern": "complex",
+                "witness": {
+                  "scalars": {
+                    "account.balance": 0,
+                    "amount": 1,
+                    "transactionId": "",
+                    "reservation": 0
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "secondaryWitness": {
+                  "scalars": {
+                    "account.balance": 1,
+                    "amount": 2,
+                    "transactionId": "",
+                    "reservation": 1
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "boundaryWitnesses": [],
+                "outcome": "emit TransferOutReleased",
+                "actions": [
+                  {
+                    "kind": "emit",
+                    "modality": "SHALL",
+                    "event": "TransferOutReleased"
+                  }
+                ],
+                "post": [
+                  {
+                    "target": {
+                      "segments": [
+                        "account",
+                        "transferOut"
+                      ],
+                      "index": {
+                        "kind": "var",
+                        "name": "transactionId"
+                      }
+                    },
+                    "value": {
+                      "kind": "var",
+                      "name": "reservation"
+                    },
+                    "source": "post"
+                  },
+                  {
+                    "target": {
+                      "segments": [
+                        "account",
+                        "balance"
+                      ],
+                      "index": null
+                    },
+                    "value": {
+                      "kind": "arith",
+                      "op": "+",
+                      "left": {
+                        "kind": "member",
+                        "object": {
+                          "kind": "var",
+                          "name": "account"
+                        },
+                        "field": "balance"
+                      },
+                      "right": {
+                        "kind": "var",
+                        "name": "amount"
+                      }
+                    },
+                    "source": "post"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "sha256": "77df535bde0b54e2ef0f971113617684561aa43b3ddfcb92ee03ad04a785da43"
+      }
+    },
+    {
+      "schemaVersion": "co-arising.ears-ir/v2",
+      "kind": "slice",
+      "layer": "domain",
+      "target": "Account.ReserveTransferOut",
+      "sourceFile": "reserve.ears",
+      "hitPolicy": "FIRST",
+      "theory": {
+        "tier": "L1",
+        "logic": "QF_AUFLIA",
+        "codegenChannel": "deterministic",
+        "hasNonlinearMul": false,
+        "hasMultiStepBmc": false,
+        "externCount": 0
+      },
+      "verification": {
+        "solver": "z3",
+        "passed": true,
+        "bmcSteps": 4,
+        "canonicalSha256": "85f7ea593e4d35c64e2df493c239420a687cd74bc1631d400bf76146890d7ec9"
+      },
+      "axioms": [],
+      "externs": [],
+      "where": [],
+      "rules": [
+        {
+          "id": "BAD_AMOUNT",
+          "firstHitOrder": 0,
+          "pattern": "unwanted",
+          "command": "ReserveTransferOut",
+          "guard": {
+            "kind": "compare",
+            "op": "<=",
+            "left": {
+              "kind": "var",
+              "name": "amount"
+            },
+            "right": {
+              "kind": "number",
+              "value": "0",
+              "scale": 0
+            }
+          },
+          "actions": [
+            {
+              "kind": "reject",
+              "modality": "SHALL",
+              "code": "BAD_AMOUNT"
+            }
+          ],
+          "post": []
+        },
+        {
+          "id": "OK",
+          "firstHitOrder": 1,
+          "pattern": "complex",
+          "command": "ReserveTransferOut",
+          "guard": {
+            "kind": "compare",
+            "op": ">",
+            "left": {
+              "kind": "var",
+              "name": "amount"
+            },
+            "right": {
+              "kind": "number",
+              "value": "0",
+              "scale": 0
+            }
+          },
+          "actions": [
+            {
+              "kind": "emit",
+              "modality": "SHALL",
+              "event": "TransferOutReserved"
+            }
+          ],
+          "post": [
+            {
+              "target": {
+                "segments": [
+                  "account",
+                  "transferOut"
+                ],
+                "index": {
+                  "kind": "var",
+                  "name": "transactionId"
+                }
+              },
+              "value": {
+                "kind": "var",
+                "name": "reservation"
+              },
+              "source": "post"
+            },
+            {
+              "target": {
+                "segments": [
+                  "account",
+                  "balance"
+                ],
+                "index": null
+              },
+              "value": {
+                "kind": "arith",
+                "op": "-",
+                "left": {
+                  "kind": "member",
+                  "object": {
+                    "kind": "var",
+                    "name": "account"
+                  },
+                  "field": "balance"
+                },
+                "right": {
+                  "kind": "var",
+                  "name": "amount"
+                }
+              },
+              "source": "post"
+            }
+          ]
+        }
+      ],
+      "eventPropagations": [
+        {
+          "ruleId": "OK",
+          "command": "ReserveTransferOut",
+          "event": "TransferOutReserved",
+          "bindings": [
+            {
+              "eventField": "transactionId",
+              "source": "@PROPAGATED",
+              "paramName": "transactionId",
+              "stateField": null,
+              "sourceType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "eventFieldType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "type": "String"
+            },
+            {
+              "eventField": "counterparty",
+              "source": "@PROPAGATED",
+              "paramName": "counterparty",
+              "stateField": null,
+              "sourceType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "eventFieldType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "type": "String"
+            },
+            {
+              "eventField": "amount",
+              "source": "@PROPAGATED",
+              "paramName": "amount",
+              "stateField": null,
+              "sourceType": {
+                "kind": "int",
+                "typeName": "Int"
+              },
+              "eventFieldType": {
+                "kind": "int",
+                "typeName": "Int"
+              },
+              "type": "Int"
+            },
+            {
+              "eventField": "orderRef",
+              "source": "@PROPAGATED",
+              "paramName": "orderRef",
+              "stateField": null,
+              "sourceType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "eventFieldType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "type": "String"
+            }
+          ]
+        }
+      ],
+      "testIr": {
+        "schemaVersion": "co-arising.test-ir/v2",
+        "meta": {
+          "sourceFile": "reserve.ears",
+          "sourceSha256": "0dd144413313623831a157f241db15dcd5e5181e861feff157bc7e3b5b0659dd",
+          "canonicalSha256": "85f7ea593e4d35c64e2df493c239420a687cd74bc1631d400bf76146890d7ec9",
+          "kind": "slice",
+          "layer": "domain",
+          "target": "Account.ReserveTransferOut",
+          "aggregate": "Account",
+          "slice": "ReserveTransferOut",
+          "story": null,
+          "solver": "z3",
+          "logic": "QF_AUFLIA",
+          "verified": true
+        },
+        "scenarios": [
+          {
+            "id": "reserve-transfer-out-oracle",
+            "kind": "outline",
+            "command": "ReserveTransferOut",
+            "title": "Account.ReserveTransferOut — ReserveTransferOut First-Hit executable oracle",
+            "ruleIds": [
+              "BAD_AMOUNT",
+              "OK"
+            ],
+            "tags": [
+              "@spec:BAD_AMOUNT",
+              "@spec:OK",
+              "@z3-witness"
+            ],
+            "examples": [
+              {
+                "ruleId": "BAD_AMOUNT",
+                "firstHitOrder": 0,
+                "pattern": "unwanted",
+                "witness": {
+                  "scalars": {
+                    "account.balance": 0,
+                    "amount": 0,
+                    "transactionId": "",
+                    "reservation": 0
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "secondaryWitness": {
+                  "scalars": {
+                    "account.balance": 1,
+                    "amount": 0,
+                    "transactionId": "",
+                    "reservation": 1
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "boundaryWitnesses": [],
+                "outcome": "reject BAD_AMOUNT",
+                "actions": [
+                  {
+                    "kind": "reject",
+                    "modality": "SHALL",
+                    "code": "BAD_AMOUNT"
+                  }
+                ],
+                "post": []
+              },
+              {
+                "ruleId": "OK",
+                "firstHitOrder": 1,
+                "pattern": "complex",
+                "witness": {
+                  "scalars": {
+                    "account.balance": 0,
+                    "amount": 1,
+                    "transactionId": "",
+                    "reservation": 0
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "secondaryWitness": {
+                  "scalars": {
+                    "account.balance": 1,
+                    "amount": 2,
+                    "transactionId": "",
+                    "reservation": 1
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "boundaryWitnesses": [],
+                "outcome": "emit TransferOutReserved",
+                "actions": [
+                  {
+                    "kind": "emit",
+                    "modality": "SHALL",
+                    "event": "TransferOutReserved"
+                  }
+                ],
+                "post": [
+                  {
+                    "target": {
+                      "segments": [
+                        "account",
+                        "transferOut"
+                      ],
+                      "index": {
+                        "kind": "var",
+                        "name": "transactionId"
+                      }
+                    },
+                    "value": {
+                      "kind": "var",
+                      "name": "reservation"
+                    },
+                    "source": "post"
+                  },
+                  {
+                    "target": {
+                      "segments": [
+                        "account",
+                        "balance"
+                      ],
+                      "index": null
+                    },
+                    "value": {
+                      "kind": "arith",
+                      "op": "-",
+                      "left": {
+                        "kind": "member",
+                        "object": {
+                          "kind": "var",
+                          "name": "account"
+                        },
+                        "field": "balance"
+                      },
+                      "right": {
+                        "kind": "var",
+                        "name": "amount"
+                      }
+                    },
+                    "source": "post"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "sha256": "8363fc0bf0ec08a393f779c00153b913c19e379efb369148f060222587940038"
+      }
+    }
+  ],
+  "eventFolds": [
+    {
+      "aggregate": "Account",
+      "event": "TransferInCancelled",
+      "assignments": [
+        {
+          "target": {
+            "segments": [
+              "state",
+              "transferIn"
+            ],
+            "index": {
+              "kind": "var",
+              "name": "transactionId"
+            }
+          },
+          "value": {
+            "kind": "var",
+            "name": "reservation"
+          },
+          "source": "post"
+        }
+      ],
+      "foldSha256": "225e584fbb0c9f86eff23a8129370c09cc3363950711a4f34252b5ae84cc2e85",
+      "sourceRuleIds": [
+        "OK"
+      ]
+    },
+    {
+      "aggregate": "Account",
+      "event": "TransferInCommitted",
+      "assignments": [
+        {
+          "target": {
+            "segments": [
+              "state",
+              "transferIn"
+            ],
+            "index": {
+              "kind": "var",
+              "name": "transactionId"
+            }
+          },
+          "value": {
+            "kind": "var",
+            "name": "reservation"
+          },
+          "source": "post"
+        },
+        {
+          "target": {
+            "segments": [
+              "state",
+              "balance"
+            ],
+            "index": null
+          },
+          "value": {
+            "kind": "arith",
+            "op": "+",
+            "left": {
+              "kind": "member",
+              "object": {
+                "kind": "var",
+                "name": "account"
+              },
+              "field": "balance"
+            },
+            "right": {
+              "kind": "var",
+              "name": "amount"
+            }
+          },
+          "source": "post"
+        }
+      ],
+      "foldSha256": "d210fc9252161643fa7d13d293b3916fbd510ea0f71b03c7c219889d26ba9250",
+      "sourceRuleIds": [
+        "OK"
+      ]
+    },
+    {
+      "aggregate": "Account",
+      "event": "TransferOutCommitted",
+      "assignments": [
+        {
+          "target": {
+            "segments": [
+              "state",
+              "transferOut"
+            ],
+            "index": {
+              "kind": "var",
+              "name": "transactionId"
+            }
+          },
+          "value": {
+            "kind": "var",
+            "name": "reservation"
+          },
+          "source": "post"
+        }
+      ],
+      "foldSha256": "da5e7bbaa271fa6eee4b5a2e9244ee3de4a80960f833272299ceb6277a54c2a1",
+      "sourceRuleIds": [
+        "OK"
+      ]
+    },
+    {
+      "aggregate": "Account",
+      "event": "TransferInRecorded",
+      "assignments": [
+        {
+          "target": {
+            "segments": [
+              "state",
+              "transferIn"
+            ],
+            "index": {
+              "kind": "var",
+              "name": "transactionId"
+            }
+          },
+          "value": {
+            "kind": "var",
+            "name": "reservation"
+          },
+          "source": "post"
+        }
+      ],
+      "foldSha256": "225e584fbb0c9f86eff23a8129370c09cc3363950711a4f34252b5ae84cc2e85",
+      "sourceRuleIds": [
+        "OK"
+      ]
+    },
+    {
+      "aggregate": "Account",
+      "event": "TransferOutReleased",
+      "assignments": [
+        {
+          "target": {
+            "segments": [
+              "state",
+              "transferOut"
+            ],
+            "index": {
+              "kind": "var",
+              "name": "transactionId"
+            }
+          },
+          "value": {
+            "kind": "var",
+            "name": "reservation"
+          },
+          "source": "post"
+        },
+        {
+          "target": {
+            "segments": [
+              "state",
+              "balance"
+            ],
+            "index": null
+          },
+          "value": {
+            "kind": "arith",
+            "op": "+",
+            "left": {
+              "kind": "member",
+              "object": {
+                "kind": "var",
+                "name": "account"
+              },
+              "field": "balance"
+            },
+            "right": {
+              "kind": "var",
+              "name": "amount"
+            }
+          },
+          "source": "post"
+        }
+      ],
+      "foldSha256": "4fa26989a0b0698e4a42a14bad4a4b7ec7dde518c7b9b36f40b17d5fe58a458d",
+      "sourceRuleIds": [
+        "OK"
+      ]
+    },
+    {
+      "aggregate": "Account",
+      "event": "TransferOutReserved",
+      "assignments": [
+        {
+          "target": {
+            "segments": [
+              "state",
+              "transferOut"
+            ],
+            "index": {
+              "kind": "var",
+              "name": "transactionId"
+            }
+          },
+          "value": {
+            "kind": "var",
+            "name": "reservation"
+          },
+          "source": "post"
+        },
+        {
+          "target": {
+            "segments": [
+              "state",
+              "balance"
+            ],
+            "index": null
+          },
+          "value": {
+            "kind": "arith",
+            "op": "-",
+            "left": {
+              "kind": "member",
+              "object": {
+                "kind": "var",
+                "name": "account"
+              },
+              "field": "balance"
+            },
+            "right": {
+              "kind": "var",
+              "name": "amount"
+            }
+          },
+          "source": "post"
+        }
+      ],
+      "foldSha256": "e4410fad108602e78d23cb1adfb6e7576f9b119b0aeed71937de0daef0d2785d",
+      "sourceRuleIds": [
+        "OK"
+      ]
+    }
+  ],
+  "lineage": {
+    "schemaVersion": "co-arising.lineage/v2",
+    "dispatches": [],
+    "readModels": [],
+    "authzMatrix": [],
+    "coverage": {
+      "unspecifiedCommands": [],
+      "unemittedEvents": [],
+      "unusedProduces": [],
+      "unconsumedEventFields": [],
+      "unconsumedNumericEventFields": [],
+      "unconsumedNestedEventFields": [],
+      "deadStateFields": [],
+      "writeOnlyStateFields": [
+        "Account.balance",
+        "Account.transferOut",
+        "Account.transferIn"
+      ],
+      "unwrittenStateFields": [],
+      "deadNestedStateFields": [],
+      "writeOnlyNestedStateFields": [
+        "Account.transferOut{}.counterparty",
+        "Account.transferOut{}.amount",
+        "Account.transferOut{}.orderRef",
+        "Account.transferIn{}.counterparty",
+        "Account.transferIn{}.amount",
+        "Account.transferIn{}.orderRef"
+      ],
+      "unwrittenNestedStateFields": [],
+      "unusedCommandParameters": [],
+      "unusedPortParameters": [],
+      "unusedExternOutputs": [],
+      "unsourcedReadModelFields": [],
+      "undeclaredAuthzOperations": []
+    },
+    "waivers": []
+  },
+  "clozeSlots": [],
+  "verificationSummary": {
+    "solver": "z3",
+    "passed": true,
+    "behaviorCount": 6,
+    "deterministicCount": 6,
+    "clozeCount": 0
+  }
+}

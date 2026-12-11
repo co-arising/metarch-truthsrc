@@ -1,0 +1,9 @@
+
+slice Account.RecordIncomingTransfer
+rules:
+  [BAD_AMOUNT] IF amount <= 0 THEN SHALL reject request with BAD_AMOUNT
+  [OK] WHILE amount > 0
+        WHEN RecordIncomingTransfer
+        SHALL emit TransferInRecorded
+        post:
+          account.transferIn'[transactionId] = reservation

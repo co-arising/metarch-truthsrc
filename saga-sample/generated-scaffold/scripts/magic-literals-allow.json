@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "co-arising.magic-literals-allow/v1",
+  "note": "Override or extend in governance/magic-literals-allow.json (never edit generated-scaffold/scripts/ directly).",
+  "allowedStrings": [
+    "ok",
+    "code",
+    "id",
+    "message",
+    "status",
+    "error",
+    "service",
+    "result",
+    "UNAUTHORIZED",
+    "FORBIDDEN",
+    "NOT_FOUND",
+    "BAD_REQUEST",
+    "v2-service-1"
+  ],
+  "allowedNumbers": [
+    "200",
+    "201",
+    "204",
+    "400",
+    "401",
+    "403",
+    "404",
+    "409",
+    "422",
+    "500",
+    "503"
+  ],
+  "ignorePaths": [
+    "target/",
+    "infrastructure/proto/"
+  ]
+}

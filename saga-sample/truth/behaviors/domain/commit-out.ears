@@ -1,0 +1,9 @@
+
+slice Account.CommitTransferOut
+rules:
+  [BAD_AMOUNT] IF amount <= 0 THEN SHALL reject request with BAD_AMOUNT
+  [OK] WHILE amount > 0
+        WHEN CommitTransferOut
+        SHALL emit TransferOutCommitted
+        post:
+          account.transferOut'[transactionId] = reservation

@@ -1,0 +1,10 @@
+
+slice Account.ReserveTransferOut
+rules:
+  [BAD_AMOUNT] IF amount <= 0 THEN SHALL reject request with BAD_AMOUNT
+  [OK] WHILE amount > 0
+        WHEN ReserveTransferOut
+        SHALL emit TransferOutReserved
+        post:
+          account.transferOut'[transactionId] = reservation
+          account.balance' = account.balance - amount

@@ -17,3 +17,9 @@ canonical.json
 /docs/codegen-parity/baseline/js/generators/scaffold-static/application.conf
 /docs/codegen-parity/baseline/js/generators/scala-cqrs-application/render-host-verification.mjs
 project/build.properties
+/saga-sample/target
+/saga-sample/generated-scaffold/target
+/saga-sample/generated-scaffold/project/project
+/saga-sample/generated-scaffold/project/target
+/saga-sample/generated-scaffold/.bsp
+/saga-sample/knowledge.sqlite

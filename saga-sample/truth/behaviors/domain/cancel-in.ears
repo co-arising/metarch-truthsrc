@@ -1,0 +1,9 @@
+
+slice Account.CancelIncomingTransfer
+rules:
+  [BAD_AMOUNT] IF amount <= 0 THEN SHALL reject request with BAD_AMOUNT
+  [OK] WHILE amount > 0
+        WHEN CancelIncomingTransfer
+        SHALL emit TransferInCancelled
+        post:
+          account.transferIn'[transactionId] = reservation

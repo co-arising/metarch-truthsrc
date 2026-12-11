@@ -1,0 +1,147 @@
+
+system: transfer
+context: account
+valueObjects:
+  - name: TransferOut
+    fields:
+      - counterparty: String
+      - amount: Int
+      - orderRef: String
+  - name: RecordIncoming
+    fields:
+      - counterparty: String
+      - amount: Int
+      - orderRef: String
+  - name: MoneyTransferArgs
+    fields:
+      - fromAccount: String
+      - toAccount: String
+      - amount: Int
+      - orderRef: String
+aggregates:
+  - name: Account
+    aliases: [account, state]
+    stateFields:
+      - name: balance
+        type: Int
+        default: 1000
+      - name: transferOut
+        type: Map[String, TransferOut]
+      - name: transferIn
+        type: Map[String, RecordIncoming]
+    commands:
+      - name: ReserveTransferOut
+        parameters:
+          - transactionId: String
+          - counterparty: String
+          - amount: Int
+          - orderRef: String
+        produces: [TransferOutReserved]
+      - name: CommitTransferOut
+        parameters:
+          - transactionId: String
+          - counterparty: String
+          - amount: Int
+          - orderRef: String
+        produces: [TransferOutCommitted]
+      - name: ReleaseTransferOut
+        parameters:
+          - transactionId: String
+          - counterparty: String
+          - amount: Int
+          - orderRef: String
+        produces: [TransferOutReleased]
+      - name: RecordIncomingTransfer
+        parameters:
+          - transactionId: String
+          - counterparty: String
+          - amount: Int
+          - orderRef: String
+        produces: [TransferInRecorded]
+      - name: CommitTransferIn
+        parameters:
+          - transactionId: String
+          - counterparty: String
+          - amount: Int
+          - orderRef: String
+        produces: [TransferInCommitted]
+      - name: CancelIncomingTransfer
+        parameters:
+          - transactionId: String
+          - counterparty: String
+          - amount: Int
+          - orderRef: String
+        produces: [TransferInCancelled]
+    events:
+      - name: TransferOutReserved
+        fields:
+          - transactionId: String
+          - counterparty: String
+          - amount: Int
+          - orderRef: String
+      - name: TransferOutCommitted
+        fields:
+          - transactionId: String
+          - counterparty: String
+          - amount: Int
+          - orderRef: String
+      - name: TransferOutReleased
+        fields:
+          - transactionId: String
+          - counterparty: String
+          - amount: Int
+          - orderRef: String
+      - name: TransferInRecorded
+        fields:
+          - transactionId: String
+          - counterparty: String
+          - amount: Int
+          - orderRef: String
+      - name: TransferInCommitted
+        fields:
+          - transactionId: String
+          - counterparty: String
+          - amount: Int
+          - orderRef: String
+      - name: TransferInCancelled
+        fields:
+          - transactionId: String
+          - counterparty: String
+          - amount: Int
+          - orderRef: String
+sagas:
+  - name: moneyTransfer
+    version: 1
+    args: MoneyTransferArgs
+    participants:
+      - name: transferOut
+        aggregate: Account
+        context: TransferOut
+        reservation: transferOut
+        direction: out
+        entity: fromAccount
+        contextFrom: { counterparty: toAccount }
+        prepare: { command: ReserveTransferOut, expects: [TransferOutReserved] }
+        confirm: { command: CommitTransferOut, expects: [TransferOutCommitted] }
+        cancel: { command: ReleaseTransferOut, expects: [TransferOutReleased] }
+      - name: transferIn
+        aggregate: Account
+        context: RecordIncoming
+        reservation: transferIn
+        direction: in
+        entity: toAccount
+        contextFrom: { counterparty: fromAccount }
+        prepare: { command: RecordIncomingTransfer, expects: [TransferInRecorded] }
+        confirm: { command: CommitTransferIn, expects: [TransferInCommitted] }
+        cancel: { command: CancelIncomingTransfer, expects: [TransferInCancelled] }
+    preCheck:
+      - positive: amount
+      - distinct: [fromAccount, toAccount]
+    onResult: TransferCompleted
+    resilience: { maxRetries: 5, timeoutPerAttemptSeconds: 5, recovery: retryIfOngoing }
+    errorRules: { nonRetryable: [BAD_AMOUNT] }
+    reconciliation:
+      columns:
+        - { name: amount, from: amount }
+        - { name: orderRef, from: orderRef }
+        - { name: counterparty, from: counterparty }
