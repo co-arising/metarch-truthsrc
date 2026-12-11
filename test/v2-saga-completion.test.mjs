@@ -12,6 +12,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { compileCanonicalV2 } from '../lib/v2/compiler.mjs';
 import { emitV1OrchestrationSuite } from '../lib/v2/targets/scala-play/orchestration.mjs';
+import { emitV1BlockC } from '../lib/v2/targets/scala-play/block-c-persistence.mjs';
+import { scalaStrictCodegenPlugin } from '../lib/v2/targets/scala-play/scala-domain.mjs';
 
 function project(mutate = () => {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'saga-completion-'));
@@ -365,5 +367,81 @@ rules:
     assert.match(rec, /explicit/);
     assert.match(rec, /MoneyTransferReconciliationHandler/);
     assert.doesNotMatch(rec, /def onEvent/);
+  });
+});
+
+describe('saga completion: TxContext carried, not unpacked (Barry 2026-12-11 17:25)', () => {
+  function generated(mutate = () => {}) {
+    return withProject(mutate, res => {
+      assert.equal(res.passed, true, JSON.stringify(res.diagnostics, null, 1));
+      const files = {
+        ...emitV1OrchestrationSuite(res.canonical, { packageName: 'example.transfer' }).files,
+        ...emitV1BlockC(res.canonical, { packageName: 'example.transfer' }).files,
+      };
+      const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'saga-gen-'));
+      try {
+        scalaStrictCodegenPlugin.generate(res.canonical, { outDir, packageName: 'example.transfer' });
+        const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e =>
+          e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
+        for (const f of walk(outDir)) files[f] = fs.readFileSync(f, 'utf8');
+      } finally { fs.rmSync(outDir, { recursive: true, force: true }); }
+      return files;
+    });
+  }
+  const find = (files, suffix) => Object.entries(files).find(([k]) => k.endsWith(suffix))?.[1];
+
+  test('protocol command and entity event/state carry TxContext[Payload] whole', () => {
+    const files = generated();
+    const protocol = find(files, 'AccountProtocol.scala');
+    assert.match(protocol, /final case class ReserveTransferOut\(\s*context: TxContext\[TransferOut\]/);
+    assert.match(protocol, /final case class RecordIncomingTransfer\(\s*context: TxContext\[RecordIncoming\]/);
+    assert.doesNotMatch(protocol, /ReserveTransferOut\(\s*transactionId: String/);
+    const entity = find(files, 'AccountEntity.scala');
+    assert.match(entity, /transferOut: Map\[String, TxContext\[TransferOut\]\]/);
+    assert.match(entity, /transferIn: Map\[String, TxContext\[RecordIncoming\]\]/);
+    assert.match(entity, /final case class TransferOutReserved\(context: TxContext\[TransferOut\]\)/);
+    assert.doesNotMatch(entity, /TransferOutReserved\(\s*transactionId: String/);
+  });
+
+  test('SagaDefinition and ports pass context whole; no context.payload unpacking', () => {
+    const files = generated();
+    for (const suffix of ['MoneyTransferSagaDefinition.scala', 'MoneyTransferParticipantPorts.scala']) {
+      const src = find(files, suffix);
+      assert.ok(src, suffix);
+      assert.doesNotMatch(src, /context\.payload\./, `${suffix} unpacks TxContext into flat command fields`);
+      assert.doesNotMatch(src, /transactionId = context\.transactionId/, suffix);
+      assert.match(src, /ReserveTransferOut\(context = TxContext\[TransferOut\]\(/, suffix);
+    }
+  });
+
+  test('fold stores context in tx zone on prepare and removes it on confirm/cancel', () => {
+    const files = generated();
+    const handler = find(files, 'AccountEventHandler.scala');
+    assert.ok(handler, Object.keys(files).join('\n'));
+    assert.match(handler, /transferOut = state\.transferOut\.updated\(event\.context\.transactionId, event\.context\)/);
+    assert.match(handler, /transferOut = state\.transferOut - event\.context\.transactionId/);
+    assert.match(handler, /balance = \(state\.balance - event\.context\.payload\.amount\)/);
+  });
+
+  test('decide params carry context; event constructed from p.context; reconciliation reads context.payload', () => {
+    const files = generated();
+    const params = find(files, 'AccountRuleParams.scala');
+    assert.match(params, /final case class ReserveTransferOutParams\(context: TxContext\[TransferOut\]\)/);
+    const rules = find(files, 'AccountRules.scala');
+    assert.match(rules, /TransferOutReserved\(p\.context\)/);
+    assert.match(rules, /state\.transferOut\.contains\(p\.transactionId\)/); // AlreadyApplied guard kept
+    const rec = find(files, 'MoneyTransferReconciliation.scala');
+    assert.match(rec, /transactionId = e\.context\.transactionId/);
+    assert.match(rec, /amount = e\.context\.payload\.amount/);
+  });
+
+  test('proto: event PO stays flat, state zone is map of TxContext PO', () => {
+    const files = generated();
+    const proto = Object.entries(files).filter(([k]) => k.endsWith('.proto')).map(([, v]) => v).join('\n');
+    assert.match(proto, /map<string, TransferOutTxContextPO> transferOut/);
+    assert.match(proto, /message TransferOutTxContextPO/);
+    const conv = find(files, 'AccountProtoConverters.scala');
+    assert.match(conv, /value\.context\.payload\.amount/);
+    assert.match(conv, /context = TxContext\(value\.transactionId, decodeTransferOutPO/);
   });
 });

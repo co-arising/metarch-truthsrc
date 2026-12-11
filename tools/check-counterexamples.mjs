@@ -23,6 +23,9 @@
 //   exist in block-d bootstrap (effect without executor = silent drop).
 // - Coverage-manifest sync entry (--sync-coverage-manifest) must exist so
 //   endpoints/files can be registered (H-27 owns the sync itself).
+// - TxContext unpacking (Barry 2026-12-11 17:25): saga wiring templates
+//   must pass TxContext[Payload] whole into the participant command;
+//   context.payload.* field unpacking makes the type constraint fake.
 // - Participant saga assembly (H-22): orchestration must route complete
 //   participant declarations to the real SagaDefinition/PhasePort/
 //   reconciliation emission, never the string-fold shadow module; the
@@ -97,6 +100,9 @@ export function auditCounterexamples(root) {
     const sagaText = fs.readFileSync(sagaDef, "utf8");
     if (!orchText.includes("emitParticipantSaga")) {
       violations.push({ rule: "counterexample/saga-shadow-module", message: "orchestration.mjs no longer routes participant sagas to emitParticipantSaga; participant sagas would fall back to the string-fold shadow module (H-22)" });
+    }
+    if (/(?<![\w.])context\.payload\./.test(sagaText)) {
+      violations.push({ rule: "counterexample/txcontext-unpacked", message: "saga-definition.mjs unpacks TxContext via context.payload.* instead of passing the context whole into the participant command" });
     }
     for (const [needle, label] of [
       ["SagaStep.builder", "typed SagaDefinition generation"],
