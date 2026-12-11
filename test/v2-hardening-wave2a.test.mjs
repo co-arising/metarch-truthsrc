@@ -59,7 +59,7 @@ const renderedRules = () => renderInvariantRuleFiles(rulesInput())
 describe('H-02 rules fail-closed (no common Decision dependency)', () => {
   test('uncovered state combination returns Left UNCOVERED_STATE, not default event', () => {
     const src = renderedRules();
-    assert.match(src, /else if \(state\.status == "set" && !state\.deleted\) Right\(List\(PlanDeleted\(p\.today\)\)\)/);
+    assert.match(src, /else if \(state\.status == "set" && !state\.deleted\) SalaryPlanAxioms\.checkAfter\(state, List\(PlanDeleted\(p\.today\)\)\)/);
     assert.match(src, /else Left\(iMadzError\("UNCOVERED_STATE"/);
     assert.ok(!/else Right\(List\(/.test(src), `unguarded else emits default event:\n${src}`);
   });
@@ -69,7 +69,7 @@ describe('H-02 rules fail-closed (no common Decision dependency)', () => {
     const emitIdx = src.indexOf('DELETE_OK');
     assert.ok(emitIdx >= 0, 'emit rule id missing from generated rules');
     assert.ok(src.slice(0, emitIdx).includes('@knowledge'), 'emit branch lacks @knowledge anchor');
-    assert.ok(emitIdx < src.indexOf('Right(List(PlanDeleted'), '@knowledge must precede emit branch');
+    assert.ok(emitIdx < src.indexOf('checkAfter(state, List(PlanDeleted'), '@knowledge must precede emit branch');
   });
 
   test('Right(Nil) succeed-empty is explicitly marked already-applied/idempotent', () => {
@@ -163,5 +163,61 @@ describe('H-03 success reply carries real events (no common envelope dependency)
         }
       });
     }
+  });
+});
+
+describe('H-11 axioms executed on write path before persist (Either channel)', () => {
+  test('generated single-branch rule checks axioms after emit, before returning events', () => {
+    const src = renderedRules();
+    assert.match(src, /SalaryPlanAxioms\.checkAfter\(state,/);
+    assert.match(src, /import example\.core\.domain\.entities\.SalaryPlanAxioms/);
+  });
+
+  test('Axioms template generates checkAfter rejecting new violations via Left', () => {
+    const src = read('lib/v2/targets/scala-play/scala-domain.mjs');
+    assert.match(src, /def checkAfter\(state: State, events: List\[Event\]\): Either\[iMadzError, List\[Event\]\]/);
+    assert.match(src, /AXIOM_VIOLATED/);
+    // Pre-existing (stock) violations must not freeze the aggregate:
+    // only violations introduced by these events block the write.
+    assert.match(src, /checkAxioms\(state\)/);
+    assert.match(src, /introduced/);
+  });
+
+  test('multi-branch and host-delegated rules also route through checkAfter', () => {
+    const src = read('lib/v2/targets/scala-play/scala-domain.mjs');
+    const callSites = src.match(/Axioms\.checkAfter\(state,/g) ?? [];
+    assert.ok(callSites.length >= 2,
+      `expected multi-branch + host checkAfter call sites, got ${callSites.length}`);
+    assert.match(src, /\.flatMap\(events => .*Axioms\.checkAfter\(state, events\)\)/);
+  });
+
+  test('external ingress events are axiom-checked before persist', () => {
+    const input = aggregateInput();
+    input.aggregates[0].externalProducers = [{
+      id: 'salary-feed',
+      outputType: { form: 'primitive', name: 'string' },
+      source: { document: 'demo/core', pointer: '/aggregates/SalaryPlan/externalProducers/salary-feed' },
+    }];
+    const behaviors = renderAggregateLayerFiles(input)
+      .find(f => f.path.endsWith('SalaryPlanBehaviors.scala')).content;
+    assert.match(behaviors, /SalaryPlanAxioms\.checkAfter\(state, List\(event\)\)/);
+    assert.match(behaviors, /case Left\(error\) => Effect\.reply\(replyTo\)\(Refused\(error\)\)/);
+  });
+
+  test('postgres write authority rejects axiom violations without require', () => {
+    const src = read('lib/v2/targets/scala-play/postgres-authority.mjs');
+    assert.ok(!src.includes('require(${name}Axioms.checkAxioms'),
+      'postgres authority still uses require for axioms');
+    assert.match(src, /Axioms\.checkAfter\(state, events\)/);
+  });
+
+  test('call-site count gate: every generated rule path references checkAfter', () => {
+    const family = read('lib/v2/targets/scala-play/families/aggregate-invariant-rules.mjs');
+    assert.match(family, /Axioms\.checkAfter\(state,/);
+    const behaviors = renderAggregateLayerFiles(aggregateInput())
+      .find(f => f.path.endsWith('SalaryPlanBehaviors.scala')).content;
+    // Execution path goes through the rule, which now axiom-checks (above);
+    // postconditions remain checked in Behaviors pre-persist.
+    assert.match(behaviors, /checkEventPostconditions\(events\)/);
   });
 });
