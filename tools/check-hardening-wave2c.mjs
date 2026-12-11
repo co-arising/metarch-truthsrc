@@ -24,9 +24,19 @@ const ORACLE_EMITTER_FILES = [
   'lib/v2/test-emitter/scala-scalatest.mjs',
   'lib/v2/test-emitter/scala-strict-scalatest.mjs',
 ];
+const BARE_STATUS_TEMPLATE_FILES = [
+  'lib/v2/targets/scala-play/orchestration.mjs',
+  'lib/v2/targets/scala-play/interfaces-authz-play.mjs',
+  'lib/v2/targets/scala-play/typed-pilot-http.mjs',
+];
 const BASELINES = Object.freeze({
   mapAnyApplication: 67,
   weakAssertions: 0,
+  // H-12: bare `phase: String` / `status: String` in generator templates.
+  // Remaining 3 are orchestration/OkReceipt shapes whose wire format is
+  // owned by H-03/H-16; sealed phase/status is opt-in per aggregate until
+  // Barry decides naming + wire migration. Ratchet: only down.
+  bareStatusLiterals: 3,
 });
 const WEAK_ASSERTION_RE = /expected non-null dispatched field|snapshot-derived|exists\(v => v != null\)/gu;
 
@@ -49,6 +59,8 @@ export function auditHardeningWave2c(root) {
       .reduce((sum, rel) => sum + countMatches(readNonCommentLines(root, rel), /Map\[String, Any\]/gu), 0),
     weakAssertions: ORACLE_EMITTER_FILES
       .reduce((sum, rel) => sum + countMatches(readNonCommentLines(root, rel), WEAK_ASSERTION_RE), 0),
+    bareStatusLiterals: BARE_STATUS_TEMPLATE_FILES
+      .reduce((sum, rel) => sum + countMatches(readNonCommentLines(root, rel), /\b(?:phase|status): String\b/gu), 0),
   };
   const violations = [];
   for (const [key, baseline] of Object.entries(BASELINES)) {
@@ -60,4 +72,17 @@ export function auditHardeningWave2c(root) {
     }
   }
   return { counts, baselines: { ...BASELINES }, violations };
+}
+
+// H-12: value objects without a declared invariant are counted and warned,
+// not rejected -- whether they are demoted to DTOs or rejected at Ring0 is
+// pending Barry's decision (hardening plan H-12 / target-shapes A group).
+export function auditValueObjectInvariants(canonicalV2) {
+  return (canonicalV2?.structures?.valueObjects ?? [])
+    .filter(vo => !vo.invariant)
+    .map(vo => ({
+      name: vo.name,
+      rule: 'hardening-wave2c/value-object-without-invariant',
+      message: `value object "${vo.name}" declares no invariant (warning only, disposition pending Barry decision)`,
+    }));
 }

@@ -165,3 +165,130 @@ describe('H-10 Ring1 ratchet gate is wired into lint (must-run path)', () => {
     assert.equal(audit.counts.weakAssertions, 0);
   });
 });
+
+// ---- H-12 domain core shapes (sealed phase/status, typed id, tag count) ----
+// Opt-in per aggregate/field (candidate slot names, pending Barry decision):
+// flipping every enum status field at once would break wire formats owned by
+// H-03 (envelope) / H-16 (proto line format); those parts stay blocked and
+// the Ring1 gate ratchets the remaining bare-string state literals.
+import { renderDomainEntityFiles } from '../lib/v2/targets/scala-play/families/domain-entity.mjs';
+import { family as aggregateLayerFamily } from '../lib/v2/targets/scala-play/families/aggregate-layer.mjs';
+import { renderCleanBoolScala } from '../lib/v2/targets/scala-play/ears-simplify.mjs';
+
+function h12Canonical() {
+  const canon = pilotCanonical();
+  const agg = canon.structures.aggregates[0];
+  agg.tagCount = 3;
+  agg.typedId = true;
+  agg.entityIdFields = ['tenantId', 'id'];
+  agg.stateFields = [
+    { name: 'tenantId', type: 'String', defaultValue: '', resolvedType: str },
+    { name: 'id', type: 'String', defaultValue: '', resolvedType: str },
+    {
+      name: 'status', type: 'String', defaultValue: 'unset',
+      resolvedType: { kind: 'string', enumValues: ['unset', 'set'], sealedEnum: true },
+    },
+    { name: 'customerId', type: 'String', defaultValue: '', resolvedType: str },
+  ];
+  canon.eventFolds = [{
+    aggregate: 'Order', event: 'OrderPlaced',
+    assignments: [{
+      target: { segments: ['state', 'status'] },
+      value: { kind: 'string', value: 'set' },
+    }],
+  }];
+  canon.structures.valueObjects = [
+    { name: 'BareRecord', fields: [{ name: 'note', resolvedType: str }] },
+    { name: 'AmountLimits', invariant: 'min <= max', fields: [{ name: 'min', resolvedType: dec }] },
+  ];
+  return canon;
+}
+
+describe('H-12 sealed phase/status + typed id + composite entityId', () => {
+  test('entity emits sealed Status trait, typed OrderId, composite OrderEntityId', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wave2c-h12-'));
+    try {
+      scalaStrictCodegenPlugin.generate(h12Canonical(), { outDir: dir, packageName: 'demo.core' });
+      const entity = fs.readFileSync(path.join(dir,
+        'generated-scaffold/scala/demo/core/domain/entities/OrderEntity.scala'), 'utf8');
+      assert.match(entity, /sealed trait Status/u);
+      assert.match(entity, /case object Unset extends Status/u);
+      assert.match(entity, /case object Set extends Status/u);
+      assert.match(entity, /def fromWire\(wire: String\): Option\[Status\]/u);
+      assert.match(entity, /status: Status/u);
+      assert.ok(!entity.includes('status: String'), `bare String status remains:\n${entity}`);
+      assert.match(entity, /final case class OrderId\(value: String\)/u);
+      assert.match(entity, /def empty\(id: OrderId\): State = empty\.copy\(id = id\.value\)/u);
+      assert.match(entity, /final case class OrderEntityId\(tenantId: String, id: String\)/u);
+      assert.match(entity, /def fromWire\(wire: String\): Either\[String, OrderEntityId\]/u);
+      const handler = fs.readFileSync(path.join(dir,
+        'generated-scaffold/scala/demo/core/domain/entities/behaviors/OrderEventHandler.scala'), 'utf8');
+      assert.match(handler, /Status\.fromWire\("set"\)/u);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  test('guard comparison renders through .wire, not bare string equality on sealed type', () => {
+    const expr = {
+      kind: 'compare', op: '==',
+      left: { kind: 'member', object: { kind: 'var', name: 'order' }, field: 'status' },
+      right: { kind: 'string', value: 'unset' },
+    };
+    const env = {
+      aliases: new Set(['order', 'state']),
+      stateTypes: new Map([['status', { kind: 'string', enumValues: ['unset', 'set'], sealedEnum: true }]]),
+      paramTypes: new Map(), paramPrefix: 'p',
+    };
+    assert.equal(renderCleanBoolScala(expr, env), 'state.status.wire == "unset"');
+  });
+
+  test('domain-entity family rejects sealed-enum default outside declared values', () => {
+    const input = {
+      schemaVersion: 'truthsrc.domain-entity-input/v1',
+      packages: [{ context: 'core', package: 'demo.core' }],
+      aggregates: [{
+        context: 'core', name: 'Order',
+        source: { document: 'demo/core', pointer: '/aggregates/Order' },
+        fields: [{
+          name: 'status',
+          type: { form: 'sealed-enum', name: 'Status', values: [{ name: 'Unset', wire: 'unset' }] },
+          default: { kind: 'sealed-enum', value: 'bogus' },
+          source: { document: 'demo/core', pointer: '/aggregates/Order/stateFields/status' },
+        }],
+        events: [],
+      }],
+    };
+    assert.throws(() => renderDomainEntityFiles(input), /sealed-enum/u);
+  });
+});
+
+describe('H-12 tag count declaration + value-object invariant scan', () => {
+  test('aggregate-layer renders declared tagCount instead of hard-coded tabulate(1)', () => {
+    const input = {
+      schemaVersion: 'truthsrc.aggregate-layer-input/v1',
+      packages: [{ context: 'core', package: 'demo.core' }],
+      aggregates: [{
+        context: 'core', name: 'Order', tagCount: 3,
+        source: { document: 'demo/core', pointer: '/aggregates/Order' },
+        commands: [{ name: 'PlaceOrder', source: { document: 'demo/core', pointer: '/aggregates/Order/commands/PlaceOrder' } }],
+        externalProducers: [],
+      }],
+    };
+    const files = aggregateLayerFamily.renderAll(input);
+    const agg = Object.values(files).find(c => c.includes('object OrderAggregate')) ?? '';
+    assert.match(agg, /val tagCount: Int = 3/u);
+    assert.match(agg, /Vector\.tabulate\(tagCount\)/u);
+    assert.throws(() => aggregateLayerFamily.renderAll({
+      ...input,
+      aggregates: [{ ...input.aggregates[0], tagCount: 0 }],
+    }), /tagCount/u);
+  });
+
+  test('gate counts bare status literals (ratchet) and warns on invariant-less value objects', async () => {
+    const gate = await import('../tools/check-hardening-wave2c.mjs');
+    const audit = gate.auditHardeningWave2c(ROOT);
+    assert.deepEqual(audit.violations, []);
+    assert.ok(Number.isInteger(audit.counts.bareStatusLiterals));
+    const warnings = gate.auditValueObjectInvariants(h12Canonical());
+    assert.deepEqual(warnings.map(w => w.name), ['BareRecord']);
+  });
+});
