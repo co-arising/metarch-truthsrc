@@ -195,9 +195,18 @@ for (const rel of files) {
 //    truth `stateApi` and follows the same chain, so its emitter is held to the same invariants.
 const PLAY_RUNTIME_INVARIANTS = [
   {
+    // H-09: exactly-once projection skeleton (gold sample 8/8 exactlyOnce).
+    // atLeastOnce and handler self-opened transactions are forbidden forms.
     file: 'lib/v2/targets/scala-play/readside.mjs',
-    mustContain: ['JdbcProjection.atLeastOnceAsync', 'IllegalStateException'],
-    reason: 'ReadSide bridge must wire real Akka JdbcProjection and fail loudly on corrupt columns',
+    mustContain: ['JdbcProjection.exactlyOnce', 'JdbcHandler[EventEnvelope[Any], ScalikeJdbcProjectionSession]', 'markAppliedTx', 'IllegalStateException'],
+    mustNotContain: ['atLeastOnce', 'AtLeastOnceProjection', 'DB.localTx'],
+    reason: 'ReadSide projection must be exactly-once JdbcHandler writing through the projection TxSession, never atLeastOnce or self-opened transactions',
+  },
+  {
+    file: 'lib/v2/targets/scala-play/policy.mjs',
+    mustContain: ['JdbcProjection.exactlyOnce', 'JdbcHandler[EventEnvelope[Any], ScalikeJdbcProjectionSession]', 'buryTx'],
+    mustNotContain: ['atLeastOnce', 'AtLeastOnceProjection', 'DB.localTx'],
+    reason: 'Policy projection must be exactly-once JdbcHandler with DLQ bury through the projection TxSession, never atLeastOnce or self-opened transactions',
   },
   {
     file: 'lib/v2/targets/scala-play/interfaces-authz-play.mjs',
