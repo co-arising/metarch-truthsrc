@@ -83,3 +83,21 @@ describe('H-06 saga CompositionHost must not fake completion', () => {
     assert.ok(!src.includes('val outcomes = OrderedSteps.map(s => StepOutcome(s, succeeded = true))'));
   });
 });
+
+import os from 'node:os';
+import { generateScalaCqrsPlayServiceV2 } from '../generators/scala-cqrs-play-service-v2/generate.mjs';
+
+describe('H-07 generator write deny-zone (.github/)', () => {
+  test('existing custom ci.yml is preserved on regenerate', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wave1-h07-'));
+    try {
+      const ciPath = path.join(tmpDir, '.github/workflows/ci.yml');
+      fs.mkdirSync(path.dirname(ciPath), { recursive: true });
+      fs.writeFileSync(ciPath, '# CUSTOM CI - DO NOT OVERWRITE\n');
+      generateScalaCqrsPlayServiceV2(
+        { system: 'demo', context: 'core', behaviors: [], structures: { aggregates: [] } },
+        { outDir: tmpDir, packageName: 'example.v2' });
+      assert.equal(fs.readFileSync(ciPath, 'utf8'), '# CUSTOM CI - DO NOT OVERWRITE\n');
+    } finally { fs.rmSync(tmpDir, { recursive: true, force: true }); }
+  });
+});

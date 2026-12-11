@@ -52,8 +52,19 @@ function mapV1PathToV2Scaffold(rawPath) {
   return `generated-scaffold/${rawPath}`;
 }
 
+// H-07 write deny-zone: paths the generator may create once as a starter but must
+// never overwrite afterwards. Existing content wins; the skip is recorded so the
+// caller can surface drift instead of silently clobbering hand-maintained files.
+const WRITE_DENY_PREFIXES = ['.github/'];
+
 function writeArtifact(outDir, relPath, content, { overwrite = true } = {}) {
   const dest = join(outDir, relPath);
+  if (WRITE_DENY_PREFIXES.some(prefix => relPath.startsWith(prefix)) && existsSync(dest)) {
+    const existing = readFileSync(dest, 'utf8');
+    if (existing !== content) {
+      return { path: relPath, absPath: dest, skippedExisting: true, denyZone: true, sha256: null };
+    }
+  }
   if (!overwrite && existsSync(dest)) {
     return { path: relPath, absPath: dest, skippedExisting: true, sha256: null };
   }
@@ -462,7 +473,7 @@ function emitFrameworkLayersForV2(canonicalV2, ctx) {
     writtenMap.set(hwPath, hwRec);
   }
   writtenMap.set(hwBindingsRel, writeArtifact(root, hwBindingsRel, renderStarterHandwrittenBindings(packageName), { overwrite: overwriteCloze }));
-  writtenMap.set('.github/workflows/ci.yml', writeArtifact(root, '.github/workflows/ci.yml', renderGeneratedServiceCiWorkflow(resolveServiceLabel(canonicalV2)), { overwrite: true }));
+  writtenMap.set('.github/workflows/ci.yml', writeArtifact(root, '.github/workflows/ci.yml', renderGeneratedServiceCiWorkflow(resolveServiceLabel(canonicalV2)), { overwrite: false }));
 }
 
 function pruneStaleScaffoldFiles(root, prevManifest, currentScaffoldPaths) {
