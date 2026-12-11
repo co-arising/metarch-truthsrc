@@ -432,7 +432,9 @@ test('[SPEC-S5] 6-Chain Glue Audit (GLUE-1..GLUE-6) & Complete Guice DI Closure 
       .join('\n');
     assert.doesNotMatch(`${authDsl}\n${playControllers}`, /net\.imadz\.common\.auth|net\.imadz\.metarch/);
     assert.equal(existsSync(join(pkgBase, 'infrastructure/api/AuthEndpointDsl.scala')), true);
-    assert.equal(existsSync(join(work, 'generated-scaffold/conf/dev.conf')), true);
+    // H-08: dev.conf is local-only (handwritten/local), never in production conf.
+    assert.equal(existsSync(join(work, 'generated-scaffold/conf/dev.conf')), false);
+    assert.equal(existsSync(join(work, 'handwritten/local/dev.conf')), true);
 
     const hwBindings = readFileSync(join(work, 'handwritten/scala/example/bankwealth/v2/modules/HandwrittenBindingsModule.scala'), 'utf8');
     assert.match(hwBindings, /install\(new GeneratedBindingsModule\(\)\)/);

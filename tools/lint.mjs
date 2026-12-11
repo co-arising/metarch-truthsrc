@@ -230,8 +230,8 @@ const PLAY_RUNTIME_INVARIANTS = [
   },
   {
     file: 'lib/v2/targets/scala-play/block-d-bootstrap.mjs',
-    mustContain: ['play.filters.csrf.CSRFFilter', 'play.modules.enabled', 'BootstrapModule', 'ConnectorBackedOutboundConnectors'],
-    mustNotContain: ['provideHttpRouter', 'interfaces.http.HttpRouter'],
+    mustContain: ['play.filters.csrf.CSRFFilter', 'play.modules.enabled', 'BootstrapModule', 'ConnectorBackedOutboundConnectors', 'assertConfBuildConsistent', 'handwritten/local/dev.conf'],
+    mustNotContain: ['provideHttpRouter', 'interfaces.http.HttpRouter', "files['conf/dev.conf']"],
     reason: 'Play v2 generator must boot via Guice BootstrapModule, enable CSRFFilter in service.conf, bind real ConnectorBackedOutboundConnectors by default and never rebind an onion router',
   },
 ];

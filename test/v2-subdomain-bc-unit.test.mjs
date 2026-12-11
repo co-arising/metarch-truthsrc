@@ -159,7 +159,9 @@ integrations:
     assert.equal(existsSync(join(isoOut, 'generated-scaffold/scala/controllers/HealthController.scala')), true);
     assert.equal(existsSync(join(isoOut, 'generated-scaffold/scala/controllers/identity/HttpContract.scala')), true);
     assert.match(readFileSync(join(isoOut, 'generated-scaffold/conf/application.conf'), 'utf8'), /cn\.timedbox\.modules\.BootstrapModule/);
-    assert.match(readFileSync(join(isoOut, 'generated-scaffold/conf/dev.conf'), 'utf8'), /cn\.timedbox\.modules\.BootstrapModule/);
+    // H-08: dev.conf moved out of production conf to handwritten/local.
+    assert.equal(existsSync(join(isoOut, 'generated-scaffold/conf/dev.conf')), false);
+    assert.match(readFileSync(join(isoOut, 'handwritten/local/dev.conf'), 'utf8'), /cn\.timedbox\.modules\.BootstrapModule/);
     assert.equal(existsSync(join(isoOut, 'generated-scaffold/conf/persistence.conf')), true);
     assert.match(readFileSync(join(isoOut, '.github/workflows/ci.yml'), 'utf8'), /timedbox-timedbox-monolith/);
 
