@@ -327,7 +327,7 @@ describe('saga completion: generation', () => {
     assert.match(ports, /DeclaredReadOnly/);
     assert.match(ports, /NotExecuted/);
     assert.match(ports, /ConfirmedReceipt/);
-    assert.match(ports, /state\.transferOut\.contains\(transactionId\)/);
+    assert.match(ports, /QueryTransferOutTx\(transactionId, replyTo\)/);
     assert.match(ports, /TransferOutReserved/); // expected-event receipt validation
   });
 
@@ -648,5 +648,57 @@ describe('sql dialect: bindings config, default postgresql (Barry 2026-12-11 21:
       res.canonical.runtime = { sqlDialect: 'oracle' };
       assert.throws(() => emitV1BlockD(res.canonical, { packageName: 'example.transfer' }), /sqlDialect/);
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+});
+
+describe('saga completion: ports query dedup; receipt pending Barry decision (2026-12-11 late)', () => {
+  function generated() {
+    return withProject(() => {}, res => {
+      assert.equal(res.passed, true, JSON.stringify(res.diagnostics, null, 1));
+      return {
+        ...emitV1OrchestrationSuite(res.canonical, { packageName: 'example.transfer' }).files,
+        ...emitV1BlockC(res.canonical, { packageName: 'example.transfer' }).files,
+      };
+    });
+  }
+  const find = (files, suffix) => Object.entries(files).find(([k]) => k.endsWith(suffix))?.[1];
+  const count = (src, re) => (src.match(re) ?? []).length;
+
+  test('query: one shared verification function per participant, dedicated tx-zone command, no GetState', () => {
+    const files = generated();
+    const ports = find(files, 'MoneyTransferParticipantPorts.scala');
+    assert.ok(ports, Object.keys(files).join('\n'));
+    // One shared query body per participant role, six ports delegate.
+    assert.equal(count(ports, /private def query\w+Tx\(/g), 2, ports);
+    assert.equal(count(ports, /def query\(request:/g), 6, ports);
+    assert.doesNotMatch(ports, /GetState/, 'query must not pull whole aggregate state');
+    assert.doesNotMatch(ports, /\.State\]/, 'query must not ask for State');
+    assert.match(ports, /AccountProtocol\.QueryTransferOutTx\(transactionId, replyTo\)/);
+    assert.match(ports, /AccountProtocol\.QueryTransferInTx\(transactionId, replyTo\)/);
+    // Polarity semantics retained.
+    assert.match(ports, /Phase\.Prepare/);
+    assert.match(ports, /safeToRetry = true/);
+    assert.match(ports, /No terminal zone/);
+    // Dedicated protocol commands + read-only handler.
+    const protocol = find(files, 'AccountProtocol.scala');
+    assert.match(protocol, /final case class QueryTransferOutTx\(transactionId: String, replyTo: ActorRef\[Boolean\]\) extends Command/);
+    assert.match(protocol, /final case class QueryTransferInTx\(transactionId: String, replyTo: ActorRef\[Boolean\]\) extends Command/);
+    const behaviors = find(files, 'AccountBehaviors.scala');
+    assert.ok(behaviors, Object.keys(files).join('\n'));
+    assert.match(behaviors, /case QueryTransferOutTx\(transactionId, replyTo\) =>\s*\n\s*Effect\.reply\(replyTo\)\(state\.transferOut\.contains\(transactionId\)\)/);
+    assert.match(behaviors, /case QueryTransferInTx\(transactionId, replyTo\) =>\s*\n\s*Effect\.reply\(replyTo\)\(state\.transferIn\.contains\(transactionId\)\)/);
+  });
+
+  test('receipt: String form retained pending Barry decision (event-as-receipt)', () => {
+    // Barry 2026-12-11 late: receipt direction changed — the event a
+    // command causes should be the receipt; Unit form NOT landed.
+    // Until he decides full event vs event reference, the String
+    // receipt stays as-is. This probe pins that pending state.
+    const files = generated();
+    const ports = find(files, 'MoneyTransferParticipantPorts.scala');
+    assert.match(ports, /PhasePort\[MoneyTransferArgs, String\]/);
+    assert.match(ports, /PayloadCodec\[String\]/);
+    assert.match(ports, /CodecPin\("money_transfer-receipt", 1\)/);
+    assert.match(ports, /ConfirmedReceipt\(request\.identity, transactionId\)/);
   });
 });
