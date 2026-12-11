@@ -31,6 +31,7 @@ import { fileURLToPath } from 'node:url';
 import { auditExcuseComments } from './check-excuse-comments.mjs';
 import { auditModuleDependencies } from './check-module-deps.mjs';
 import { auditHardeningWave2c } from './check-hardening-wave2c.mjs';
+import { auditCounterexamples } from './check-counterexamples.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -277,6 +278,13 @@ for (const v of excuseAudit.violations) {
 const wave2cAudit = auditHardeningWave2c(ROOT);
 for (const v of wave2cAudit.violations) {
   report('tools/check-hardening-wave2c.mjs', 1, v.rule, v.message);
+}
+// Counterexample gate (Wave 2, Barry route): static forms + assembly
+// reconciliation, parallel to the wave2c ratchet above; both run in the
+// ring1 must-run lint path.
+const counterexampleAudit = auditCounterexamples(ROOT);
+for (const v of counterexampleAudit.violations) {
+  report('tools/check-counterexamples.mjs', 1, v.rule, v.message);
 }
 const depAudit = auditModuleDependencies(ROOT);
 for (const c of depAudit.cycles) {

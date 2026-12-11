@@ -1,0 +1,102 @@
+// Counterexample gate (Barry route, Wave 2): the A/B-group counterexamples
+// generalized into a must-run script. Wired into tools/lint.mjs alongside
+// check-hardening-wave2c.mjs (ring1 must-run path via npm run lint).
+// Division of labor (three defense layers, do not conflate):
+// - Type layer: Decision/Emit-nonempty/Disposition/CommandMeta in
+//   common-core + generator templates (compile-time shape).
+// - TCK/probe layer: test/v2-hardening-wave*.test.mjs behavioral probes.
+// - This script layer: static syntax forms + assembly reconciliation that
+//   neither types nor probes can see across template files. It does not
+//   substitute for the first two layers.
+//
+// Static zero-tolerance forms (generated-code templates):
+// - case _ => ()            silent swallow of a failure
+// - Right(Nil)              empty success disguised as applied
+// - Accepted(Vector.empty)  without Disposition.AlreadyApplied on the line
+// - = X.Noop                production default wired to a fake
+// - object Noop/NoopStages  fake in production source set, unless every
+//                           method fails closed (Future.failed/throw)
+// Assembly reconciliation:
+// - AuthorizationPort bind must be guarded by hasExternalPdpRoute
+//   (H-04 residual: bind target emitted only with external-pdp).
+// - EffectFace.Port / ConnectorPort / ServerSnapshotProvider bindings must
+//   exist in block-d bootstrap (effect without executor = silent drop).
+// - Coverage-manifest sync entry (--sync-coverage-manifest) must exist so
+//   endpoints/files can be registered (H-27 owns the sync itself).
+// Ratchet (only down): silent numeric defaults getOrElse(BigDecimal(0)) /
+// getOrElse(0...) in read-side decode; column-null semantics belong to
+// H-14, baseline recorded here, raising it needs a hardening-plan entry.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const SCAN_DIRS = ["lib/v2/targets", "generators", "lib/v2/codegen"];
+const BASELINES = Object.freeze({ silentNumericDefaults: 3 });
+
+function walk(dir, out = []) {
+  if (!fs.existsSync(dir)) return out;
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) walk(full, out);
+    else if (e.name.endsWith(".mjs")) out.push(full);
+  }
+  return out;
+}
+
+export function auditCounterexamples(root) {
+  const violations = [];
+  let silentNumericDefaults = 0;
+  const files = SCAN_DIRS.flatMap(d => walk(path.join(root, d)));
+  for (const full of files) {
+    const rel = path.relative(root, full);
+    const lines = fs.readFileSync(full, "utf8").split("\n");
+    lines.forEach((line, i) => {
+      if (line.trim().startsWith("//")) return;
+      const at = `${rel}:${i + 1}`;
+      if (/case _ => \(\)/.test(line)) violations.push({ rule: "counterexample/silent-swallow", message: `${at} case _ => () silently swallows a failure: ${line.trim()}` });
+      if (/Right\(Nil\)/.test(line)) violations.push({ rule: "counterexample/empty-success", message: `${at} Right(Nil) empty success; use Decision.AlreadyApplied: ${line.trim()}` });
+      if (/Accepted\(Vector\.empty/.test(line) && !line.includes("Disposition.AlreadyApplied")) violations.push({ rule: "counterexample/empty-accepted", message: `${at} Accepted(Vector.empty) without AlreadyApplied disposition: ${line.trim()}` });
+      if (/=\s*[\w.]+\.Noop\b/.test(line)) violations.push({ rule: "counterexample/noop-default", message: `${at} production default wired to Noop fake: ${line.trim()}` });
+      silentNumericDefaults += [...line.matchAll(/getOrElse\((?:BigDecimal\()?0/g)].length;
+    });
+    const text = lines.filter(l => !l.trim().startsWith("//")).join("\n");
+    for (const m of text.matchAll(/object (Noop\w*)\b/g)) {
+      const window = text.slice(m.index, m.index + 1200);
+      if (!/Future\.failed|throw new/.test(window)) {
+        violations.push({ rule: "counterexample/noop-in-production", message: `${rel} object ${m[1]} is a fake in the production source set and does not fail closed` });
+      }
+    }
+    if (text.includes("bind(classOf[AuthorizationPort])") && !text.includes("hasExternalPdpRoute")) {
+      violations.push({ rule: "counterexample/unconditional-authz-bind", message: `${rel} binds AuthorizationPort without hasExternalPdpRoute guard (H-04 residual)` });
+    }
+  }
+  // Assembly reconciliation (only when the bootstrap template exists).
+  const blockD = path.join(root, "lib/v2/targets/scala-play/block-d-bootstrap.mjs");
+  if (fs.existsSync(blockD)) {
+    const text = fs.readFileSync(blockD, "utf8");
+    for (const [needle, label] of [
+      ["EffectFace.Port", "effect executor binding"],
+      ["ConnectorPort", "connector executor binding"],
+      ["ServerSnapshotProvider", "snapshot provider binding"],
+    ]) {
+      if (!text.includes(needle)) violations.push({ rule: "counterexample/effect-without-executor", message: `block-d-bootstrap.mjs missing ${label} (${needle})` });
+    }
+  }
+  const genCli = path.join(root, "generators/scala-cqrs-play-service-v2/generate.mjs");
+  if (fs.existsSync(genCli) && !fs.readFileSync(genCli, "utf8").includes("sync-coverage-manifest")) {
+    violations.push({ rule: "counterexample/manifest-sync-missing", message: "generate.mjs lost --sync-coverage-manifest; endpoints/files cannot be registered (H-27)" });
+  }
+  if (silentNumericDefaults > BASELINES.silentNumericDefaults) {
+    violations.push({ rule: "counterexample/silent-numeric-default", message: `silent numeric defaults ${silentNumericDefaults} > baseline ${BASELINES.silentNumericDefaults} (ratchet, only down; H-14)` });
+  }
+  return { violations, counts: { silentNumericDefaults } };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const rootArg = process.argv.indexOf("--root");
+  const root = rootArg >= 0 ? path.resolve(process.argv[rootArg + 1]) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const { violations, counts } = auditCounterexamples(root);
+  for (const v of violations) process.stderr.write(`[${v.rule}] ${v.message}\n`);
+  process.stdout.write(`counterexample gate: ${violations.length} violation(s), silentNumericDefaults=${counts.silentNumericDefaults}/${BASELINES.silentNumericDefaults}\n`);
+  process.exit(violations.length > 0 ? 1 : 0);
+}
