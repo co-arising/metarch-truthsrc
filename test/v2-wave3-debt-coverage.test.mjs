@@ -73,8 +73,12 @@ describe('Wave 3A debt coverage: manifest pruning and Scala bridge/dispatcher fi
       const hwPaths = Object.keys(firstManifest.starterHandwrittenHashes ?? {});
       assert.ok(hwPaths.length >= 2, `expected >=2 starter handwritten files, got ${hwPaths.length}`);
 
-      const editedHwRel = hwPaths[0];
-      const untouchedHwRel = hwPaths[1];
+      // H-08: handwritten/local/dev.conf is package-independent and re-emitted
+      // on package rename, so it is never stale; pick package-scoped files.
+      const pkgHwPaths = hwPaths.filter(p => p.includes('com/acme/alpha'));
+      assert.ok(pkgHwPaths.length >= 2, `expected >=2 package-scoped starter handwritten files, got ${pkgHwPaths.length}: ${hwPaths}`);
+      const editedHwRel = pkgHwPaths[0];
+      const untouchedHwRel = pkgHwPaths[1];
       writeFileSync(join(root, editedHwRel), `${readFileSync(join(root, editedHwRel), 'utf8')}\n// local user customization\n`, 'utf8');
 
       // Also register a phantom missing handwritten entry to cover the !existsSync(oldHwAbs) branch

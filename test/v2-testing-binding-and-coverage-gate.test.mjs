@@ -379,10 +379,10 @@ test('Quality Gate Closure 2: full per-route RoleBasedAuthority Authz Matrix spe
         /throw new Error\("CLOZE_NOT_IMPLEMENTED:[^"]+"\);/u,
         `if (!externs.sessionValid(req.payload.actor)) return { ok: false, code: "UNAUTHORIZED", ruleId: "BL-01" };
     if (req.operation === "BatchAdminPort.publish") {
-      effects.dispatch("ExamBatch.PublishBatch", req.payload);
+      effects.dispatch("ExamBatch.PublishBatch", { fee: req.payload.fee, nowMs: req.payload.nowMs });
       return { ok: true, ruleId: "BL-02", responseType: "BatchAck", response: { accepted: true, replayed: false } };
     }
-    effects.dispatch("ExamBatch.WithdrawBatch", req.payload);
+    effects.dispatch("ExamBatch.WithdrawBatch", { withdrawnAtMs: req.payload.withdrawnAtMs });
     return { ok: true, ruleId: "BL-03", responseType: "BatchAck", response: { accepted: true, replayed: false } };`,
       ),
       'utf8',
@@ -396,10 +396,10 @@ test('Quality Gate Closure 2: full per-route RoleBasedAuthority Authz Matrix spe
         /throw new UnsupportedOperationException\("CLOZE_NOT_IMPLEMENTED:[^"]+"\)/u,
         `if (!externs.sessionValid(req.payload.getOrElse("actor", ""))) Left(DomainRejection("UNAUTHORIZED", "BL-01"))
     else if (req.operation == "BatchAdminPort.publish") {
-      effects.dispatch("ExamBatch.PublishBatch", req.payload)
+      effects.dispatch("ExamBatch.PublishBatch", Map("fee" -> req.payload.getOrElse("fee", ""), "nowMs" -> req.payload.getOrElse("nowMs", "")))
       Right(BatchLifecycleSuccessResponse(ruleId = "BL-02", responseType = Some("BatchAck"), response = Map("accepted" -> true, "replayed" -> false)))
     } else {
-      effects.dispatch("ExamBatch.WithdrawBatch", req.payload)
+      effects.dispatch("ExamBatch.WithdrawBatch", Map("withdrawnAtMs" -> req.payload.getOrElse("withdrawnAtMs", "")))
       Right(BatchLifecycleSuccessResponse(ruleId = "BL-03", responseType = Some("BatchAck"), response = Map("accepted" -> true, "replayed" -> false)))
     }`,
       ),
