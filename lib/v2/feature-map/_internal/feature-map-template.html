@@ -7,19 +7,25 @@
 <style>
   :root {
     --bg: #0f172a; --panel: #111c33; --card: #16223d; --card-hover: #1d2d52;
+    --stage-alt: rgba(148,163,184,.04); --stage-sep: #3b5280; --slot-sep: rgba(148,163,184,.18);
     --border: #263659; --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8;
     --human: #f59e0b; --human-bg: rgba(245,158,11,.14);
     --system: #38bdf8; --system-bg: rgba(56,189,248,.14);
     --notify: #c084fc; --notify-bg: rgba(192,132,252,.14);
+    --view: #34d399; --view-bg: rgba(52,211,153,.14);
     --ok: #34d399; --ok-bg: rgba(52,211,153,.14); --warn: #fbbf24; --err: #f87171;
+    --role-0: #38bdf8; --role-1: #f59e0b; --role-2: #a78bfa; --role-3: #34d399; --role-4: #fb7185;
   }
   [data-theme="light"] {
     --bg: #f8fafc; --panel: #ffffff; --card: #ffffff; --card-hover: #f1f5f9;
+    --stage-alt: rgba(15,23,42,.03); --stage-sep: #94a3b8; --slot-sep: rgba(100,116,139,.22);
     --border: #cbd5e1; --text: #0f172a; --muted: #475569; --accent: #0284c7;
     --human: #d97706; --human-bg: rgba(217,119,6,.10);
     --system: #0284c7; --system-bg: rgba(2,132,199,.10);
     --notify: #9333ea; --notify-bg: rgba(147,51,234,.10);
+    --view: #059669; --view-bg: rgba(5,150,105,.10);
     --ok: #059669; --ok-bg: rgba(5,150,105,.10); --warn: #b45309; --err: #dc2626;
+    --role-0: #0284c7; --role-1: #d97706; --role-2: #7c3aed; --role-3: #059669; --role-4: #e11d48;
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
@@ -32,9 +38,10 @@
   .brand small { color: var(--muted); font-size: 12px; }
   button {
     background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 8px;
-    padding: 7px 12px; font-size: 13px; cursor: pointer;
+    padding: 6px 11px; font-size: 12.5px; cursor: pointer; transition: .15s border-color, .15s background;
   }
-  button.active { border-color: var(--accent); color: var(--accent); background: var(--system-bg); }
+  button:hover { border-color: var(--accent); }
+  button.active { border-color: var(--accent); color: var(--accent); background: var(--system-bg); font-weight: 600; }
   .kpi-bar { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 22px; border-bottom: 1px solid var(--border); background: var(--panel); }
   .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; min-width: 118px; }
   .kpi .v { font-size: 19px; font-weight: 700; }
@@ -42,45 +49,126 @@
   .kpi.human .v { color: var(--human); }
   .kpi.system .v { color: var(--system); }
   .kpi.notify .v { color: var(--notify); }
-  .layout { display: grid; grid-template-columns: 1fr 410px; min-height: calc(100vh - 140px); }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; min-height: calc(100vh - 140px); }
   @media (max-width: 1180px) { .layout { grid-template-columns: 1fr; } }
-  main { padding: 18px 22px; overflow-x: auto; }
+  main { padding: 16px 20px; overflow-x: hidden; min-width: 0; }
   aside { border-left: 1px solid var(--border); background: var(--panel); padding: 18px; overflow-y: auto; max-height: calc(100vh - 110px); position: sticky; top: 64px; }
-  .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .matrix-toolbar {
+    display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between;
+    margin-bottom: 10px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel);
+  }
+  .toolbar-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .toolbar-label { font-size: 11.5px; color: var(--muted); font-weight: 600; margin-right: 2px; }
+  .legend-inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 11px; color: var(--muted); }
+  .legend-swatch { display: inline-flex; align-items: center; gap: 4px; }
+  .legend-line { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--accent); }
+  .legend-line.human { border-top-style: dashed; border-color: var(--human); }
+  .legend-line.system { border-top-style: solid; border-color: var(--system); }
+  .legend-line.notification { border-top-style: dotted; border-color: var(--notify); border-top-width: 3px; }
+  .legend-line.view { border-top-style: dashed; border-color: var(--view); }
   .matrix-wrap { position: relative; overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
-  table.matrix, table.plan { border-collapse: collapse; width: 100%; }
-  table.matrix { min-width: 820px; }
-  table.matrix th, table.matrix td, table.plan th, table.plan td { border: 1px solid var(--border); padding: 10px; vertical-align: top; font-size: 12.5px; }
+  .matrix-canvas { position: relative; display: inline-block; min-width: 100%; }
+  .matrix-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 6; overflow: visible; }
+  table.matrix, table.plan { border-collapse: separate; border-spacing: 0; width: 100%; }
+  table.matrix th, table.matrix td, table.plan th, table.plan td {
+    border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
+    padding: 10px; vertical-align: top; font-size: 12.5px;
+  }
+  table.matrix.timeline-mode th.step-head,
+  table.matrix.timeline-mode td.timeline-slot {
+    border-right: 1px dashed var(--slot-sep);
+    min-width: 236px;
+    width: 236px;
+  }
+  table.matrix.timeline-mode th.step-head { padding: 7px 14px; }
+  table.matrix.timeline-mode td.timeline-slot { padding: 20px 24px; }
+  table.matrix th.stage-start,
+  table.matrix td.stage-start {
+    border-left: 2px solid var(--stage-sep);
+  }
+  table.matrix .stage-alt-1 { background-color: var(--stage-alt); }
   table.matrix thead th, table.plan thead th { background: var(--card); font-size: 13px; text-align: left; }
-  table.matrix tbody th { background: var(--card); width: 118px; font-size: 13px; text-align: left; }
+  table.matrix thead tr.stage-row th { padding: 10px 12px; }
+  table.matrix thead tr.step-row th {
+    background: var(--panel); padding: 6px 10px; font-size: 11.5px; font-weight: 600;
+    white-space: nowrap;
+  }
+  table.matrix th.role-col {
+    position: sticky; left: 0; z-index: 8; background: var(--card);
+    min-width: 112px; width: 112px; font-size: 13px; text-align: left;
+    border-right: 2px solid var(--stage-sep);
+  }
+  table.matrix thead th.role-col { z-index: 9; }
+  .role-dot { display: inline-block; width: 8px; height: 8px; border-radius: 999px; margin-right: 7px; vertical-align: middle; }
+  .role-c0 { background: var(--role-0); }
+  .role-c1 { background: var(--role-1); }
+  .role-c2 { background: var(--role-2); }
+  .role-c3 { background: var(--role-3); }
+  .role-c4 { background: var(--role-4); }
+  .role-pill {
+    display: inline-block; font-size: 10.5px; padding: 1px 6px; border-radius: 999px;
+    border: 1px solid var(--border); color: var(--muted); font-weight: 500;
+  }
+  .role-pill.role-t0 { border-color: rgba(56,189,248,.45); color: var(--role-0); }
+  .role-pill.role-t1 { border-color: rgba(245,158,11,.45); color: var(--role-1); }
+  .role-pill.role-t2 { border-color: rgba(167,139,250,.45); color: var(--role-2); }
+  .role-pill.role-t3 { border-color: rgba(52,211,153,.45); color: var(--role-3); }
+  .role-pill.role-t4 { border-color: rgba(251,113,133,.45); color: var(--role-4); }
+  .stage-head-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   .stage-sub { display: block; font-size: 11px; font-weight: 400; color: var(--muted); margin-top: 3px; }
-  .empty-cell { color: var(--muted); text-align: center; font-size: 18px; opacity: .45; padding: 18px 0; }
+  .stage-rhythm {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 5px;
+    font-size: 10.5px; color: var(--muted); font-weight: 500;
+  }
+  .step-head-inner { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .step-pill {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 1px 6px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+    background: var(--system-bg); color: var(--accent);
+  }
+  .empty-cell { color: var(--muted); text-align: center; font-size: 18px; opacity: .4; padding: 18px 0; }
+  .wait-slot {
+    display: flex; align-items: center; justify-content: center; height: 100%; min-height: 76px;
+    opacity: .38;
+  }
+  .wait-line { width: 100%; border-top: 1.5px dashed var(--muted); }
   .story-card {
+    position: relative; z-index: 3;
     background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 9px 10px;
-    transition: .15s border-color; cursor: pointer;
+    transition: .15s border-color, .15s box-shadow, .15s opacity; cursor: pointer;
   }
   .story-card:hover { border-color: var(--accent); background: var(--card-hover); }
   .story-card.hl-from { border-color: var(--human); box-shadow: 0 0 0 2px var(--human-bg); }
   .story-card.hl-to { border-color: var(--system); box-shadow: 0 0 0 2px var(--system-bg); }
-  .cell-flow { text-align: center; font-size: 11px; color: var(--muted); padding: 3px 0; user-select: none; }
+  .story-card.hl-selected { border-color: var(--accent); box-shadow: 0 0 0 2.5px var(--system-bg); }
+  .story-card.dimmed { opacity: .42; }
+  .cell-flow { text-align: center; font-size: 11px; color: var(--muted); padding: 4px 0; user-select: none; }
   .cell-flow.human { color: var(--human); font-weight: 600; }
   .cell-flow.system { color: var(--system); font-weight: 600; }
   .cell-flow.notification { color: var(--notify); font-weight: 600; }
+  .cell-flow.cross-role { color: var(--accent); font-style: italic; }
   .step-num {
-    display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px;
-    border-radius: 999px; font-size: 10.5px; font-weight: 700; margin-right: 5px;
+    display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 18px;
+    padding: 0 5px; border-radius: 999px; font-size: 10.5px; font-weight: 700; margin-right: 5px;
     background: var(--system-bg); color: var(--accent); flex-shrink: 0;
   }
-  .story-title { font-weight: 650; font-size: 13px; display: flex; justify-content: space-between; gap: 6px; align-items: center; }
+  .story-title { font-weight: 650; font-size: 12.5px; display: flex; justify-content: space-between; gap: 5px; align-items: center; }
   .story-title-left { display: flex; align-items: center; min-width: 0; }
-  .story-goal { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+  .story-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .story-goal { font-size: 11.5px; color: var(--muted); margin-top: 4px; line-height: 1.35; }
+  .handoff-hint {
+    margin-top: 6px; padding-top: 5px; border-top: 1px dashed var(--slot-sep);
+    font-size: 10.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px; align-items: center;
+  }
+  .handoff-hint .from-step { font-weight: 700; color: var(--accent); }
   .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-  .chip { font-size: 10.5px; padding: 2px 6px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+  .chip { font-size: 10px; padding: 1.5px 6px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
   .chip.feat { border-color: rgba(245,158,11,.5); color: var(--human); background: var(--human-bg); }
   .chip.ev { border-color: rgba(56,189,248,.45); color: var(--system); }
   .chip.rm { border-color: rgba(52,211,153,.45); color: var(--ok); }
   .edge-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 12px; align-items: center; }
-  .edge-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; }
+  .edge-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
   .edge-card {
     background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--border);
     border-radius: 10px; padding: 11px 12px; cursor: pointer; transition: .15s;
@@ -93,6 +181,7 @@
   .badge.human { background: var(--human-bg); color: var(--human); }
   .badge.system { background: var(--system-bg); color: var(--system); }
   .badge.notification { background: var(--notify-bg); color: var(--notify); }
+  .badge.view { background: var(--view-bg); color: var(--view); }
   .badge.feat, .badge.runnable { background: var(--ok-bg); color: var(--ok); }
   .badge.unconf, .badge.blocked { background: rgba(251,191,36,.15); color: var(--warn); }
   .edge-route { font-weight: 650; font-size: 13px; margin: 6px 0 4px; word-break: break-word; }
@@ -101,8 +190,13 @@
   .drawer-title { font-size: 15px; font-weight: 700; margin: 0 0 10px; }
   .chain-step { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); margin-bottom: 10px; }
   .chain-step .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); margin-bottom: 4px; }
-  .chain-step .val { font-size: 13px; word-break: break-word; }
+  .chain-step .val { font-size: 13px; word-break: break-word; line-height: 1.45; }
   .chain-arrow { text-align: center; color: var(--muted); font-size: 12px; margin: -6px 0 4px; }
+  .drawer-link {
+    display: block; padding: 5px 7px; margin: 4px 0; border-radius: 7px; border: 1px solid var(--border);
+    background: var(--panel); cursor: pointer; font-size: 12px;
+  }
+  .drawer-link:hover { border-color: var(--accent); background: var(--card-hover); }
   .diag-item { border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; background: var(--card); margin-bottom: 8px; font-size: 12.5px; }
   .diag-item.warning { border-left: 4px solid var(--warn); }
   .diag-item.info { border-left: 4px solid var(--accent); }
@@ -128,14 +222,20 @@
   <main>
     <div class="tabs" id="viewTabs">
       <button data-tab="matrix" class="active">1. Role × Stage Blueprint &amp; Relays</button>
-      <button data-tab="graph">2. Interactive Relay Graph (SVG)</button>
+      <button data-tab="graph">2. Swimlane Relay Graph (SVG)</button>
       <button data-tab="demo">3. Write-Then-Read Demo Plan</button>
       <button data-tab="diagnostics">4. Diagnostics &amp; Filtered Noise</button>
       <button data-tab="json">5. Canonical Feature Map JSON</button>
     </div>
 
     <div id="tab-matrix">
-      <div class="matrix-wrap"><table class="matrix" id="matrixTable"></table></div>
+      <div class="matrix-toolbar" id="matrixToolbar"></div>
+      <div class="matrix-wrap" id="matrixWrap">
+        <div class="matrix-canvas" id="matrixCanvas">
+          <table class="matrix" id="matrixTable"></table>
+          <svg class="matrix-overlay" id="matrixOverlay"></svg>
+        </div>
+      </div>
       <div class="edge-filters" id="edgeFilters"></div>
       <div class="edge-list" id="edgeList"></div>
     </div>
@@ -168,15 +268,175 @@
 <script>
 const FM = JSON.parse(document.getElementById('feature-map-data').textContent);
 let currentTab = 'matrix';
+let matrixLayout = 'timeline';
+let overlayMode = 'intra-stage';
 let edgeFilter = 'all';
 let selectedEdgeId = FM.edges && FM.edges.length > 0 ? FM.edges[0].id : null;
+let selectedStoryName = null;
 
 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const roleIndexMap = new Map((FM.roles || []).map((r, i) => [r, i]));
+const roleColorIdx = role => (roleIndexMap.get(role) ?? 0) % 5;
+
+function buildTimelineIndex() {
+  const sliceByName = new Map();
+  for (const row of FM.matrix || []) {
+    for (const cell of row.cells || []) {
+      for (const s of cell.stories || []) {
+        sliceByName.set(s.name, s);
+      }
+    }
+  }
+  const stageSteps = [];
+  const storyMeta = new Map();
+  let fallbackGlobal = 0;
+
+  (FM.stages || []).forEach((st, stageIdx) => {
+    let steps = [];
+    if (Array.isArray(st.orderedStories) && st.orderedStories.length > 0) {
+      steps = st.orderedStories.map((item, idx) => ({
+        story: item.story,
+        role: item.role || sliceByName.get(item.story)?.role || '',
+        stageIdx,
+        stageName: st.name,
+        stageOrder: item.stageOrder ?? (idx + 1),
+        globalOrder: item.globalOrder ?? (++fallbackGlobal),
+        stepLabel: item.stepLabel || `${stageIdx + 1}.${idx + 1}`,
+        slice: sliceByName.get(item.story) || null,
+      }));
+    } else {
+      const names = (st.storyNames || []).filter(n => sliceByName.has(n));
+      steps = names.map((name, idx) => {
+        fallbackGlobal += 1;
+        const sl = sliceByName.get(name);
+        return {
+          story: name,
+          role: sl?.role || '',
+          stageIdx,
+          stageName: st.name,
+          stageOrder: idx + 1,
+          globalOrder: fallbackGlobal,
+          stepLabel: `${stageIdx + 1}.${idx + 1}`,
+          slice: sl || null,
+        };
+      });
+    }
+    stageSteps.push(steps);
+    for (const step of steps) {
+      storyMeta.set(step.story, step);
+    }
+  });
+
+  // Derive implicit writer -> pure-viewer links inside the same stage (e.g., AwardTaskPoints -> ViewCreditLedger)
+  const existingPairs = new Set((FM.edges || []).map(e => `${e.fromStory}->${e.toStory}`));
+  const implicitViewLinks = [];
+  stageSteps.forEach((steps, stageIdx) => {
+    for (const writer of steps) {
+      const updated = writer.slice?.updatedReadModels || [];
+      if (updated.length === 0) continue;
+      for (const viewer of steps) {
+        if (viewer.story === writer.story) continue;
+        if (viewer.stageOrder <= writer.stageOrder) continue;
+        if ((viewer.slice?.dispatchedCommands || []).length > 0) continue;
+        if (existingPairs.has(`${writer.story}->${viewer.story}`)) continue;
+        const viewerViews = new Set((viewer.slice?.views || []).map(v => v.name));
+        const shared = updated.find(rm => viewerViews.has(rm.name));
+        if (shared) {
+          implicitViewLinks.push({
+            id: `view:${writer.story}->${viewer.story}:${shared.name}`,
+            relayType: 'view',
+            fromStory: writer.story,
+            toStory: viewer.story,
+            viaReadModel: shared.name,
+            stageIdx,
+            synthetic: true,
+          });
+        }
+      }
+    }
+  });
+
+  return { sliceByName, stageSteps, storyMeta, implicitViewLinks };
+}
+
+const TL = buildTimelineIndex();
+
+function getEdgeColor(type) {
+  const cs = getComputedStyle(document.documentElement);
+  if (type === 'human') return cs.getPropertyValue('--human').trim() || '#f59e0b';
+  if (type === 'system') return cs.getPropertyValue('--system').trim() || '#38bdf8';
+  if (type === 'notification') return cs.getPropertyValue('--notify').trim() || '#c084fc';
+  return cs.getPropertyValue('--view').trim() || '#34d399';
+}
+
+function isTransitiveIntraStageEdge(fromStory, toStory, forwardPairsByStage) {
+  const m1 = TL.storyMeta.get(fromStory);
+  const m2 = TL.storyMeta.get(toStory);
+  if (!m1 || !m2 || m1.stageIdx !== m2.stageIdx || m2.stageOrder <= m1.stageOrder + 1) return false;
+  const fwd = forwardPairsByStage.get(m1.stageIdx);
+  if (!fwd) return false;
+  // BFS from fromStory without using the direct edge (fromStory -> toStory)
+  const visited = new Set([fromStory]);
+  const queue = [fromStory];
+  while (queue.length > 0) {
+    const cur = queue.shift();
+    for (const next of fwd.get(cur) || []) {
+      if (cur === fromStory && next === toStory) continue;
+      if (next === toStory) return true;
+      if (!visited.has(next)) {
+        visited.add(next);
+        queue.push(next);
+      }
+    }
+  }
+  return false;
+}
+
+function buildForwardPairsByStage() {
+  const byStage = new Map();
+  const add = (from, to) => {
+    const m1 = TL.storyMeta.get(from);
+    const m2 = TL.storyMeta.get(to);
+    if (!m1 || !m2 || m1.stageIdx !== m2.stageIdx || m2.stageOrder <= m1.stageOrder) return;
+    if (!byStage.has(m1.stageIdx)) byStage.set(m1.stageIdx, new Map());
+    const adj = byStage.get(m1.stageIdx);
+    if (!adj.has(from)) adj.set(from, new Set());
+    adj.get(from).add(to);
+  };
+  for (const e of FM.edges || []) add(e.fromStory, e.toStory);
+  for (const v of TL.implicitViewLinks) add(v.fromStory, v.toStory);
+  return byStage;
+}
+
+const FORWARD_BY_STAGE = buildForwardPairsByStage();
+
+function findPrimaryIntraStagePredecessor(storyName) {
+  const target = TL.storyMeta.get(storyName);
+  if (!target) return null;
+  const candidates = [];
+  for (const e of FM.edges || []) {
+    if (e.toStory !== storyName) continue;
+    const src = TL.storyMeta.get(e.fromStory);
+    if (!src || src.stageIdx !== target.stageIdx || src.stageOrder >= target.stageOrder) continue;
+    if (isTransitiveIntraStageEdge(e.fromStory, storyName, FORWARD_BY_STAGE)) continue;
+    candidates.push({ src, edge: e });
+  }
+  for (const v of TL.implicitViewLinks) {
+    if (v.toStory !== storyName) continue;
+    const src = TL.storyMeta.get(v.fromStory);
+    if (src && src.stageOrder < target.stageOrder) candidates.push({ src, edge: v });
+  }
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => b.src.stageOrder - a.src.stageOrder);
+  return candidates[0];
+}
 
 function initControls() {
   document.getElementById('themeBtn').onclick = () => {
     const cur = document.documentElement.getAttribute('data-theme');
     document.documentElement.setAttribute('data-theme', cur === 'light' ? 'dark' : 'light');
+    renderMatrixOverlay();
+    if (currentTab === 'graph') renderSvgGraph();
   };
   document.querySelectorAll('#viewTabs button').forEach(btn => {
     btn.onclick = () => {
@@ -186,14 +446,18 @@ function initControls() {
         document.getElementById('tab-' + t).style.display = t === currentTab ? '' : 'none';
       });
       if (currentTab === 'graph') renderSvgGraph();
+      if (currentTab === 'matrix') requestAnimationFrame(renderMatrixOverlay);
     };
+  });
+  window.addEventListener('resize', () => {
+    if (currentTab === 'matrix') renderMatrixOverlay();
   });
 }
 
 function renderKpis() {
   const s = FM.summary;
   document.getElementById('subtitle').textContent =
-    `${FM.system}/${FM.context} · Role × Stage Service Blueprint · schema ${FM.schemaVersion} · policy: ${s.automatedPolicyStatus}`;
+    `${FM.system}/${FM.context} · Role × Stage Chronological Blueprint · schema ${FM.schemaVersion} · policy: ${s.automatedPolicyStatus}`;
   const items = [
     { k: 'Role × Stage Cells', v: `${s.roleCount} × ${s.stageCount} = ${s.totalCells}`, cls: '' },
     { k: 'Populated / Empty', v: `${s.populatedCells} / ${s.emptyCells}`, cls: '' },
@@ -207,60 +471,404 @@ function renderKpis() {
     .map(i => `<div class="kpi ${i.cls}"><div class="v">${esc(i.v)}</div><div class="k">${esc(i.k)}</div></div>`).join('');
 }
 
-function findDirectEdge(fromStory, toStory) {
-  return (FM.edges || []).find(e => e.fromStory === fromStory && e.toStory === toStory) || null;
+function renderMatrixToolbar() {
+  const bar = document.getElementById('matrixToolbar');
+  const layoutBtns = [
+    ['timeline', 'Timeline Sub-Columns (Intra & Cross-Role Order)'],
+    ['compact', 'Compact Cells'],
+  ].map(([k, lbl]) => `<button type="button" class="${matrixLayout === k ? 'active' : ''}" data-layout="${k}">${esc(lbl)}</button>`).join('');
+
+  const arrowBtns = [
+    ['intra-stage', 'Intra-Stage Flow'],
+    ['all', 'All Relays (+Cross-Stage)'],
+    ['selected', 'Selected Only'],
+    ['none', 'Hide Arrows'],
+  ].map(([k, lbl]) => `<button type="button" class="${overlayMode === k ? 'active' : ''}" data-overlay="${k}">${esc(lbl)}</button>`).join('');
+
+  bar.innerHTML = `
+    <div class="toolbar-group"><span class="toolbar-label">Layout:</span>${layoutBtns}</div>
+    <div class="toolbar-group"><span class="toolbar-label">Flow Arrows:</span>${arrowBtns}</div>
+    <div class="legend-inline">
+      <span class="legend-swatch"><span class="legend-line human"></span>Human</span>
+      <span class="legend-swatch"><span class="legend-line system"></span>System</span>
+      <span class="legend-swatch"><span class="legend-line notification"></span>Notify</span>
+      <span class="legend-swatch"><span class="legend-line view"></span>View Read</span>
+    </div>
+  `;
+  bar.querySelectorAll('[data-layout]').forEach(b => {
+    b.onclick = () => {
+      matrixLayout = b.dataset.layout;
+      renderMatrixToolbar();
+      renderMatrix();
+    };
+  });
+  bar.querySelectorAll('[data-overlay]').forEach(b => {
+    b.onclick = () => {
+      overlayMode = b.dataset.overlay;
+      renderMatrixToolbar();
+      renderMatrixOverlay();
+    };
+  });
+}
+
+function renderStoryCardHtml(s, selectedEdge, activeStorySet) {
+  const meta = TL.storyMeta.get(s.name);
+  const stepLabel = s.stepLabel || meta?.stepLabel || '';
+  const isFrom = selectedEdge && selectedEdge.fromStory === s.name;
+  const isTo = selectedEdge && selectedEdge.toStory === s.name;
+  const isSelf = selectedStoryName === s.name;
+  const isDimmed = activeStorySet && !activeStorySet.has(s.name);
+  const cls = [
+    'story-card',
+    isSelf ? 'hl-selected' : (isFrom ? 'hl-from' : (isTo ? 'hl-to' : '')),
+    isDimmed ? 'dimmed' : '',
+  ].filter(Boolean).join(' ');
+
+  const featChip = s.feature ? `<span class="chip feat">${esc(s.feature)}</span>` : '';
+  const epicChip = s.epic ? `<span class="chip feat">${esc(s.epic)}</span>` : '';
+  const evChips = (s.emittedEvents || []).slice(0, 2).map(ev => `<span class="chip ev">${esc(ev.split('.').pop())}</span>`).join('');
+  const rmChips = (s.updatedReadModels || []).slice(0, 2).map(rm => `<span class="chip rm">→ ${esc(rm.name)}</span>`).join('');
+  const pred = findPrimaryIntraStagePredecessor(s.name);
+  const handoffHtml = pred
+    ? `<div class="handoff-hint"><span>←</span><span class="from-step">${esc(pred.src.stepLabel)}</span><span>${esc(pred.src.story)}</span>${pred.src.role !== s.role ? `<span class="role-pill role-t${roleColorIdx(pred.src.role)}">${esc(pred.src.role)}</span>` : ''}</div>`
+    : '';
+
+  return `<div class="${cls}" data-story="${esc(s.name)}">
+    <div class="story-title">
+      <span class="story-title-left">${stepLabel ? `<span class="step-num">${esc(stepLabel)}</span>` : ''}<span class="story-name" title="${esc(s.name)}">${esc(s.name)}</span></span>
+      <span class="chip">${esc(s.triggerKind)}</span>
+    </div>
+    ${s.goal ? `<div class="story-goal">${esc(s.goal)}</div>` : ''}
+    <div class="chips">${featChip}${epicChip}${evChips}${rmChips}</div>
+    ${handoffHtml}
+  </div>`;
+}
+
+function computeActiveStorySet(selectedEdge) {
+  if (selectedStoryName) {
+    const set = new Set([selectedStoryName]);
+    for (const e of FM.edges || []) {
+      if (e.fromStory === selectedStoryName) set.add(e.toStory);
+      if (e.toStory === selectedStoryName) set.add(e.fromStory);
+    }
+    for (const v of TL.implicitViewLinks) {
+      if (v.fromStory === selectedStoryName) set.add(v.toStory);
+      if (v.toStory === selectedStoryName) set.add(v.fromStory);
+    }
+    return set;
+  }
+  if (overlayMode === 'selected' && selectedEdge) {
+    return new Set([selectedEdge.fromStory, selectedEdge.toStory]);
+  }
+  return null;
+}
+
+function renderTimelineMatrix(selectedEdge, activeStorySet) {
+  const stages = FM.stages || [];
+  let html = '<thead><tr class="stage-row"><th rowspan="2" class="role-col">Role \\ Timeline</th>';
+  stages.forEach((st, stageIdx) => {
+    const steps = TL.stageSteps[stageIdx] || [];
+    const span = Math.max(1, steps.length);
+    const uniqueRoles = new Set(steps.map(s => s.role));
+    const rhythm = steps.length > 1
+      ? `<div class="stage-rhythm">${steps.map((s, idx) => `${idx > 0 ? '<span>→</span>' : ''}<span class="role-pill role-t${roleColorIdx(s.role)}">${esc(s.stepLabel)} ${esc(s.role)}</span>`).join('')}</div>`
+      : '';
+    html += `<th colspan="${span}" class="stage-start stage-alt-${stageIdx % 2}">
+      <div class="stage-head-top"><span>${stageIdx + 1}. ${esc(st.name)}</span><span class="chip">${steps.length} step${steps.length === 1 ? '' : 's'}</span></div>
+      <span class="stage-sub">${esc(st.timeline || st.timelineSource)} · ${uniqueRoles.size} role${uniqueRoles.size === 1 ? '' : 's'}</span>
+      ${rhythm}
+    </th>`;
+  });
+  html += '</tr><tr class="step-row">';
+  stages.forEach((st, stageIdx) => {
+    const steps = TL.stageSteps[stageIdx] || [];
+    if (steps.length === 0) {
+      html += `<th class="step-head stage-start stage-alt-${stageIdx % 2}">—</th>`;
+    } else {
+      steps.forEach((step, idx) => {
+        const startCls = idx === 0 ? 'stage-start' : '';
+        html += `<th class="step-head ${startCls} stage-alt-${stageIdx % 2}">
+          <div class="step-head-inner">
+            <span class="step-pill">${esc(step.stepLabel)}</span>
+            <span class="role-pill role-t${roleColorIdx(step.role)}">${esc(step.role)}</span>
+          </div>
+        </th>`;
+      });
+    }
+  });
+  html += '</tr></thead><tbody>';
+
+  for (const row of FM.matrix || []) {
+    html += `<tr><th class="role-col"><span class="role-dot role-c${roleColorIdx(row.role)}"></span>${esc(row.role)}</th>`;
+    (row.cells || []).forEach((cell, stageIdx) => {
+      const steps = TL.stageSteps[stageIdx] || [];
+      const span = Math.max(1, steps.length);
+      const altCls = `stage-alt-${stageIdx % 2}`;
+      if (cell.empty) {
+        html += `<td colspan="${span}" class="empty-stage-cell stage-start ${altCls}"><div class="empty-cell">—</div></td>`;
+        return;
+      }
+      const byStory = new Map(cell.stories.map(s => [s.name, s]));
+      steps.forEach((step, idx) => {
+        const startCls = idx === 0 ? 'stage-start' : '';
+        const slice = byStory.get(step.story);
+        if (slice) {
+          html += `<td class="timeline-slot ${startCls} ${altCls}">${renderStoryCardHtml(slice, selectedEdge, activeStorySet)}</td>`;
+        } else {
+          html += `<td class="timeline-slot ${startCls} ${altCls}"><div class="wait-slot" title="${esc(step.stepLabel)} ${esc(step.role)}: ${esc(step.story)}"><span class="wait-line"></span></div></td>`;
+        }
+      });
+    });
+    html += '</tr>';
+  }
+  html += '</tbody>';
+  return html;
+}
+
+function renderCompactMatrix(selectedEdge, activeStorySet) {
+  const stages = FM.stages || [];
+  let html = '<thead><tr><th class="role-col">Role \\ Stage</th>';
+  stages.forEach((st, stageIdx) => {
+    const steps = TL.stageSteps[stageIdx] || [];
+    html += `<th class="stage-start stage-alt-${stageIdx % 2}">${stageIdx + 1}. ${esc(st.name)}<span class="stage-sub">${esc(st.timeline || st.timelineSource)} · ${steps.length} steps</span></th>`;
+  });
+  html += '</tr></thead><tbody>';
+  for (const row of FM.matrix || []) {
+    html += `<tr><th class="role-col"><span class="role-dot role-c${roleColorIdx(row.role)}"></span>${esc(row.role)}</th>`;
+    (row.cells || []).forEach((cell, stageIdx) => {
+      const altCls = `stage-alt-${stageIdx % 2}`;
+      if (cell.empty) {
+        html += `<td class="stage-start ${altCls}"><div class="empty-cell">—</div></td>`;
+        return;
+      }
+      let cellHtml = '';
+      cell.stories.forEach((s, idx) => {
+        if (idx > 0) {
+          const prev = cell.stories[idx - 1];
+          const prevMeta = TL.storyMeta.get(prev.name);
+          const curMeta = TL.storyMeta.get(s.name);
+          const direct = (FM.edges || []).find(e => e.fromStory === prev.name && e.toStory === s.name);
+          if (curMeta && prevMeta && curMeta.stageOrder > prevMeta.stageOrder + 1) {
+            const between = (TL.stageSteps[stageIdx] || []).filter(st => st.stageOrder > prevMeta.stageOrder && st.stageOrder < curMeta.stageOrder);
+            const names = between.map(b => `${b.stepLabel} ${b.role}:${b.story}`).join(' → ');
+            cellHtml += `<div class="cell-flow cross-role">⇣ via ${esc(names)} ⇣</div>`;
+          } else if (direct) {
+            const via = direct.viaReadModel || (direct.viaEvent || '').split('.').pop();
+            cellHtml += `<div class="cell-flow ${esc(direct.relayType)}">↓ ${esc(direct.relayType)}: ${esc(via)}</div>`;
+          } else {
+            cellHtml += '<div class="cell-flow">↓</div>';
+          }
+        }
+        cellHtml += renderStoryCardHtml(s, selectedEdge, activeStorySet);
+      });
+      html += `<td class="stage-start ${altCls}">${cellHtml}</td>`;
+    });
+    html += '</tr>';
+  }
+  html += '</tbody>';
+  return html;
 }
 
 function renderMatrix() {
   const selectedEdge = (FM.edges || []).find(e => e.id === selectedEdgeId) || null;
-  let html = '<thead><tr><th>Role \\ Stage</th>';
-  for (const st of FM.stages || []) {
-    html += `<th>${esc(st.name)}<span class="stage-sub">${esc(st.timeline || st.timelineSource)} · ${(st.storyNames || []).length} story</span></th>`;
-  }
-  html += '</tr></thead><tbody>';
-  for (const row of FM.matrix || []) {
-    html += `<tr><th>${esc(row.role)}</th>`;
-    for (const cell of row.cells || []) {
-      if (cell.empty) {
-        html += '<td><div class="empty-cell">—</div></td>';
-      } else {
-        const showOrder = cell.stories.length > 1;
-        let cellHtml = '';
-        cell.stories.forEach((s, idx) => {
-          if (idx > 0) {
-            const prev = cell.stories[idx - 1];
-            const direct = findDirectEdge(prev.name, s.name);
-            if (direct) {
-              const via = direct.viaReadModel || (direct.viaEvent || '').split('.').pop();
-              cellHtml += `<div class="cell-flow ${esc(direct.relayType)}">↓ ${esc(direct.relayType)}: ${esc(via)}</div>`;
-            } else {
-              cellHtml += '<div class="cell-flow">↓</div>';
-            }
-          }
-          const isFrom = selectedEdge && selectedEdge.fromStory === s.name;
-          const isTo = selectedEdge && selectedEdge.toStory === s.name;
-          const hl = isFrom ? 'hl-from' : (isTo ? 'hl-to' : '');
-          const featChip = s.feature ? `<span class="chip feat">feature:${esc(s.feature)}</span>` : '';
-          const epicChip = s.epic ? `<span class="chip feat">epic:${esc(s.epic)}</span>` : '';
-          const evChips = (s.emittedEvents || []).slice(0, 2).map(ev => `<span class="chip ev">${esc(ev.split('.').pop())}</span>`).join('');
-          const rmChips = (s.updatedReadModels || []).slice(0, 2).map(rm => `<span class="chip rm">→ ${esc(rm.name)}</span>`).join('');
-          const numBadge = showOrder ? `<span class="step-num">${idx + 1}</span>` : '';
-          cellHtml += `<div class="story-card ${hl}" data-story="${esc(s.name)}">
-            <div class="story-title"><span class="story-title-left">${numBadge}<span>${esc(s.name)}</span></span><span class="chip">${esc(s.triggerKind)}</span></div>
-            ${s.goal ? `<div class="story-goal">${esc(s.goal)}</div>` : ''}
-            <div class="chips">${featChip}${epicChip}${evChips}${rmChips}</div>
-          </div>`;
-        });
-        html += `<td>${cellHtml}</td>`;
-      }
-    }
-    html += '</tr>';
-  }
-  html += '</tbody>';
+  const activeStorySet = computeActiveStorySet(selectedEdge);
   const tbl = document.getElementById('matrixTable');
-  tbl.innerHTML = html;
+  tbl.className = matrixLayout === 'timeline' ? 'matrix timeline-mode' : 'matrix compact-mode';
+  tbl.innerHTML = matrixLayout === 'timeline'
+    ? renderTimelineMatrix(selectedEdge, activeStorySet)
+    : renderCompactMatrix(selectedEdge, activeStorySet);
+
   tbl.querySelectorAll('.story-card').forEach(card => {
-    card.onclick = () => renderStoryDrawer(card.dataset.story);
+    card.onclick = () => {
+      const name = card.dataset.story;
+      selectedStoryName = selectedStoryName === name ? null : name;
+      if (selectedStoryName) selectedEdgeId = null;
+      renderMatrix();
+      renderEdges();
+      if (selectedStoryName) renderStoryDrawer(selectedStoryName);
+      else renderEdgeDrawer(null);
+    };
+  });
+  requestAnimationFrame(renderMatrixOverlay);
+}
+
+function collectVisibleOverlayBundles() {
+  if (overlayMode === 'none') return [];
+  const allEdges = [...(FM.edges || []), ...TL.implicitViewLinks];
+  const grouped = new Map();
+  for (const e of allEdges) {
+    if (!TL.storyMeta.has(e.fromStory) || !TL.storyMeta.has(e.toStory)) continue;
+    const key = `${e.fromStory}->${e.toStory}`;
+    if (!grouped.has(key)) grouped.set(key, []);
+    grouped.get(key).push(e);
+  }
+  const bundles = [];
+  for (const [key, list] of grouped) {
+    const first = list[0];
+    const m1 = TL.storyMeta.get(first.fromStory);
+    const m2 = TL.storyMeta.get(first.toStory);
+    const isIntraStage = m1.stageIdx === m2.stageIdx;
+    const isForward = m1.globalOrder < m2.globalOrder;
+    const isTransitive = isTransitiveIntraStageEdge(first.fromStory, first.toStory, FORWARD_BY_STAGE);
+    const hasSelectedEdge = list.some(e => e.id === selectedEdgeId);
+    const touchesSelectedStory = Boolean(selectedStoryName && (first.fromStory === selectedStoryName || first.toStory === selectedStoryName));
+
+    let show = false;
+    if (hasSelectedEdge || touchesSelectedStory) {
+      show = true;
+    } else if (overlayMode === 'all') {
+      show = !isTransitive;
+    } else if (overlayMode === 'intra-stage') {
+      show = isIntraStage && isForward && !isTransitive;
+    }
+    if (!show) continue;
+
+    const types = [...new Set(list.map(e => e.relayType))];
+    const primary = list.find(e => e.id === selectedEdgeId)
+      || list.find(e => e.relayType === 'system')
+      || list.find(e => e.relayType === 'human')
+      || list[0];
+    const labelParts = [];
+    if (types.includes('system')) labelParts.push('sys');
+    if (types.includes('human')) labelParts.push(primary.viaReadModel || 'human');
+    if (types.includes('notification')) labelParts.push(list.find(e => e.relayType === 'notification')?.channel || 'notify');
+    if (types.includes('view')) labelParts.push(`view:${primary.viaReadModel}`);
+
+    bundles.push({
+      key,
+      edges: list,
+      primary,
+      types,
+      label: labelParts.join(' + '),
+      fromMeta: m1,
+      toMeta: m2,
+      isIntraStage,
+      isForward,
+      isHighlighted: hasSelectedEdge || touchesSelectedStory,
+    });
+  }
+  return bundles;
+}
+
+function buildOverlayPath(r1, r2, bundle, pairIdx) {
+  const sameRow = Math.abs(r1.cy - r2.cy) < 18;
+  const sameCol = Math.abs(r1.cx - r2.cx) < 16;
+  const forwardX = r2.cx > r1.cx + 16;
+  if (sameCol) {
+    const goDown = r2.cy > r1.cy;
+    const x1 = r1.right, y1 = r1.cy;
+    const x2 = r2.right, y2 = r2.cy;
+    const bulge = 26 + (pairIdx % 3) * 14;
+    const cx = Math.max(x1, x2) + bulge;
+    const d = `M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}`;
+    return { d, lx: cx - 4, ly: (y1 + y2) / 2 + (goDown ? -2 : 2) };
+  }
+  if (sameRow && forwardX && bundle.isIntraStage && bundle.toMeta.stageOrder === bundle.fromMeta.stageOrder + 1) {
+    const x1 = r1.right, y1 = r1.cy;
+    const x2 = r2.left, y2 = r2.cy;
+    return { d: `M ${x1} ${y1} L ${x2} ${y2}`, lx: (x1 + x2) / 2, ly: Math.min(r1.top, r2.top) - 9 };
+  }
+  if (sameRow && forwardX) {
+    const x1 = r1.right - 22, y1 = r1.top;
+    const x2 = r2.left + 22, y2 = r2.top;
+    const lift = Math.min(44, 18 + Math.abs(x2 - x1) * 0.03) + (pairIdx % 2) * 12;
+    const cy = Math.min(y1, y2) - lift;
+    return { d: `M ${x1} ${y1} C ${x1} ${cy}, ${x2} ${cy}, ${x2} ${y2}`, lx: (x1 + x2) / 2, ly: cy + 4 };
+  }
+  if (forwardX) {
+    const x1 = r1.right, y1 = r1.cy;
+    const x2 = r2.left, y2 = r2.cy;
+    const dx = Math.max(26, (x2 - x1) * 0.48);
+    const d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+    return { d, lx: (x1 + x2) / 2, ly: (y1 + y2) / 2 };
+  }
+  // Feedback / backward arc routed beneath the cards
+  const x1 = r1.cx, y1 = r1.bottom;
+  const x2 = r2.cx, y2 = r2.bottom;
+  const drop = 24 + (pairIdx % 3) * 12;
+  const cy = Math.max(y1, y2) + drop;
+  return { d: `M ${x1} ${y1} C ${x1} ${cy}, ${x2} ${cy}, ${x2} ${y2}`, lx: (x1 + x2) / 2, ly: cy - 3 };
+}
+
+function renderMatrixOverlay() {
+  const svg = document.getElementById('matrixOverlay');
+  const canvas = document.getElementById('matrixCanvas');
+  if (!svg || !canvas) return;
+  const w = canvas.scrollWidth;
+  const h = canvas.scrollHeight;
+  svg.setAttribute('width', String(w));
+  svg.setAttribute('height', String(h));
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+
+  const bundles = collectVisibleOverlayBundles();
+  if (bundles.length === 0) {
+    svg.innerHTML = '';
+    return;
+  }
+
+  const baseRect = canvas.getBoundingClientRect();
+  const cardRects = new Map();
+  canvas.querySelectorAll('.story-card[data-story]').forEach(el => {
+    const r = el.getBoundingClientRect();
+    const left = r.left - baseRect.left;
+    const top = r.top - baseRect.top;
+    cardRects.set(el.dataset.story, {
+      left, top, right: left + r.width, bottom: top + r.height,
+      cx: left + r.width / 2, cy: top + r.height / 2,
+    });
+  });
+
+  const cs = getComputedStyle(document.documentElement);
+  const pillBg = cs.getPropertyValue('--panel').trim() || '#111c33';
+  const cHuman = getEdgeColor('human');
+  const cSystem = getEdgeColor('system');
+  const cNotify = getEdgeColor('notification');
+  const cView = getEdgeColor('view');
+
+  let out = `<defs>
+    <marker id="mo-human" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="${cHuman}"/></marker>
+    <marker id="mo-system" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="${cSystem}"/></marker>
+    <marker id="mo-notification" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="${cNotify}"/></marker>
+    <marker id="mo-view" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="${cView}"/></marker>
+  </defs>`;
+
+  const hasFocus = Boolean(selectedStoryName || (overlayMode === 'selected' && selectedEdgeId));
+  bundles.forEach((b, idx) => {
+    const r1 = cardRects.get(b.primary.fromStory);
+    const r2 = cardRects.get(b.primary.toStory);
+    if (!r1 || !r2) return;
+    const type = b.primary.relayType;
+    const color = getEdgeColor(type);
+    const dash = type === 'human' ? 'stroke-dasharray="5 3"'
+      : (type === 'notification' ? 'stroke-dasharray="2 3"'
+        : (type === 'view' ? 'stroke-dasharray="4 3"' : ''));
+    const opacity = b.isHighlighted ? 1 : (hasFocus ? 0.22 : (b.isIntraStage ? 0.88 : 0.45));
+    const sw = b.isHighlighted ? 2.8 : 2;
+    const geom = buildOverlayPath(r1, r2, b, idx);
+    const shortLbl = `${b.isForward ? '' : '↺ '}${b.label}`.slice(0, 24);
+    const pillW = Math.max(46, shortLbl.length * 6.4 + 12);
+    const clickable = !b.primary.synthetic;
+
+    out += `<g class="mo-bundle" data-eid="${esc(b.primary.id)}" style="opacity:${opacity};pointer-events:${clickable ? 'all' : 'none'};cursor:${clickable ? 'pointer' : 'default'}">
+      <path d="${geom.d}" fill="none" stroke="${color}" stroke-width="${sw}" ${dash} marker-end="url(#mo-${type})"/>
+      <rect x="${geom.lx - pillW / 2}" y="${geom.ly - 9}" width="${pillW}" height="17" rx="8.5" fill="${pillBg}" stroke="${color}" stroke-width="1" stroke-opacity="0.8"/>
+      <text x="${geom.lx}" y="${geom.ly + 3}" text-anchor="middle" fill="${color}" font-size="9.5" font-weight="650">${esc(shortLbl)}</text>
+    </g>`;
+  });
+
+  svg.innerHTML = out;
+  svg.querySelectorAll('.mo-bundle').forEach(g => {
+    g.onclick = ev => {
+      ev.stopPropagation();
+      const eid = g.dataset.eid;
+      const edge = (FM.edges || []).find(x => x.id === eid);
+      if (!edge) return;
+      selectedStoryName = null;
+      selectedEdgeId = eid;
+      renderMatrix();
+      renderEdges();
+      renderEdgeDrawer(edge);
+    };
   });
 }
 
@@ -268,21 +876,34 @@ function getFilteredEdges() {
   const edges = FM.edges || [];
   if (edgeFilter === 'all') return edges;
   if (edgeFilter === 'same-feature') return edges.filter(e => e.sameFeature);
+  if (edgeFilter === 'intra-stage') {
+    return edges.filter(e => {
+      const m1 = TL.storyMeta.get(e.fromStory);
+      const m2 = TL.storyMeta.get(e.toStory);
+      return m1 && m2 && m1.stageIdx === m2.stageIdx;
+    });
+  }
   return edges.filter(e => e.relayType === edgeFilter);
 }
 
 function renderEdges() {
   const s = FM.summary;
+  const intraCount = (FM.edges || []).filter(e => {
+    const m1 = TL.storyMeta.get(e.fromStory);
+    const m2 = TL.storyMeta.get(e.toStory);
+    return m1 && m2 && m1.stageIdx === m2.stageIdx;
+  }).length;
   const filters = [
     ['all', `All (${(FM.edges || []).length})`],
+    ['intra-stage', `Intra-Stage (${intraCount})`],
     ['human', `Human (${s.humanDecisionEdges})`],
     ['system', `System (${s.automatedEdges})`],
     ['notification', `Notification (${s.notificationEdges})`],
-    ['same-feature', `Same-Feature Handoff (${s.sameFeatureEdges || 0})`],
+    ['same-feature', `Same-Feature (${s.sameFeatureEdges || 0})`],
   ];
   const bar = document.getElementById('edgeFilters');
-  bar.innerHTML = '<strong style="font-size:13px">Story Relay Edges (click to inspect lineage):</strong>' +
-    filters.map(([k, lbl]) => `<button class="${edgeFilter === k ? 'active' : ''}" data-ef="${k}">${esc(lbl)}</button>`).join('');
+  bar.innerHTML = '<strong style="font-size:13px">Story Relay Edges (click to highlight on blueprint &amp; inspect):</strong>' +
+    filters.map(([k, lbl]) => `<button type="button" class="${edgeFilter === k ? 'active' : ''}" data-ef="${k}">${esc(lbl)}</button>`).join('');
   bar.querySelectorAll('button').forEach(b => {
     b.onclick = () => { edgeFilter = b.dataset.ef; renderEdges(); };
   });
@@ -294,25 +915,36 @@ function renderEdges() {
     return;
   }
   el.innerHTML = list.map(e => {
+    const m1 = TL.storyMeta.get(e.fromStory);
+    const m2 = TL.storyMeta.get(e.toStory);
     const typeLbl = e.relayType === 'human' ? 'Human Relay' : (e.relayType === 'system' ? 'System Policy' : 'Notification');
     const summary = e.relayType === 'human'
       ? (e.queueChange ? e.queueChange.summary : `reads ${e.viaReadModel}`)
       : (e.relayType === 'system'
         ? `${e.viaEvent} → policy ${e.lineage?.policyChain?.policy || e.toStory}`
         : `${e.channel} · ${e.viaEvent} → reloads ${(e.lineage?.notification?.reloadsViews || []).join(', ') || '—'}`);
+    const fromStep = m1 ? `[${m1.stepLabel}] ` : '';
+    const toStep = m2 ? `[${m2.stepLabel}] ` : '';
+    const scopeTag = m1 && m2
+      ? (m1.stageIdx === m2.stageIdx
+        ? (m1.role === m2.role ? '<span class="chip">same-role</span>' : '<span class="chip">cross-role</span>')
+        : '<span class="chip">cross-stage</span>')
+      : '';
     return `<div class="edge-card ${e.relayType} ${selectedEdgeId === e.id ? 'selected' : ''}" data-eid="${esc(e.id)}">
       <div>
         <span class="badge ${e.relayType}">${typeLbl}</span>
+        ${scopeTag}
         ${e.sameFeature ? `<span class="badge feat">Feature: ${esc(e.fromFeature)}</span>` : ''}
         ${!e.confirmed ? '<span class="badge unconf">Unconfirmed</span>' : ''}
       </div>
-      <div class="edge-route">${esc(e.fromStory)} → ${esc(e.toStory)}</div>
+      <div class="edge-route">${esc(fromStep)}${esc(e.fromStory)} → ${esc(toStep)}${esc(e.toStory)}</div>
       <div class="edge-sub">${esc(summary)}</div>
     </div>`;
   }).join('');
 
   el.querySelectorAll('.edge-card').forEach(card => {
     card.onclick = () => {
+      selectedStoryName = null;
       selectedEdgeId = card.dataset.eid;
       const edge = (FM.edges || []).find(x => x.id === selectedEdgeId);
       renderMatrix();
@@ -327,79 +959,157 @@ function renderSvgGraph() {
   document.getElementById('graphLegend').innerHTML =
     '<span class="badge system">━━ Solid: System Policy</span>' +
     '<span class="badge human">┅┅ Dashed: Human Relay</span>' +
-    '<span class="badge notification">══ Dash-Dot: Notification</span>' +
-    '<span style="font-size:12px;color:var(--muted)">Click any edge to expand its lineage chain</span>';
+    '<span class="badge notification">══ Dotted: Notification</span>' +
+    '<span style="font-size:12px;color:var(--muted)">X-axis = Chronological Stage Steps (left → right) · Y-axis = Role Swimlanes · Click any edge or node to inspect</span>';
 
-  if (edges.length === 0) {
-    document.getElementById('svgContainer').innerHTML = '<div class="diag-item info">No relay edges detected.</div>';
+  const allSteps = TL.stageSteps.flat();
+  if (allSteps.length === 0) {
+    document.getElementById('svgContainer').innerHTML = '<div class="diag-item info">No stories available for swimlane graph.</div>';
     return;
   }
 
-  const sliceByName = new Map((FM.matrix || []).flatMap(r => r.cells).flatMap(c => c.stories).map(s => [s.name, s]));
-  const nodeKeys = [];
-  const nodeSet = new Set();
-  const addNode = story => {
-    if (!nodeSet.has(story)) {
-      nodeSet.add(story);
-      const sl = sliceByName.get(story);
-      nodeKeys.push({ story, role: sl?.role || '', feature: sl?.feature || '' });
-    }
-  };
-  edges.forEach(e => { addNode(e.fromStory); addNode(e.toStory); });
+  const roles = FM.roles || [];
+  const laneLabelW = 112;
+  const colW = 196;
+  const nodeW = 160;
+  const nodeH = 50;
+  const laneH = 128;
+  const headerH = 54;
+  const padRight = 32;
+  const padBottom = 46;
 
-  const cols = Math.min(4, Math.max(2, Math.ceil(Math.sqrt(nodeKeys.length))));
-  const colW = 280, rowH = 115, padX = 36, padY = 42;
+  const totalW = laneLabelW + allSteps.length * colW + padRight;
+  const totalH = headerH + roles.length * laneH + padBottom;
+  const cs = getComputedStyle(document.documentElement);
+  const bgPanel = cs.getPropertyValue('--panel').trim() || '#111c33';
+  const bgCard = cs.getPropertyValue('--card').trim() || '#16223d';
+  const borderCol = cs.getPropertyValue('--border').trim() || '#263659';
+  const textCol = cs.getPropertyValue('--text').trim() || '#e2e8f0';
+  const mutedCol = cs.getPropertyValue('--muted').trim() || '#94a3b8';
+  const cHuman = getEdgeColor('human');
+  const cSystem = getEdgeColor('system');
+  const cNotify = getEdgeColor('notification');
+
   const pos = new Map();
-  nodeKeys.forEach((n, idx) => {
-    const c = idx % cols;
-    const r = Math.floor(idx / cols);
-    pos.set(n.story, { x: padX + c * colW, y: padY + r * rowH, w: 224, h: 48 });
+  let colCursor = 0;
+  let stageBandsSvg = '';
+
+  (FM.stages || []).forEach((st, stageIdx) => {
+    const steps = TL.stageSteps[stageIdx] || [];
+    const xStart = laneLabelW + colCursor * colW;
+    const bandW = Math.max(1, steps.length) * colW;
+    const fill = stageIdx % 2 === 1 ? 'rgba(148,163,184,0.05)' : 'transparent';
+    stageBandsSvg += `<rect x="${xStart}" y="0" width="${bandW}" height="${totalH - padBottom}" fill="${fill}"/>`;
+    stageBandsSvg += `<line x1="${xStart}" y1="0" x2="${xStart}" y2="${totalH - padBottom}" stroke="${borderCol}" stroke-width="1.5"/>`;
+    stageBandsSvg += `<text x="${xStart + 10}" y="22" fill="${textCol}" font-size="12.5" font-weight="700">${stageIdx + 1}. ${esc(st.name)}</text>`;
+    stageBandsSvg += `<text x="${xStart + 10}" y="39" fill="${mutedCol}" font-size="10.5">${esc(st.timeline || st.timelineSource)} · ${steps.length} steps</text>`;
+
+    steps.forEach((step, idx) => {
+      const cx = laneLabelW + (colCursor + idx) * colW + colW / 2;
+      const roleIdx = roleIndexMap.get(step.role) ?? 0;
+      const cy = headerH + roleIdx * laneH + laneH / 2;
+      pos.set(step.story, { x: cx - nodeW / 2, y: cy - nodeH / 2, w: nodeW, h: nodeH, cx, cy, step });
+    });
+    colCursor += Math.max(1, steps.length);
   });
-  const totalW = padX * 2 + cols * colW;
-  const totalH = padY * 2 + Math.ceil(nodeKeys.length / cols) * rowH + 40;
 
-  let svg = `<svg width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}" xmlns="http://www.w3.org/2000/svg">`;
-  svg += `<defs>
-    <marker id="arr-system" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/></marker>
-    <marker id="arr-human" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/></marker>
-    <marker id="arr-notification" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#c084fc"/></marker>
-  </defs>`;
+  let lanesSvg = '';
+  roles.forEach((role, rIdx) => {
+    const yTop = headerH + rIdx * laneH;
+    lanesSvg += `<line x1="0" y1="${yTop}" x2="${totalW}" y2="${yTop}" stroke="${borderCol}" stroke-width="1"/>`;
+    lanesSvg += `<text x="16" y="${yTop + laneH / 2 + 4}" fill="${textCol}" font-size="12.5" font-weight="700">${esc(role)}</text>`;
+  });
 
+  let edgesSvg = '';
   edges.forEach((e, idx) => {
-    const p1 = pos.get(e.fromStory), p2 = pos.get(e.toStory);
-    const x1 = p1.x + p1.w / 2, y1 = p1.y + p1.h / 2;
-    const x2 = p2.x + p2.w / 2, y2 = p2.y + p2.h / 2;
-    const curve = ((idx % 3) - 1) * 28 + 26;
-    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2 - curve;
-    const color = e.relayType === 'human' ? '#f59e0b' : (e.relayType === 'system' ? '#38bdf8' : '#c084fc');
-    const dash = e.relayType === 'human' ? 'stroke-dasharray="6 4"' : (e.relayType === 'notification' ? 'stroke-dasharray="10 3 2 3"' : '');
-    const width = selectedEdgeId === e.id ? 3.5 : (e.relayType === 'notification' ? 2.8 : 2);
+    const p1 = pos.get(e.fromStory);
+    const p2 = pos.get(e.toStory);
+    if (!p1 || !p2) return;
+    const forward = p2.cx > p1.cx;
+    const sameLane = Math.abs(p1.cy - p2.cy) < 10;
+    let d, lx, ly;
+    if (forward && !sameLane) {
+      const x1 = p1.x + p1.w, y1 = p1.cy;
+      const x2 = p2.x, y2 = p2.cy;
+      const dx = Math.max(24, (x2 - x1) * 0.45);
+      d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+      lx = (x1 + x2) / 2;
+      ly = (y1 + y2) / 2;
+    } else if (forward && sameLane) {
+      const x1 = p1.x + p1.w, y1 = p1.cy;
+      const x2 = p2.x, y2 = p2.cy;
+      const span = p2.cx - p1.cx;
+      if (span <= colW + 4) {
+        d = `M ${x1} ${y1} L ${x2} ${y2}`;
+        lx = (x1 + x2) / 2;
+        ly = y1 - 12;
+      } else {
+        const lift = 34 + (idx % 3) * 12;
+        const cy = y1 - lift;
+        d = `M ${p1.cx} ${p1.y} C ${p1.cx} ${cy}, ${p2.cx} ${cy}, ${p2.cx} ${p2.y}`;
+        lx = (p1.cx + p2.cx) / 2;
+        ly = cy + 6;
+      }
+    } else {
+      const drop = 34 + (idx % 3) * 12;
+      const cy = Math.max(p1.y + p1.h, p2.y + p2.h) + drop;
+      d = `M ${p1.cx} ${p1.y + p1.h} C ${p1.cx} ${cy}, ${p2.cx} ${cy}, ${p2.cx} ${p2.y + p2.h}`;
+      lx = (p1.cx + p2.cx) / 2;
+      ly = cy - 4;
+    }
+    const color = getEdgeColor(e.relayType);
+    const dash = e.relayType === 'human' ? 'stroke-dasharray="6 4"' : (e.relayType === 'notification' ? 'stroke-dasharray="2 3"' : '');
+    const width = selectedEdgeId === e.id ? 3.2 : (e.relayType === 'notification' ? 2.4 : 1.8);
     const shortLbl = e.relayType === 'human' ? (e.viaReadModel || 'view') : (e.relayType === 'system' ? (e.viaEvent || '').split('.').pop() : (e.channel || 'notify'));
-    svg += `<g class="svg-edge" data-eid="${esc(e.id)}" style="cursor:pointer">
-      <path d="M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}" fill="none" stroke="${color}" stroke-width="${width}" ${dash} marker-end="url(#arr-${e.relayType})"/>
-      <rect x="${mx - 60}" y="${my - 11}" width="120" height="20" rx="6" fill="#0f172a" stroke="${color}" stroke-opacity="0.7"/>
-      <text x="${mx}" y="${my + 3}" text-anchor="middle" fill="${color}" font-size="10.5" font-weight="600">${esc(shortLbl.slice(0, 20))}</text>
+    const pillW = Math.max(54, shortLbl.slice(0, 18).length * 6.2 + 12);
+    edgesSvg += `<g class="svg-edge" data-eid="${esc(e.id)}" style="cursor:pointer">
+      <path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" ${dash} marker-end="url(#arr-${e.relayType})"/>
+      <rect x="${lx - pillW / 2}" y="${ly - 9}" width="${pillW}" height="18" rx="6" fill="${bgPanel}" stroke="${color}" stroke-opacity="0.75"/>
+      <text x="${lx}" y="${ly + 3}" text-anchor="middle" fill="${color}" font-size="10" font-weight="600">${esc(shortLbl.slice(0, 18))}</text>
     </g>`;
   });
 
-  for (const n of nodeKeys) {
-    const p = pos.get(n.story);
-    const sub = [n.role, n.feature].filter(Boolean).join(' · ');
-    svg += `<g>
-      <rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="10" fill="#16223d" stroke="#38bdf8" stroke-width="1.5"/>
-      <text x="${p.x + p.w / 2}" y="${p.y + (sub ? 20 : 28)}" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="650">${esc(n.story)}</text>
-      ${sub ? `<text x="${p.x + p.w / 2}" y="${p.y + 37}" text-anchor="middle" fill="#94a3b8" font-size="10.5">${esc(sub)}</text>` : ''}
+  let nodesSvg = '';
+  for (const [storyName, p] of pos) {
+    const sl = p.step.slice;
+    const sub = [p.step.stepLabel, sl?.feature || sl?.epic].filter(Boolean).join(' · ');
+    const isSel = selectedStoryName === storyName;
+    nodesSvg += `<g class="svg-node" data-story="${esc(storyName)}" style="cursor:pointer">
+      <rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="10" fill="${bgCard}" stroke="${isSel ? cHuman : cSystem}" stroke-width="${isSel ? 2.6 : 1.4}"/>
+      <text x="${p.cx}" y="${p.y + 20}" text-anchor="middle" fill="${textCol}" font-size="11.5" font-weight="650">${esc(storyName.slice(0, 22))}</text>
+      <text x="${p.cx}" y="${p.y + 37}" text-anchor="middle" fill="${mutedCol}" font-size="10">${esc(sub.slice(0, 26))}</text>
     </g>`;
   }
-  svg += '</svg>';
+
+  const svg = `<svg width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-system" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="${cSystem}"/></marker>
+      <marker id="arr-human" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="${cHuman}"/></marker>
+      <marker id="arr-notification" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="${cNotify}"/></marker>
+    </defs>
+    ${stageBandsSvg}
+    ${lanesSvg}
+    ${edgesSvg}
+    ${nodesSvg}
+  </svg>`;
+
   const box = document.getElementById('svgContainer');
   box.innerHTML = svg;
   box.querySelectorAll('.svg-edge').forEach(g => {
     g.onclick = () => {
+      selectedStoryName = null;
       selectedEdgeId = g.dataset.eid;
       const edge = (FM.edges || []).find(x => x.id === selectedEdgeId);
       renderSvgGraph();
       renderEdgeDrawer(edge);
+    };
+  });
+  box.querySelectorAll('.svg-node').forEach(g => {
+    g.onclick = () => {
+      selectedStoryName = g.dataset.story;
+      selectedEdgeId = null;
+      renderSvgGraph();
+      renderStoryDrawer(selectedStoryName);
     };
   });
 }
@@ -410,11 +1120,12 @@ function renderDemoPlan() {
     document.getElementById('demoTable').innerHTML = '<tbody><tr><td>No write stories available for demo plan.</td></tr></tbody>';
     return;
   }
-  let html = '<thead><tr><th>#</th><th>Stage</th><th>Role</th><th>Story</th><th>Write Route</th><th>Read-Back Model &amp; Route</th><th>Status</th></tr></thead><tbody>';
+  let html = '<thead><tr><th>#</th><th>Step</th><th>Stage</th><th>Role</th><th>Story</th><th>Write Route</th><th>Read-Back Model &amp; Route</th><th>Status</th></tr></thead><tbody>';
   for (const st of steps) {
+    const meta = TL.storyMeta.get(st.story);
     const rb = st.readBackModel ? `<code>${esc(st.readBackModel)}</code> (${esc(st.readBackRoute || 'no-http-route')})` : '—';
     const badge = st.runnable ? '<span class="badge runnable">RUNNABLE</span>' : `<span class="badge blocked">BLOCKED (${esc(st.blockReason)})</span>`;
-    html += `<tr><td>${st.stepNo}</td><td>${esc(st.stageName)}</td><td>${esc(st.role)}</td><td><code>${esc(st.story)}</code></td><td>${st.writeRoute ? `<code>${esc(st.writeRoute)}</code>` : '—'}</td><td>${rb}</td><td>${badge}</td></tr>`;
+    html += `<tr><td>${st.stepNo}</td><td><span class="step-pill">${esc(meta?.stepLabel || '—')}</span></td><td>${esc(st.stageName)}</td><td>${esc(st.role)}</td><td><code>${esc(st.story)}</code></td><td>${st.writeRoute ? `<code>${esc(st.writeRoute)}</code>` : '—'}</td><td>${rb}</td><td>${badge}</td></tr>`;
   }
   html += '</tbody>';
   document.getElementById('demoTable').innerHTML = html;
@@ -423,12 +1134,16 @@ function renderDemoPlan() {
 function renderEdgeDrawer(e) {
   const drawer = document.getElementById('drawer');
   if (!e) {
-    drawer.innerHTML = '<div class="diag-item info">Click any relay edge or story card to inspect its full lineage chain.</div>';
+    drawer.innerHTML = '<div class="diag-item info">Click any relay edge, flow arrow, or story card to inspect its chronological position &amp; full lineage chain.</div>';
     return;
   }
+  const m1 = TL.storyMeta.get(e.fromStory);
+  const m2 = TL.storyMeta.get(e.toStory);
   const typeLbl = e.relayType === 'human' ? 'Human Relay (human-decision)' : (e.relayType === 'system' ? 'System Policy (automated-policy)' : 'Notification');
+  const fromBadge = m1 ? `<span class="step-pill">${esc(m1.stepLabel)}</span> <code>${esc(m1.role)}</code> · ${esc(m1.stageName)}` : '';
+  const toBadge = m2 ? `<span class="step-pill">${esc(m2.stepLabel)}</span> <code>${esc(m2.role)}</code> · ${esc(m2.stageName)}` : '';
   let steps = '';
-  steps += `<div class="chain-step"><div class="lbl">1. From Story &amp; Command</div><div class="val"><strong>${esc(e.fromStory)}</strong><br>Commands: <code>${esc((e.lineage?.fromCommands || []).join(', ') || '—')}</code></div></div><div class="chain-arrow">↓ emits</div>`;
+  steps += `<div class="chain-step"><div class="lbl">1. From Story &amp; Command</div><div class="val"><strong>${esc(e.fromStory)}</strong> ${fromBadge ? `<br>${fromBadge}` : ''}<br>Commands: <code>${esc((e.lineage?.fromCommands || []).join(', ') || '—')}</code></div></div><div class="chain-arrow">↓ emits</div>`;
   steps += `<div class="chain-step"><div class="lbl">2. Domain Event</div><div class="val"><code>${esc((e.viaEvents || []).join(', ') || e.viaEvent || '—')}</code></div></div>`;
 
   if (e.relayType === 'human') {
@@ -439,15 +1154,15 @@ function renderEdgeDrawer(e) {
       <div class="chain-arrow">↓ queue change</div>
       <div class="chain-step"><div class="lbl">4. Queue &amp; Filter Semantics</div><div class="val"><strong>${esc(e.queueChange ? e.queueChange.summary : 'No explicit queue filter')}</strong><br>Filter: <code>${esc(filterTxt)}</code><br>Query: <code>${esc(e.lineage?.viewer?.queryOperation || (e.viaHttpRoutes || []).join(', ') || '—')}</code></div></div>
       <div class="chain-arrow">↓ human decision</div>
-      <div class="chain-step"><div class="lbl">5. Actor &amp; Decision (To: ${esc(e.toStory)})</div><div class="val">Actor: <code>${esc(e.actor || '—')}</code> · When: <code>${esc(e.lineage?.viewer?.when || '—')}</code><br>Decision: <strong>${esc(e.decision || '(unconfirmed)')}</strong></div></div>`;
+      <div class="chain-step"><div class="lbl">5. Actor &amp; Decision (To: ${esc(e.toStory)})</div><div class="val">${toBadge ? `${toBadge}<br>` : ''}Actor: <code>${esc(e.actor || '—')}</code> · When: <code>${esc(e.lineage?.viewer?.when || '—')}</code><br>Decision: <strong>${esc(e.decision || '(unconfirmed)')}</strong></div></div>`;
   } else if (e.relayType === 'system') {
     const pc = e.lineage?.policyChain || {};
     steps += `<div class="chain-arrow">↓ triggers Policy</div>
-      <div class="chain-step"><div class="lbl">3. Policy Chain</div><div class="val">Policy: <code>${esc(pc.policy || e.toStory)}</code><br>Target Commands: <code>${esc((pc.targetCommands || []).join(', ') || '—')}</code><br>Resulting Events: <code>${esc((pc.resultingEvents || []).join(', ') || '—')}</code><br>Updated Views: <code>${esc((pc.updatedReadModels || []).join(', ') || '—')}</code></div></div>`;
+      <div class="chain-step"><div class="lbl">3. Policy Chain (To: ${esc(e.toStory)})</div><div class="val">${toBadge ? `${toBadge}<br>` : ''}Policy: <code>${esc(pc.policy || e.toStory)}</code><br>Target Commands: <code>${esc((pc.targetCommands || []).join(', ') || '—')}</code><br>Resulting Events: <code>${esc((pc.resultingEvents || []).join(', ') || '—')}</code><br>Updated Views: <code>${esc((pc.updatedReadModels || []).join(', ') || '—')}</code></div></div>`;
   } else {
     const n = e.lineage?.notification || {};
     steps += `<div class="chain-arrow">↓ notifies via channel</div>
-      <div class="chain-step"><div class="lbl">3. Notification Channel &amp; Refresh</div><div class="val">Channel: <code>${esc(n.channel || e.channel || '—')}</code><br>Actor: <code>${esc(n.actor || e.actor || '—')}</code><br>Refresh Mode: <code>${esc(n.refreshMode || '—')}</code><br>Reloads Views: <code>${esc((n.reloadsViews || []).join(', ') || '—')}</code></div></div>`;
+      <div class="chain-step"><div class="lbl">3. Notification Channel &amp; Refresh (To: ${esc(e.toStory)})</div><div class="val">${toBadge ? `${toBadge}<br>` : ''}Channel: <code>${esc(n.channel || e.channel || '—')}</code><br>Actor: <code>${esc(n.actor || e.actor || '—')}</code><br>Refresh Mode: <code>${esc(n.refreshMode || '—')}</code><br>Reloads Views: <code>${esc((n.reloadsViews || []).join(', ') || '—')}</code></div></div>`;
   }
 
   drawer.innerHTML = `<div style="margin-bottom:10px">
@@ -458,15 +1173,43 @@ function renderEdgeDrawer(e) {
 }
 
 function renderStoryDrawer(storyName) {
-  const slice = (FM.matrix || []).flatMap(r => r.cells).flatMap(c => c.stories).find(s => s.name === storyName);
+  const meta = TL.storyMeta.get(storyName);
+  const slice = meta?.slice || TL.sliceByName.get(storyName);
   if (!slice) return;
-  const related = (FM.edges || []).filter(e => e.fromStory === storyName || e.toStory === storyName);
+  const incoming = (FM.edges || []).filter(e => e.toStory === storyName);
+  const outgoing = (FM.edges || []).filter(e => e.fromStory === storyName);
   const grouping = [slice.epic ? `epic: ${slice.epic}` : '', slice.feature ? `feature: ${slice.feature}` : ''].filter(Boolean).join(' · ');
-  document.getElementById('drawer').innerHTML = `
-    <div class="chain-step"><div class="lbl">User Story</div><div class="val"><strong>${esc(slice.name)}</strong> (<code>${esc(slice.role)}</code>)${grouping ? `<br><code>${esc(grouping)}</code>` : ''}<br>${esc(slice.goal || '')}</div></div>
+  const renderLinkList = list => list.map(e => {
+    const mFrom = TL.storyMeta.get(e.fromStory);
+    const mTo = TL.storyMeta.get(e.toStory);
+    return `<div class="drawer-link" data-eid="${esc(e.id)}">
+      <span class="badge ${e.relayType}">${esc(e.relayType)}</span>
+      <strong>${esc(mFrom ? `[${mFrom.stepLabel}] ` : '')}${esc(e.fromStory)}</strong> → <strong>${esc(mTo ? `[${mTo.stepLabel}] ` : '')}${esc(e.toStory)}</strong>
+    </div>`;
+  }).join('') || '<span style="color:var(--muted)">none</span>';
+
+  const drawer = document.getElementById('drawer');
+  drawer.innerHTML = `
+    <div class="chain-step"><div class="lbl">User Story &amp; Timeline Position</div><div class="val">
+      ${meta ? `<span class="step-pill">${esc(meta.stepLabel)}</span> ` : ''}<strong>${esc(slice.name)}</strong> (<code>${esc(slice.role)}</code>)
+      ${meta ? `<br>Stage: <strong>${meta.stageIdx + 1}. ${esc(meta.stageName)}</strong> (Step #${meta.stageOrder} in stage, #${meta.globalOrder} overall)` : ''}
+      ${grouping ? `<br><code>${esc(grouping)}</code>` : ''}
+      ${slice.goal ? `<br>${esc(slice.goal)}` : ''}
+    </div></div>
     <div class="chain-step"><div class="lbl">Commands &amp; Events</div><div class="val">Cmds: <code>${esc((slice.dispatchedCommands || []).join(', ') || '—')}</code><br>Events: <code>${esc((slice.emittedEvents || []).join(', ') || '—')}</code></div></div>
-    <div class="chain-step"><div class="lbl">Related Relays (${related.length})</div><div class="val">${related.map(e => `• [${esc(e.relayType)}] ${esc(e.fromStory)} → ${esc(e.toStory)}`).join('<br>') || 'none'}</div></div>
+    <div class="chain-step"><div class="lbl">Incoming Relays (${incoming.length})</div><div class="val">${renderLinkList(incoming)}</div></div>
+    <div class="chain-step"><div class="lbl">Outgoing Relays (${outgoing.length})</div><div class="val">${renderLinkList(outgoing)}</div></div>
   `;
+  drawer.querySelectorAll('.drawer-link').forEach(item => {
+    item.onclick = () => {
+      selectedStoryName = null;
+      selectedEdgeId = item.dataset.eid;
+      const edge = (FM.edges || []).find(x => x.id === selectedEdgeId);
+      renderMatrix();
+      renderEdges();
+      renderEdgeDrawer(edge);
+    };
+  });
 }
 
 function renderDiagnostics() {
@@ -488,6 +1231,7 @@ function renderDiagnostics() {
 
 initControls();
 renderKpis();
+renderMatrixToolbar();
 renderMatrix();
 renderEdges();
 renderDemoPlan();

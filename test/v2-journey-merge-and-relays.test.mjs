@@ -8,6 +8,7 @@ import { loadV2Structures } from '../lib/v2/structure-loader.mjs';
 import { buildCompletenessReportV2 } from '../lib/v2/completeness.mjs';
 import {
   buildFeatureMapV2,
+  renderFeatureMapHtmlV2,
   renderFeatureMapHumanV2,
   renderFeatureMapMarkdownV2,
 } from '../lib/v2/feature-map.mjs';
@@ -1124,5 +1125,143 @@ relays:
 
     // MissedReader (role Checker, dispatches Order.Reject, no readsViews) triggers FM_POSSIBLE_MISSING_READS_VIEW
     assert.ok(fm.diagnostics.some(d => d.code === 'FM_POSSIBLE_MISSING_READS_VIEW' && d.target === 'MissedReader->order-queue-view'));
+  });
+
+  it('orders cross-role and intra-role stories across a stage with feedback-cycle breaking, writer->viewer ordering, and step labels', () => {
+    const fm = buildFeatureMapV2({
+      system: 'timedbox-order',
+      context: 'core',
+      structures: {
+        noAutomatedPolicies: true,
+        roles: [
+          { name: 'Parent', kind: 'human' },
+          { name: 'Child', kind: 'human' },
+          { name: 'System', kind: 'system' },
+        ],
+        aggregates: [
+          { name: 'TodoItem', events: [{ name: 'TodoReloaded' }, { name: 'TodoApprovalRequested' }, { name: 'TodoApproved' }, { name: 'FocusLogged' }] },
+          { name: 'Points', events: [{ name: 'PointsAwarded' }] },
+          { name: 'WishItem', events: [{ name: 'WishSubmitted' }, { name: 'WishActivated' }, { name: 'WishRedeemRequested' }] },
+        ],
+        readModels: [
+          {
+            name: 'todo-item-view',
+            sourceAggregate: 'TodoItem',
+            sourceEvents: ['TodoItem.TodoReloaded', 'TodoItem.TodoApprovalRequested', 'TodoItem.TodoApproved'],
+            fields: [],
+          },
+          {
+            name: 'credit-balance-view',
+            sourceAggregate: 'Points',
+            sourceEvents: ['Points.PointsAwarded'],
+            fields: [],
+          },
+          {
+            name: 'wish-view',
+            sourceAggregate: 'WishItem',
+            sourceEvents: ['WishItem.WishSubmitted', 'WishItem.WishActivated', 'WishItem.WishRedeemRequested'],
+            fields: [],
+          },
+        ],
+        ports: [],
+        stories: [
+          { name: 'CoordinateTodoReload', role: 'Parent', dispatches: ['TodoItem.Reload'], readsViews: [{ view: 'todo-item-view', purpose: 'reload' }] },
+          { name: 'CompleteTodo', role: 'Child', dispatches: ['TodoItem.Complete'], readsViews: [{ view: 'todo-item-view', decision: 'Complete task' }] },
+          {
+            name: 'ApproveTodo',
+            role: 'Parent',
+            dispatches: ['TodoItem.Approve'],
+            readsViews: [{ view: 'todo-item-view', decision: 'Approve task', filter: { status: 'PENDING_APPROVAL' }, queueLabel: 'Pending Queue' }],
+          },
+          { name: 'TrackFocusTimer', role: 'Child', dispatches: ['TodoItem.LogFocus'] },
+          { name: 'ViewCreditLedger', role: 'Child', dispatches: [], views: ['credit-balance-view'] },
+          { name: 'AwardTaskPoints', role: 'System', dispatches: ['Points.Award'] },
+          { name: 'SubmitWish', role: 'Child', dispatches: ['WishItem.Submit'] },
+          {
+            name: 'PriceAndActivateWish',
+            role: 'Parent',
+            dispatches: ['WishItem.Activate'],
+            readsViews: [{ view: 'wish-view', decision: 'Price wish', filter: { status: 'PENDING_REVIEW' }, queueLabel: 'Wish Review' }],
+          },
+          {
+            name: 'RedeemWish',
+            role: 'Child',
+            dispatches: ['WishItem.Redeem'],
+            readsViews: [{ view: 'wish-view', decision: 'Redeem wish', filter: { status: 'ACTIVE' }, queueLabel: 'Active Wishes' }],
+          },
+        ],
+        journeys: [{
+          id: 'main-loop',
+          name: 'Main Loop',
+          stages: [
+            { name: 'Exec', stories: ['CoordinateTodoReload', 'CompleteTodo', 'ApproveTodo', 'TrackFocusTimer'] },
+            // Listed viewer before writer intentionally to verify writer -> pure-viewer causal ordering
+            { name: 'Points', stories: ['ViewCreditLedger', 'AwardTaskPoints'] },
+            { name: 'Wish', stories: ['SubmitWish', 'PriceAndActivateWish', 'RedeemWish'] },
+          ],
+        }],
+        relays: [
+          { id: 'notify-todo-ws', kind: 'notification', from: { story: 'CompleteTodo' }, event: 'TodoItem.TodoApprovalRequested', to: { story: 'ApproveTodo' }, actor: 'Parent', channel: 'websocket' },
+        ],
+      },
+      behaviors: [
+        { layer: 'domain', target: 'TodoItem.Reload', rules: [{ command: 'Reload', actions: [{ kind: 'emit', modality: 'SHALL', event: 'TodoReloaded' }] }] },
+        { layer: 'domain', target: 'TodoItem.Complete', rules: [{ command: 'Complete', actions: [{ kind: 'emit', modality: 'SHALL', event: 'TodoApprovalRequested' }] }] },
+        { layer: 'domain', target: 'TodoItem.Approve', rules: [{ command: 'Approve', actions: [{ kind: 'emit', modality: 'SHALL', event: 'TodoApproved' }] }] },
+        { layer: 'domain', target: 'TodoItem.LogFocus', rules: [{ command: 'LogFocus', actions: [{ kind: 'emit', modality: 'SHALL', event: 'FocusLogged' }] }] },
+        { layer: 'domain', target: 'Points.Award', rules: [{ command: 'Award', actions: [{ kind: 'emit', modality: 'SHALL', event: 'PointsAwarded' }] }] },
+        { layer: 'domain', target: 'WishItem.Submit', rules: [{ command: 'Submit', actions: [{ kind: 'emit', modality: 'SHALL', event: 'WishSubmitted' }] }] },
+        { layer: 'domain', target: 'WishItem.Activate', rules: [{ command: 'Activate', actions: [{ kind: 'emit', modality: 'SHALL', event: 'WishActivated' }] }] },
+        { layer: 'domain', target: 'WishItem.Redeem', rules: [{ command: 'Redeem', actions: [{ kind: 'emit', modality: 'SHALL', event: 'WishRedeemRequested' }] }] },
+      ],
+      eventFolds: [],
+    });
+
+    // Stage 1 (Exec): feedback edge ApproveTodo -> CompleteTodo must NOT push TrackFocusTimer ahead of CompleteTodo
+    assert.deepEqual(
+      fm.stages[0].orderedStories.map(s => [s.stepLabel, s.role, s.story]),
+      [
+        ['1.1', 'Parent', 'CoordinateTodoReload'],
+        ['1.2', 'Child', 'CompleteTodo'],
+        ['1.3', 'Parent', 'ApproveTodo'],
+        ['1.4', 'Child', 'TrackFocusTimer'],
+      ],
+    );
+    // Parent & Child cells preserve interleaved stage step labels (1.1, 1.3 vs 1.2, 1.4)
+    const parentExec = fm.matrix.find(r => r.role === 'Parent').cells[0].stories;
+    const childExec = fm.matrix.find(r => r.role === 'Child').cells[0].stories;
+    assert.deepEqual(parentExec.map(s => [s.stepLabel, s.name]), [['1.1', 'CoordinateTodoReload'], ['1.3', 'ApproveTodo']]);
+    assert.deepEqual(childExec.map(s => [s.stepLabel, s.name]), [['1.2', 'CompleteTodo'], ['1.4', 'TrackFocusTimer']]);
+    assert.deepEqual(fm.demoPlan.slice(0, 4).map(d => d.story), ['CoordinateTodoReload', 'CompleteTodo', 'ApproveTodo', 'TrackFocusTimer']);
+
+    // Stage 2 (Points): writer AwardTaskPoints is ordered BEFORE pure-viewer ViewCreditLedger even when listed after
+    assert.deepEqual(
+      fm.stages[1].orderedStories.map(s => [s.stepLabel, s.role, s.story]),
+      [
+        ['2.1', 'System', 'AwardTaskPoints'],
+        ['2.2', 'Child', 'ViewCreditLedger'],
+      ],
+    );
+
+    // Stage 3 (Wish): zig-zag cross-role order Child 3.1 -> Parent 3.2 -> Child 3.3
+    assert.deepEqual(
+      fm.stages[2].orderedStories.map(s => [s.stepLabel, s.role, s.story]),
+      [
+        ['3.1', 'Child', 'SubmitWish'],
+        ['3.2', 'Parent', 'PriceAndActivateWish'],
+        ['3.3', 'Child', 'RedeemWish'],
+      ],
+    );
+
+    // Markdown & HTML surface step labels and timeline sub-column overlay hooks
+    const md = renderFeatureMapMarkdownV2(fm);
+    assert.match(md, /1\.1 `CoordinateTodoReload`<br>1\.3 `ApproveTodo`/u);
+    assert.match(md, /1\.2 `CompleteTodo`<br>1\.4 `TrackFocusTimer`/u);
+    assert.match(md, /3\.1 `SubmitWish`<br>3\.3 `RedeemWish`/u);
+
+    const html = renderFeatureMapHtmlV2(fm);
+    assert.match(html, /id="matrixOverlay"/u);
+    assert.match(html, /renderTimelineMatrix/u);
+    assert.match(html, /"orderedStories":\[/u);
   });
 });
