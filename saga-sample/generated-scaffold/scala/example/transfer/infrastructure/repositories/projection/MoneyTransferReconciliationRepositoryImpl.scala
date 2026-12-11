@@ -6,7 +6,7 @@ package example.transfer.infrastructure.repositories.projection
 import java.sql.Timestamp
 import java.time.Instant
 import javax.inject.{Inject, Singleton}
-import example.transfer.application.projection.{MoneyTransferReconciliation, MoneyTransferReconciliationRepository, TxSession}
+import example.transfer.application.projection.{MoneyTransferReconciliation, MoneyTransferReconciliationRepository, ScalikeJdbcProjectionSession, TxSession}
 import example.transfer.infrastructure.persistence.ProjectionOffsetStoreSchema
 import scalikejdbc._
 import scala.concurrent.{ExecutionContext, Future}
@@ -46,7 +46,7 @@ final class MoneyTransferReconciliationRepositoryImpl @Inject()(implicit ec: Exe
 
   override def upsertTx(tx: TxSession, entry: MoneyTransferReconciliation.Entry): Unit =
     tx.withTxConnection { conn =>
-      implicit val session: DBSession = DBSession(conn)
+      implicit val session: DBSession = ScalikeJdbcProjectionSession.dbSession(conn)
       sql"""|INSERT INTO money_transfer_reconciliation (transaction_id, saga, participant_role, aggregate_id, phase, event_type, direction, occurred_at, status, amount, order_ref, counterparty)
             |VALUES (${entry.transactionId}, ${entry.saga}, ${entry.participantRole}, ${entry.aggregateId}, ${entry.phase}, ${entry.eventType}, ${entry.direction}, ${Timestamp.from(entry.occurredAt)}, ${entry.status}, ${entry.amount}, ${entry.orderRef}, ${entry.counterparty})
             |ON CONFLICT (transaction_id, participant_role, phase) DO UPDATE SET saga = EXCLUDED.saga, aggregate_id = EXCLUDED.aggregate_id, event_type = EXCLUDED.event_type, direction = EXCLUDED.direction, occurred_at = EXCLUDED.occurred_at, status = EXCLUDED.status, amount = EXCLUDED.amount, order_ref = EXCLUDED.order_ref, counterparty = EXCLUDED.counterparty""".stripMargin.update().apply()

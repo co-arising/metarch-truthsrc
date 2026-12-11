@@ -6,7 +6,9 @@ package example.transfer.modules
 import com.google.inject.{AbstractModule, Provides}
 import javax.inject.Singleton
 import example.transfer.domain.services.AccountComputations
-import example.transfer.infrastructure.bootstrap.MoneyTransferSagaBootstrap
+import example.transfer.infrastructure.bootstrap.{MoneyTransferReconcileAuthorizer, MoneyTransferSagaBootstrap}
+import net.imadz.infra.saga.strict.ReconcileAuthorizer
+import com.google.inject.name.Names
 import example.transfer.application.projection.{MoneyTransferReconciliationRepository, MoneyTransferReconciliationView}
 import example.transfer.infrastructure.repositories.projection.MoneyTransferReconciliationRepositoryImpl
 import example.transfer.application.process.MoneyTransferSagaDefinition
@@ -21,6 +23,7 @@ final class GeneratedBindingsModule extends AbstractModule {
   override def configure(): Unit = {
     bind(classOf[AccountComputations]).toInstance(AccountComputations.Noop) // L1-only: 0 abstract methods
     bind(classOf[MoneyTransferSagaBootstrap]).asEagerSingleton()
+    bind(classOf[ReconcileAuthorizer]).annotatedWith(Names.named("MoneyTransfer")).to(classOf[MoneyTransferReconcileAuthorizer])
     bind(classOf[MoneyTransferReconciliationRepository]).to(classOf[MoneyTransferReconciliationRepositoryImpl])
     bind(classOf[MoneyTransferReconciliationView]).to(classOf[MoneyTransferReconciliationRepositoryImpl])
     bind(classOf[MoneyTransferInvocationFace.Client]).to(classOf[MoneyTransferSagaClient])

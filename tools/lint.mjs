@@ -201,14 +201,26 @@ const PLAY_RUNTIME_INVARIANTS = [
     // atLeastOnce and handler self-opened transactions are forbidden forms.
     file: 'lib/v2/targets/scala-play/readside.mjs',
     mustContain: ['JdbcProjection.exactlyOnce', 'JdbcHandler[EventEnvelope[Any], ScalikeJdbcProjectionSession]', 'markAppliedTx', 'IllegalStateException'],
-    mustNotContain: ['atLeastOnce', 'AtLeastOnceProjection', 'DB.localTx'],
+    mustNotContain: ['atLeastOnce', 'AtLeastOnceProjection', 'DB.localTx', 'DBSession(conn)'],
     reason: 'ReadSide projection must be exactly-once JdbcHandler writing through the projection TxSession, never atLeastOnce or self-opened transactions',
   },
   {
     file: 'lib/v2/targets/scala-play/policy.mjs',
     mustContain: ['JdbcProjection.exactlyOnce', 'JdbcHandler[EventEnvelope[Any], ScalikeJdbcProjectionSession]', 'buryTx'],
-    mustNotContain: ['atLeastOnce', 'AtLeastOnceProjection', 'DB.localTx'],
+    mustNotContain: ['atLeastOnce', 'AtLeastOnceProjection', 'DB.localTx', 'DBSession(conn)'],
     reason: 'Policy projection must be exactly-once JdbcHandler with DLQ bury through the projection TxSession, never atLeastOnce or self-opened transactions',
+  },
+  {
+    file: 'lib/v2/targets/scala-play/readside-tx.mjs',
+    mustContain: ['ScalikeJdbcProjectionSession.dbSession(conn)'],
+    mustNotContain: ['DBSession(conn)'],
+    reason: 'ReadSide Tx write sites must wrap the projection connection via ScalikeJdbcProjectionSession.dbSession; scalikejdbc DBSession(conn) is auto-commit and breaks exactly-once atomicity',
+  },
+  {
+    file: 'lib/v2/targets/scala-play/saga-reconciliation-runtime.mjs',
+    mustContain: ['ScalikeJdbcProjectionSession.dbSession(conn)'],
+    mustNotContain: ['DBSession(conn)'],
+    reason: 'Saga reconciliation upsertTx must wrap the projection connection via ScalikeJdbcProjectionSession.dbSession; scalikejdbc DBSession(conn) is auto-commit and breaks exactly-once atomicity',
   },
   {
     file: 'lib/v2/targets/scala-play/interfaces-authz-play.mjs',

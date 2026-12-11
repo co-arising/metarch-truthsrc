@@ -174,6 +174,17 @@ describe('H-09 projection exactly-once skeleton', () => {
     assert.match(upsertTxBody, /tx\.withTxConnection/);
     const txSession = bySuffix(files, 'application/projection/TxSession.scala');
     assert.match(txSession, /trait TxSession/);
+    // scalikejdbc DBSession(conn) is auto-commit: it flips the projection
+    // connection back to autoCommit=true and silently breaks exactly-once
+    // atomicity. All Tx write sites must go through TxSession.dbSession.
+    // The helper lives on ScalikeJdbcProjectionSession, not TxSession:
+    // TxSession stays framework-free (java.sql only) so application-layer
+    // ports referencing it compile in the standalone oracle partition.
+    assert.doesNotMatch(txSession, /scalikejdbc/);
+    const scalikeSession = bySuffix(files, 'application/projection/ScalikeJdbcProjectionSession.scala');
+    assert.match(scalikeSession, /def dbSession\(conn: Connection\): DBSession = DBSession\(conn, Some\(new Tx\(conn\)\)\)/);
+    assert.doesNotMatch(impl, /DBSession\(conn\)/);
+    assert.match(impl, /ScalikeJdbcProjectionSession\.dbSession\(conn\)/);
   });
 
   test('incremental fold replay is idempotent by default (projection_applied ledger in same tx)', () => {
@@ -194,6 +205,8 @@ describe('H-09 projection exactly-once skeleton', () => {
     const buryTxBody = bury.slice(bury.indexOf('def buryTx'));
     assert.ok(!buryTxBody.includes('DB.localTx'), 'buryTx must not self-open a transaction');
     assert.match(buryTxBody, /tx\.withTxConnection/);
+    assert.doesNotMatch(bury, /DBSession\(conn\)/);
+    assert.match(bury, /ScalikeJdbcProjectionSession\.dbSession\(conn\)/);
   });
 
   test('Ring1 lint gate forbids atLeastOnce in projection templates', () => {

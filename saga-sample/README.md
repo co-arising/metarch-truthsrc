@@ -1,0 +1,227 @@
+# saga-sample — MoneyTransfer strict saga, truth to running code
+
+A complete, self-contained example of the co-arising truthsrc pipeline
+for one participant saga: a money transfer between two `Account`
+aggregates, coordinated by the strict saga coordinator in `saga-core`,
+with an exactly-once reconciliation projection. Everything under
+`generated-scaffold/` is generated from the truth in `truth/`; the
+only handwritten Scala is the two files under `handwritten/scala/`
+(plus a local dev config). Nothing here is published: see
+"Known limitations" for the snapshot dependencies that keep it local.
+
+## The path: truth -> canonical -> generated -> running
+
+1. **Truth** (`truth/`) is the only edit surface.
+   - `truth/structures/model.yaml` declares the `Account` aggregate
+     (state, commands, events), the value objects, and the
+     `moneyTransfer` saga: two participants (`transferOut`,
+     `transferIn`), each with a reservation set on the aggregate and
+     prepare/confirm/cancel commands with their expected
+     (`reconcileOn`) events, plus `preCheck`, `onResult`,
+     `resilience`, `errorRules`, and the reconciliation business
+     columns (`amount`, `orderRef`, `counterparty`).
+   - `truth/behaviors/domain/*.ears` holds the EARS behavior rules for
+     the six participant commands (reserve/commit/release,
+     record/commit/cancel), including the balance guard.
+2. **Canonical** (`canonical-v2.json`) is the compiled intermediate:
+   `compile-v2` parses the truth, runs the SMT (Z3) hard gate over the
+   EARS rules and axioms, and emits the canonical model. It is a
+   build artifact of the truth, checked in so the generated code can
+   be diffed against a fixed input.
+3. **Generated** (`generated-scaffold/`) is a complete Play/Akka sbt
+   project emitted by `generate-v2` with the
+   `scala-cqrs-play-service-v2` target: domain, application
+   (aggregate protocol/behaviors, saga definition as one strict-DSL
+   declaration, typed receipts, invocation face, reconciliation
+   projection), infrastructure (bootstrap, persistence adapters,
+   repositories), Guice modules, conf, protobuf, and the TypeScript
+   projection under `generated-scaffold/ts/`. Generated files carry a
+   `@generated` header with the canonical hash; do not edit them.
+4. **Handwritten** (`handwritten/`) is the isolation zone the
+   generator never overwrites:
+   - `handwritten/scala/example/transfer/infrastructure/bootstrap/MoneyTransferReconcileAuthorizer.scala`
+     — the reconcile-authorizer slot. It **denies by default**
+     (fail-closed); a project implements token checking here.
+   - `handwritten/scala/example/transfer/modules/HandwrittenBindingsModule.scala`
+     — installs the generated bindings; override or add bindings here.
+   - `handwritten/local/dev.conf` — local-only Play config (in-memory
+     journal, single-node cluster, projection daemon disabled). Never
+     ship it; production config is `generated-scaffold/conf/` and
+     expects `PLAY_SECRET`, `MONGO_URI`, `POSTGRES_JDBC_URL`,
+     `POSTGRES_USER`, `POSTGRES_PASSWORD` in the environment.
+5. **Running**: the generated `BootstrapModule` (loaded by Play)
+   installs `HandwrittenBindingsModule`, which installs
+   `GeneratedBindingsModule`. Eager singletons mount the `Account`
+   aggregate (`ApplicationBootstrap`) and the saga
+   (`MoneyTransferSagaBootstrap`: coordinator entity sharding init +
+   reconciliation projection daemon when a read journal is
+   configured). Callers use the typed invocation face
+   (`MoneyTransferInvocationFace.Client`, bound to
+   `MoneyTransferSagaClient`): `start` confirms the transaction is
+   durably started, `status` is polled for completion (the terminal
+   status carries the `TransferCompleted` onResult event), and
+   `reconcile` resumes a stuck transaction only with authorizer
+   approval. There is no HTTP surface: truth declares no story routes,
+   so no controller/routes suite is emitted.
+
+## Regenerating
+
+From the truthsrc repository root (the directory containing
+`bin/truthsrc.js` and `saga-sample/`), with Node >= 22.13:
+
+```bash
+node bin/truthsrc.js compile-v2 --truth-root saga-sample/truth --out saga-sample/canonical-v2.json --db saga-sample/knowledge.sqlite
+node bin/truthsrc.js generate-v2 --in saga-sample/canonical-v2.json --out saga-sample --target typescript,scala-cqrs-play-service-v2 --package example.transfer
+```
+
+Regeneration rewrites `generated-scaffold/` and leaves
+`handwritten/` byte-identical (existing handwritten files are
+reported as `skippedExisting`). `saga-sample/knowledge.sqlite` is a
+local compile by-product and is git-ignored, as are all `target/`
+directories.
+
+Compiling the generated project additionally requires the two
+locally published snapshot libraries named in
+`generated-scaffold/build.sbt` (`net.imadz` `common-core` and
+`saga-core`, publishLocal builds) — see "Known limitations".
+
+```bash
+cd saga-sample/generated-scaffold
+sbt -batch compile
+```
+
+## Runtime probes
+
+`probe/` contains runtime evidence harnesses, not shipped code. They
+are compiled in sbt Test scope only, and their two probe-only
+dependencies (embedded LevelDB journal, embedded PostgreSQL) are
+injected by the runner script via sbt `set`, never written into the
+generated `build.sbt`. First run downloads those artifacts (and the
+embedded PostgreSQL binaries) from Maven Central.
+
+```bash
+cd saga-sample
+./probe/run-probes.sh                 # all four probes
+./probe/run-probes.sh StrictProbe     # or a single probe by name
+```
+
+- `StrictProbe` — strict coordinator end to end on an in-memory
+  journal, single-node cluster, projection daemon disabled: start,
+  succeed, idempotent repeat start, conflicting start, preCheck
+  denial, terminal reconcile no-op, authorizer default-deny,
+  reservations emptied, balances 1000 -> 900 / 1100.
+- `ReconciliationProbe` — the reconciliation projection daemon really
+  running: embedded LevelDB journal + read journal feeding the
+  generated `ShardedDaemonProcess` exactly-once `JdbcProjection`,
+  writing through the generated ScalikeJDBC repository into an
+  embedded PostgreSQL. Verifies the four rows per transfer
+  (prepare/confirm x transferOut/transferIn) via `byTransaction` and
+  the `entries` window query, the committed projection offset,
+  handler replay idempotency (same envelope replayed twice, upsert on
+  the composite PK keeps one unchanged row), and a second transfer
+  landing its own rows with no duplicates. LevelDB is used because
+  the Akka 2.6 in-memory journal has no live `eventsByTag` read
+  journal (the persistence testkit read journal implements only
+  `currentEventsByTag`), and the generated daemon subscribes via
+  `EventSourcedProvider.eventsByTag`. H2 was rejected for the
+  reconciliation store: it does not support the generated
+  `ON CONFLICT` upsert, so using it would change the sample's
+  declared SQL dialect away from its production (PostgreSQL) shape.
+- `ReconcileRecoveryProbe` — a non-terminal stuck transaction driven
+  to completion by authorized Reconcile. The saga is started before
+  the `Account` aggregate is registered with ClusterSharding, so the
+  prepare ask cannot be answered and the coordinator halts in
+  `RecoveryRequired` (recovery is inert; nothing re-drives it). After
+  the aggregate is registered, a wrong-token reconcile is denied and
+  an authorized one (approving authorizer injected in the probe; the
+  handwritten cloze default still denies) queries the reservation,
+  finds it safely absent, re-executes, and succeeds with correct
+  balances and empty reservations. The generated bootstrap depends on
+  the `ReconcileAuthorizer` trait qualified per saga
+  (`@Named("MoneyTransfer")`), bound to the handwritten cloze class
+  in `GeneratedBindingsModule`, so an approving implementation can be
+  injected without editing handwritten code.
+- `PlayAssemblyProbe` — Play/Guice full assembly really started from
+  `handwritten/local/dev.conf`: Play loads the generated
+  `BootstrapModule` -> handwritten -> generated bindings chain, eager
+  singletons construct with no missing binding, and the saga client
+  obtained from the injector runs a transfer to `Succeeded`. No HTTP
+  server is bound (no HTTP surface is declared in truth).
+
+## Directory tour
+
+```text
+saga-sample/
+  truth/                  edit surface: structures/model.yaml + behaviors/domain/*.ears
+  canonical-v2.json       compiled canonical model (checked-in build artifact)
+  generated-scaffold/     generated Play/Akka sbt project (do not edit)
+    build.sbt, checks.sbt   build + static-quality gates (wartremover/scapegoat)
+    conf/                   application/cluster/persistence/projection/serialization/service conf, routes (empty: no HTTP declared)
+    protobuf/               account + shared value-object protos
+    scala/example/transfer/
+      domain/               entities, invariants (rules/axioms), values, services
+      application/          aggregates, process (saga definition/receipts/face), projection (reconciliation)
+      infrastructure/       bootstrap, persistence, repositories
+      modules/              BootstrapModule, GeneratedBindingsModule
+    scripts/                static gate scripts (banned patterns, magic literals, complexity)
+    ts/                     TypeScript projection of the same canonical model
+  handwritten/            generator never overwrites
+    scala/                  reconcile authorizer slot + handwritten bindings module
+    local/dev.conf          local-only Play config
+  probe/                  runtime probes + run-probes.sh (Test scope only)
+  .github/workflows/      static-quality CI for the generated project
+  .truthsrc/              generated-file manifest
+```
+
+## Known limitations
+
+- **Snapshot dependencies**: `build.sbt` depends on locally published
+  snapshots (`common-core 0.2.1+2-d6a20144-SNAPSHOT`,
+  `saga-core 0.3.0+3-8b2eb255-SNAPSHOT`). The sample reproduces on a
+  machine with those publishLocal artifacts; an external reader
+  cannot resolve them. Publishing requires tagging/releasing
+  common-core and saga-core, bumping the runtime profile, and
+  regenerating. Not done; timing is the owner's call.
+- **Saga args/context are scalar-only**: `String`/`Int`/`Decimal`/
+  `Bool` fields. A nested record field (e.g. `fee: Money`) fails
+  closed at compile time (`V2_SAGA_ARGS_FIELD_UNSUPPORTED`).
+  Widening needs generated JSON formats for value objects first, then
+  record/sequence/optional support across codec, context lineage,
+  reconciliation columns, and proto.
+- **L2 AlreadyApplied is partial**: prepare commands have generated
+  already-applied guards (reservation already in the set), but
+  confirm/cancel do not; a duplicated confirm command re-emits.
+  There is no terminal-state zone by design, so the coordinator's
+  query polarity plus fencing carries this today. The enforcement
+  strategy (terminal zone vs event-sourced check vs stronger
+  coordinator fencing) is undecided.
+- **Resilience declarations are only partly consumed**: truth
+  declares `resilience: { maxRetries: 5, timeoutPerAttemptSeconds: 5,
+  recovery: retryIfOngoing }` and `errorRules`. The timeout is
+  consumed (truth > bindings `sagaTimeoutSeconds` > 5s default);
+  the strict coordinator has no retry/recovery/error-rule slots, so
+  `maxRetries`, `recovery`, and `errorRules` are currently recorded
+  in the generated definition as declared-but-unconsumed rather than
+  silently dropped. Whether strict grows those slots or truth drops
+  them is undecided.
+- **Full account conservation is not yet expressible**: the writable
+  subset is in the truth (`balance >= 0` axiom plus the
+  `INSUFFICIENT_BALANCE` guard, so reserve beyond balance is
+  refused). `balance + sum(reservations) = constant` needs a state
+  derived-function slot (Map summation, per-currency filtering) that
+  does not exist yet; likewise EARS postconditions have no
+  map-deletion syntax, so commit/cancel posts still describe the
+  reservation as present while the generated fold removes it (the
+  fold follows the participant phase).
+- **Authorizer and completion-surface defaults**: reconcile
+  authorization denies by default until the handwritten slot is
+  implemented; completion is observed by polling `status` (no
+  terminal Future/bridge); `preCheck` rejection happens before
+  anything is journaled. These were explicit defaults, open to
+  revision.
+- **Probe scope**: probes run single-node with embedded stores.
+  They do not exercise MongoDB journal/read-journal, a real
+  PostgreSQL deployment, multi-node cluster behavior, or an HTTP
+  server (none is declared). Replay idempotency is verified at the
+  handler/upsert level plus committed offset; a daemon restart
+  replay against a persistent journal is not covered.

@@ -6,7 +6,7 @@ package example.transfer.application.projection
 import akka.japi.function.{Function => JFunction}
 import akka.projection.jdbc.JdbcSession
 import java.sql.Connection
-import scalikejdbc.ConnectionPool
+import scalikejdbc.{ConnectionPool, DBSession, Tx}
 
 /** Thin Akka Projection JdbcSession backed by ScalikeJDBC ConnectionPool.
   * Also the TxSession write token handed to projection handlers. */
@@ -22,4 +22,18 @@ final class ScalikeJdbcProjectionSession(poolName: Any = ConnectionPool.DEFAULT_
   override def commit(): Unit = conn.commit()
   override def rollback(): Unit = conn.rollback()
   override def close(): Unit = conn.close()
+}
+
+object ScalikeJdbcProjectionSession {
+  /** Wrap the projection connection as a scalikejdbc session WITHOUT
+    * touching its transaction state. DBSession(conn) must not be used
+    * for projection writes: it is an auto-commit session, and
+    * constructing it flips the connection back to autoCommit=true, so
+    * offset and business row would commit separately (exactly-once
+    * atomicity lost) and the projection session commit() then fails on
+    * PostgreSQL. The explicit Tx marker keeps autoCommit=false;
+    * commit/rollback stay owned by the Akka Projection JdbcSession.
+    * The helper lives here, not on TxSession, so TxSession stays
+    * framework-free for application-layer ports. */
+  def dbSession(conn: Connection): DBSession = DBSession(conn, Some(new Tx(conn)))
 }

@@ -13,8 +13,8 @@ import example.transfer.application.process.MoneyTransferSagaDefinition
 import example.transfer.application.process.protocol.MoneyTransferMessages.MoneyTransferArgs
 import example.transfer.application.projection.{MoneyTransferReconciliationProjection, MoneyTransferReconciliationRepository, ScalikeJdbcProjectionSession}
 import example.transfer.infrastructure.persistence.DomainEventDecoder
-import javax.inject.{Inject, Singleton}
-import net.imadz.infra.saga.strict.{StrictSagaCoordinator, StrictSagaDefinition}
+import javax.inject.{Inject, Named, Singleton}
+import net.imadz.infra.saga.strict.{ReconcileAuthorizer, StrictSagaCoordinator, StrictSagaDefinition}
 
 /** [generated] Assembly for sagas.moneyTransfer: strict coordinator
   * entity sharding init (definition + authorizer injected) plus the
@@ -24,7 +24,7 @@ import net.imadz.infra.saga.strict.{StrictSagaCoordinator, StrictSagaDefinition}
 final class MoneyTransferSagaBootstrap @Inject()(
   classicSystem: akka.actor.ActorSystem,
   definition: StrictSagaDefinition[MoneyTransferArgs],
-  authorizer: MoneyTransferReconcileAuthorizer,
+  @Named("MoneyTransfer") authorizer: ReconcileAuthorizer,
   reconciliationRepository: MoneyTransferReconciliationRepository
 ) {
   private implicit val system: ActorSystem[Nothing] = classicSystem.toTyped

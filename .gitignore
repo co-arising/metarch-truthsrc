@@ -23,3 +23,4 @@ project/build.properties
 /saga-sample/generated-scaffold/project/target
 /saga-sample/generated-scaffold/.bsp
 /saga-sample/knowledge.sqlite
+/saga-sample/generated-scaffold/snapshots

@@ -524,6 +524,12 @@ describe('saga completion: exactlyOnce reconciliation runtime + bootstrap assemb
     assert.match(impl, /ON CONFLICT \(transaction_id, participant_role, phase\) DO UPDATE/);
     assert.match(impl, /tx\.withTxConnection/);
     assert.doesNotMatch(impl, /DB\.localTx/, 'no self-opened transaction outside the projection session');
+    // scalikejdbc DBSession(conn) is an auto-commit session: building it
+    // flips the projection connection back to autoCommit=true, breaking
+    // exactly-once atomicity (verified by ReconciliationProbe against
+    // embedded PostgreSQL: commit() failed, rows/offset auto-committed).
+    assert.match(impl, /ScalikeJdbcProjectionSession\.dbSession\(conn\)/);
+    assert.doesNotMatch(impl, /DBSession\(conn\)/);
     assert.match(impl, /def byTransaction/);
   });
 
@@ -533,7 +539,11 @@ describe('saga completion: exactlyOnce reconciliation runtime + bootstrap assemb
     assert.ok(boot, Object.keys(files).join('\n'));
     assert.match(boot, /sharding\.init\(Entity\(MoneyTransferSagaDefinition\.CoordinatorEntityKey\)/);
     assert.match(boot, /StrictSagaCoordinator\(MoneyTransferSagaDefinition\.persistenceId\(entityContext\.entityId\), definition, authorizer\)/);
-    assert.match(boot, /authorizer: MoneyTransferReconcileAuthorizer/);
+    // Bootstrap depends on the ReconcileAuthorizer trait (qualified per
+    // saga), not the final handwritten cloze class, so an approving
+    // implementation can be injected in probes/ops wiring.
+    assert.match(boot, /@Named\("MoneyTransfer"\) authorizer: ReconcileAuthorizer/);
+    assert.doesNotMatch(boot, /authorizer: MoneyTransferReconcileAuthorizer/);
     assert.doesNotMatch(boot, /\.register\b|strictDefinition/);
     assert.match(boot, /ShardedDaemonProcess/);
     assert.match(boot, /MoneyTransferReconciliationProjection\.createProjection/);
@@ -550,6 +560,7 @@ describe('saga completion: exactlyOnce reconciliation runtime + bootstrap assemb
     assert.match(mod, /bind\(classOf\[MoneyTransferReconciliationView\]\)\.to\(classOf\[MoneyTransferReconciliationRepositoryImpl\]\)/);
     assert.match(mod, /StrictSagaDefinition\[MoneyTransferArgs\]/);
     assert.match(mod, /bind\(classOf\[MoneyTransferInvocationFace\.Client\]\)\.to\(classOf\[MoneyTransferSagaClient\]\)/);
+    assert.match(mod, /bind\(classOf\[ReconcileAuthorizer\]\)\.annotatedWith\(Names\.named\("MoneyTransfer"\)\)\.to\(classOf\[MoneyTransferReconcileAuthorizer\]\)/);
     assert.match(mod, /MoneyTransferSagaDefinition\.definition\(accountRepository\)/);
   });
 
