@@ -1,8 +1,11 @@
 
 slice Account.ReserveTransferOut
+axioms:
+  [AX-BALANCE-NONNEGATIVE] ALWAYS account.balance >= 0
 rules:
   [BAD_AMOUNT] IF amount <= 0 THEN SHALL reject request with BAD_AMOUNT
-  [OK] WHILE amount > 0
+  [INSUFFICIENT_BALANCE] IF amount > account.balance THEN SHALL reject request with INSUFFICIENT_BALANCE
+  [OK] WHILE amount > 0 and amount <= account.balance
         WHEN ReserveTransferOut
         SHALL emit TransferOutReserved
         post:

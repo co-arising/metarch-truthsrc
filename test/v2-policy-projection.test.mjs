@@ -11,7 +11,7 @@ import { emitV1PolicySuite } from '../lib/v2/targets/scala-play/policy.mjs';
 import { checkBehavioralTestability, detectScalaToolchain } from '../lib/v2/verify-gate.mjs';
 import { prepareStandaloneKernelFiles } from '../lib/v2/mutation-gate.mjs';
 
-const SBT_FRAMEWORK_IMPORT_RE = /^\s*import\s+(?:akka\.|play\.|javax\.inject\.|com\.google\.inject\.|com\.google\.protobuf\.|scalapb\.|scalikejdbc\.|[^\s]+\.(?:application\.aggregates|application\.process\.[^\s]+SagaModule|infrastructure\.\{?proto|infrastructure\.persistence\.converters|infrastructure\.bootstrap|infrastructure\.readside|infrastructure\.api)\b|[^\s]+\.(?:common\.(?:application|serialization|auth)|infra\.saga)\.)/mu;
+import { filterStandaloneScalaFiles } from '../lib/v2/scala-framework-filter.mjs';
 
 function makeTempDir(prefix) {
   return mkdtempSync(join(tmpdir(), prefix));
@@ -267,7 +267,7 @@ test('v2 generated PolicyMachine executes Right, Permanent-DLQ, Retryable-Fail, 
     });
 
     const allScaffold = collectFiles(join(dir, 'generated-scaffold/scala'), '.scala');
-    const standaloneFiles = allScaffold.filter(f => !SBT_FRAMEWORK_IMPORT_RE.test(readFileSync(f, 'utf8')));
+    const standaloneFiles = filterStandaloneScalaFiles(allScaffold);
     const kernelStubs = prepareStandaloneKernelFiles(dir, standaloneFiles);
 
     const driverPath = join(dir, 'PolicyMachineDriver.scala');

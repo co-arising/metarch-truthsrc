@@ -946,3 +946,62 @@ describe('saga completion: strict DSL declaration slimming (Barry 2026-12-12)', 
     assert.equal(count(def, /Timeout\(5\.seconds\)/g), 2, 'one per role reservationQuery');
   });
 });
+
+describe("精品例子盘点: conditional emission residue + explicit defaults (Barry 2026-12-12)", () => {
+  function generated(mutateCanonical = () => {}) {
+    return withProject(() => {}, res => {
+      assert.equal(res.passed, true, JSON.stringify(res.diagnostics, null, 1));
+      mutateCanonical(res.canonical);
+      const out = emitV1BlockD(res.canonical, { packageName: "example.transfer" });
+      return { files: out.files, handwrittenFiles: out.handwrittenFiles, canonical: res.canonical };
+    });
+  }
+  const has = (files, suffix) => Object.keys(files).some(k => k.endsWith(suffix));
+  const find = (files, suffix) => Object.entries(files).find(([k]) => k.endsWith(suffix))?.[1];
+
+  test("no application behaviors/externs/HTTP: connectors suite, EndpointAuthz, service contract/loader not emitted", () => {
+    const { files } = generated();
+    for (const suffix of [
+      "application/connectors/OutboundConnectors.scala",
+      "infrastructure/connectors/AggregateCommandDispatcher.scala",
+      "infrastructure/connectors/DefaultOutboundConnectors.scala",
+      "infrastructure/connectors/ConnectorBackedOutboundConnectors.scala",
+      "infrastructure/persistence/InMemoryStore.scala",
+      "application/authz/EndpointAuthz.scala",
+      "infrastructure/bootstrap/AccountServiceContract.scala",
+      "infrastructure/bootstrap/AccountServiceLoader.scala",
+    ]) {
+      assert.equal(has(files, suffix), false, `${suffix} emitted without declaration`);
+    }
+    const mod = find(files, "GeneratedBindingsModule.scala");
+    assert.doesNotMatch(mod, /OutboundConnectors|InMemoryStore/, "dangling connectors binding");
+    const boot = find(files, "ApplicationBootstrap.scala");
+    assert.ok(boot, "ApplicationBootstrap still emitted (aggregate init)");
+    assert.doesNotMatch(boot, /ServiceContract|HealthEndpoint|def load\(/, "synthesized health composition without HTTP declaration");
+    // saga/projection/bootstrap core unaffected; offset DDL is wired, not dead
+    assert.ok(has(files, "MoneyTransferSagaDefinition.scala"));
+    assert.ok(has(files, "infrastructure/persistence/ProjectionOffsetStoreSchema.scala"));
+    const repo = find(files, "MoneyTransferReconciliationRepositoryImpl.scala");
+    assert.match(repo, /ProjectionOffsetStoreSchema\.AllDdl/, "offset-store DDL executed by ensureSchema");
+  });
+
+  test("declared HTTP surface (stateApi): EndpointAuthz emitted; no story endpoints, no service contract/loader", () => {
+    const { files } = generated(c => { c.structures.stateApi = { enabled: true }; });
+    assert.ok(has(files, "application/authz/EndpointAuthz.scala"));
+    // Service contract/loader composition is driven by story-route
+    // endpoints; stateApi alone declares none, so it stays absent.
+    // (Story-route projects such as appssv keep both; verified by
+    // appssv regeneration diff.)
+    assert.equal(has(files, "infrastructure/bootstrap/AccountServiceContract.scala"), false);
+    assert.equal(has(files, "infrastructure/bootstrap/AccountServiceLoader.scala"), false);
+  });
+
+  test("saga defaults carry provenance in generated code (version, receipt pin)", () => {
+    const { files } = generated();
+    const def = find(files, "MoneyTransferSagaDefinition.scala");
+    assert.match(def, /Declared in truth sagas\.moneyTransfer: version 1/);
+    assert.match(def, /maxRetries|resilience/, "declared resilience surfaced, not silently dropped");
+    const receipts = find(files, "MoneyTransferReceipts.scala");
+    assert.match(receipts, /receipt codec pin version|pin version.*receipt/i);
+  });
+});

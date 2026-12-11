@@ -3,7 +3,7 @@
   "system": "transfer",
   "subdomain": "account",
   "context": "account",
-  "canonicalSha256": "2d024799e44349a84351bc44713db962f7febbd53400f50d5d5bdc3d8aeb162a",
+  "canonicalSha256": "57253e63c3ac33d2b5c287a49eddac9f7c8746e57b6798ca22577e773d414392",
   "structures": {
     "exactTypes": [],
     "valueObjects": [
@@ -1123,6 +1123,7 @@
                 "pattern": "unwanted",
                 "witness": {
                   "scalars": {
+                    "account.balance": 0,
                     "amount": 0,
                     "transactionId": "",
                     "reservation": 0
@@ -1132,6 +1133,7 @@
                 },
                 "secondaryWitness": {
                   "scalars": {
+                    "account.balance": 1,
                     "amount": 0,
                     "transactionId": "",
                     "reservation": 1
@@ -1156,18 +1158,20 @@
                 "pattern": "complex",
                 "witness": {
                   "scalars": {
+                    "account.balance": 0,
                     "amount": 1,
                     "transactionId": "",
-                    "reservation": 0
+                    "reservation": 21238
                   },
                   "mapEntries": {},
                   "externs": {}
                 },
                 "secondaryWitness": {
                   "scalars": {
+                    "account.balance": 1,
                     "amount": 2,
                     "transactionId": "",
-                    "reservation": 1
+                    "reservation": 8365
                   },
                   "mapEntries": {},
                   "externs": {}
@@ -1204,7 +1208,7 @@
             ]
           }
         ],
-        "sha256": "a9747216d03c94deecff8a5c0c9a78af6f9df706f0a8ddaac76fbcb5025e3d2d"
+        "sha256": "a8023d9158643de5345208759350fbed726f5a3dabb8e2d3f72ffe7491e8ad54"
       }
     },
     {
@@ -1476,7 +1480,7 @@
                     "account.balance": 0,
                     "amount": 1,
                     "transactionId": "",
-                    "reservation": 0
+                    "reservation": 2437
                   },
                   "mapEntries": {},
                   "externs": {}
@@ -1486,7 +1490,7 @@
                     "account.balance": 1,
                     "amount": 2,
                     "transactionId": "",
-                    "reservation": 1
+                    "reservation": 1054
                   },
                   "mapEntries": {},
                   "externs": {}
@@ -1549,7 +1553,7 @@
             ]
           }
         ],
-        "sha256": "7880870e08b017780454633df997877266cfddb463b59365c7ef051b169d2571"
+        "sha256": "5a8c51395e948f59dd4335fa769d9f014afb397d288536570164fe51dfb2e69f"
       }
     },
     {
@@ -1757,6 +1761,7 @@
                 "pattern": "unwanted",
                 "witness": {
                   "scalars": {
+                    "account.balance": 0,
                     "amount": 0,
                     "transactionId": "",
                     "reservation": 0
@@ -1766,6 +1771,7 @@
                 },
                 "secondaryWitness": {
                   "scalars": {
+                    "account.balance": 1,
                     "amount": 0,
                     "transactionId": "",
                     "reservation": 1
@@ -1790,18 +1796,20 @@
                 "pattern": "complex",
                 "witness": {
                   "scalars": {
+                    "account.balance": 0,
                     "amount": 1,
                     "transactionId": "",
-                    "reservation": 0
+                    "reservation": 21238
                   },
                   "mapEntries": {},
                   "externs": {}
                 },
                 "secondaryWitness": {
                   "scalars": {
+                    "account.balance": 1,
                     "amount": 2,
                     "transactionId": "",
-                    "reservation": 1
+                    "reservation": 8365
                   },
                   "mapEntries": {},
                   "externs": {}
@@ -1838,7 +1846,7 @@
             ]
           }
         ],
-        "sha256": "5f8aeb2a36aa485ad1b989b44304a220e4658b2196dcdbde5f7a882c698fb516"
+        "sha256": "8549ea37bb8a390beb3f4a4d8a892dde3708f9816dd2993dd4b5540b7ec49b58"
       }
     },
     {
@@ -2046,6 +2054,7 @@
                 "pattern": "unwanted",
                 "witness": {
                   "scalars": {
+                    "account.balance": 0,
                     "amount": 0,
                     "transactionId": "",
                     "reservation": 0
@@ -2055,6 +2064,7 @@
                 },
                 "secondaryWitness": {
                   "scalars": {
+                    "account.balance": 1,
                     "amount": 0,
                     "transactionId": "",
                     "reservation": 1
@@ -2079,18 +2089,20 @@
                 "pattern": "complex",
                 "witness": {
                   "scalars": {
+                    "account.balance": 0,
                     "amount": 1,
                     "transactionId": "",
-                    "reservation": 0
+                    "reservation": 21238
                   },
                   "mapEntries": {},
                   "externs": {}
                 },
                 "secondaryWitness": {
                   "scalars": {
+                    "account.balance": 1,
                     "amount": 2,
                     "transactionId": "",
-                    "reservation": 1
+                    "reservation": 8365
                   },
                   "mapEntries": {},
                   "externs": {}
@@ -2127,7 +2139,7 @@
             ]
           }
         ],
-        "sha256": "03f646d7c5c8821477618b4cef724e16c3c8c8fdb445415a8421caf9ab907e75"
+        "sha256": "b266e98d5b1a88ed73fa78879f59022f341e1eefa66260d07735a2041b93dd45"
       }
     },
     {
@@ -2399,7 +2411,7 @@
                     "account.balance": 0,
                     "amount": 1,
                     "transactionId": "",
-                    "reservation": 0
+                    "reservation": 2437
                   },
                   "mapEntries": {},
                   "externs": {}
@@ -2409,7 +2421,7 @@
                     "account.balance": 1,
                     "amount": 2,
                     "transactionId": "",
-                    "reservation": 1
+                    "reservation": 1054
                   },
                   "mapEntries": {},
                   "externs": {}
@@ -2472,7 +2484,7 @@
             ]
           }
         ],
-        "sha256": "77df535bde0b54e2ef0f971113617684561aa43b3ddfcb92ee03ad04a785da43"
+        "sha256": "d65e62b126874ea14b017231e1c8dd591592c5a89e724dbecb53ca41f3e2ab39"
       }
     },
     {
@@ -2494,9 +2506,31 @@
         "solver": "z3",
         "passed": true,
         "bmcSteps": 4,
-        "canonicalSha256": "85f7ea593e4d35c64e2df493c239420a687cd74bc1631d400bf76146890d7ec9"
+        "canonicalSha256": "c062c8ec00c48e3ecd2c91d31b9354c45798b975c6736d1a01478290cc00baee"
       },
-      "axioms": [],
+      "axioms": [
+        {
+          "id": "AX-BALANCE-NONNEGATIVE",
+          "kind": "invariant",
+          "expr": {
+            "kind": "compare",
+            "op": ">=",
+            "left": {
+              "kind": "member",
+              "object": {
+                "kind": "var",
+                "name": "account"
+              },
+              "field": "balance"
+            },
+            "right": {
+              "kind": "number",
+              "value": "0",
+              "scale": 0
+            }
+          }
+        }
+      ],
       "externs": [],
       "where": [],
       "rules": [
@@ -2528,9 +2562,9 @@
           "post": []
         },
         {
-          "id": "OK",
+          "id": "INSUFFICIENT_BALANCE",
           "firstHitOrder": 1,
-          "pattern": "complex",
+          "pattern": "unwanted",
           "command": "ReserveTransferOut",
           "guard": {
             "kind": "compare",
@@ -2540,9 +2574,59 @@
               "name": "amount"
             },
             "right": {
-              "kind": "number",
-              "value": "0",
-              "scale": 0
+              "kind": "member",
+              "object": {
+                "kind": "var",
+                "name": "account"
+              },
+              "field": "balance"
+            }
+          },
+          "actions": [
+            {
+              "kind": "reject",
+              "modality": "SHALL",
+              "code": "INSUFFICIENT_BALANCE"
+            }
+          ],
+          "post": []
+        },
+        {
+          "id": "OK",
+          "firstHitOrder": 2,
+          "pattern": "complex",
+          "command": "ReserveTransferOut",
+          "guard": {
+            "kind": "binary",
+            "op": "and",
+            "left": {
+              "kind": "compare",
+              "op": "<=",
+              "left": {
+                "kind": "var",
+                "name": "amount"
+              },
+              "right": {
+                "kind": "member",
+                "object": {
+                  "kind": "var",
+                  "name": "account"
+                },
+                "field": "balance"
+              }
+            },
+            "right": {
+              "kind": "compare",
+              "op": ">",
+              "left": {
+                "kind": "var",
+                "name": "amount"
+              },
+              "right": {
+                "kind": "number",
+                "value": "0",
+                "scale": 0
+              }
             }
           },
           "actions": [
@@ -2672,8 +2756,8 @@
         "schemaVersion": "co-arising.test-ir/v2",
         "meta": {
           "sourceFile": "reserve.ears",
-          "sourceSha256": "0dd144413313623831a157f241db15dcd5e5181e861feff157bc7e3b5b0659dd",
-          "canonicalSha256": "85f7ea593e4d35c64e2df493c239420a687cd74bc1631d400bf76146890d7ec9",
+          "sourceSha256": "0c99888b6f95ee350de41d15f7cf4b29697ea9e94268c503671ca3649d92382c",
+          "canonicalSha256": "c062c8ec00c48e3ecd2c91d31b9354c45798b975c6736d1a01478290cc00baee",
           "kind": "slice",
           "layer": "domain",
           "target": "Account.ReserveTransferOut",
@@ -2692,10 +2776,12 @@
             "title": "Account.ReserveTransferOut — ReserveTransferOut First-Hit executable oracle",
             "ruleIds": [
               "BAD_AMOUNT",
+              "INSUFFICIENT_BALANCE",
               "OK"
             ],
             "tags": [
               "@spec:BAD_AMOUNT",
+              "@spec:INSUFFICIENT_BALANCE",
               "@spec:OK",
               "@z3-witness"
             ],
@@ -2736,9 +2822,9 @@
                 "post": []
               },
               {
-                "ruleId": "OK",
+                "ruleId": "INSUFFICIENT_BALANCE",
                 "firstHitOrder": 1,
-                "pattern": "complex",
+                "pattern": "unwanted",
                 "witness": {
                   "scalars": {
                     "account.balance": 0,
@@ -2755,6 +2841,41 @@
                     "amount": 2,
                     "transactionId": "",
                     "reservation": 1
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "boundaryWitnesses": [],
+                "outcome": "reject INSUFFICIENT_BALANCE",
+                "actions": [
+                  {
+                    "kind": "reject",
+                    "modality": "SHALL",
+                    "code": "INSUFFICIENT_BALANCE"
+                  }
+                ],
+                "post": []
+              },
+              {
+                "ruleId": "OK",
+                "firstHitOrder": 2,
+                "pattern": "complex",
+                "witness": {
+                  "scalars": {
+                    "account.balance": 1,
+                    "amount": 1,
+                    "transactionId": "",
+                    "reservation": 2437
+                  },
+                  "mapEntries": {},
+                  "externs": {}
+                },
+                "secondaryWitness": {
+                  "scalars": {
+                    "account.balance": 2,
+                    "amount": 2,
+                    "transactionId": "",
+                    "reservation": 1054
                   },
                   "mapEntries": {},
                   "externs": {}
@@ -2817,7 +2938,7 @@
             ]
           }
         ],
-        "sha256": "8363fc0bf0ec08a393f779c00153b913c19e379efb369148f060222587940038"
+        "sha256": "a605ddb530645eb7e6ff5cfb083e54e6e5cf73dd8a19c3448e7dc298cf3bc3d0"
       }
     }
   ],
@@ -3077,7 +3198,6 @@
       "unconsumedNestedEventFields": [],
       "deadStateFields": [],
       "writeOnlyStateFields": [
-        "Account.balance",
         "Account.transferOut",
         "Account.transferIn"
       ],

@@ -2023,11 +2023,18 @@ describe('Ring 5 G1/G10 CI governance closure & PR evidence pack probes', () => 
       });
       generateScalaCqrsPlayServiceV2(canonical, { outDir: tmpDir, packageName: 'example.todov2' });
       const convDir = path.join(tmpDir, 'generated-scaffold/scala/example/todov2/infrastructure/persistence/converters');
-      for (const f of fs.readdirSync(convDir).filter(n => n.endsWith('.scala'))) {
+      const convFiles = fs.readdirSync(convDir).filter(n => n.endsWith('.scala'));
+      let routedImporters = 0;
+      for (const f of convFiles) {
         const src = fs.readFileSync(path.join(convDir, f), 'utf8');
         assert.doesNotMatch(src, /import\s+example\.todov2\.domain\.values\._/u, `${f} must not import nonexistent domain.values._`);
-        assert.match(src, /import\s+example\.todov2\.application\.process\.protocol\.TodoOperationMessages\._/u, `${f} must import real routed package`);
+        if (/import\s+example\.todov2\.application\.process\.protocol\.TodoOperationMessages\._/u.test(src)) routedImporters += 1;
       }
+      // Imports follow actual references (2026-12-12): files using routed
+      // value objects import the real package; the facade imports nothing unused.
+      assert.ok(routedImporters > 0, 'at least one converter file must import real routed package');
+      const facade = fs.readFileSync(path.join(convDir, 'DomainConverters.scala'), 'utf8');
+      assert.doesNotMatch(facade, /^import /mu, 'DomainConverters facade must not carry unused imports');
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
