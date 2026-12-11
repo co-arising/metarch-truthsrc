@@ -64,3 +64,22 @@ describe('H-05 dispatch fail-closed', () => {
     assert.match(src(), /missing dispatch payload field/);
   });
 });
+
+describe('H-06 Noop stages must not fake success', () => {
+  const src = () => read('lib/v2/targets/scala-play/orchestration.mjs');
+  test('NoopStages methods fail instead of Future.successful continue', () => {
+    assert.ok(!src().includes('Future.successful(${built.firstContinueCtor})'));
+    assert.match(src(), /stages not wired/);
+  });
+  test('no production default parameter falls back to NoopStages', () => {
+    assert.ok(!/= \$\{execName\}\.NoopStages/.test(src()));
+    assert.ok(!/= \$\{flow\}MonarchExecution\.NoopStages/.test(src()));
+  });
+});
+
+describe('H-06 saga CompositionHost must not fake completion', () => {
+  test('shadow host does not reply completed=true with all steps succeeded', () => {
+    const src = read('lib/v2/targets/scala-play/orchestration.mjs');
+    assert.ok(!src.includes('val outcomes = OrderedSteps.map(s => StepOutcome(s, succeeded = true))'));
+  });
+});
