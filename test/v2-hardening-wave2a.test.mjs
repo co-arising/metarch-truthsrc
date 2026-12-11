@@ -90,3 +90,78 @@ describe('H-02 rules fail-closed (no common Decision dependency)', () => {
     assert.match(src, /emitGuard/);
   });
 });
+
+import { renderProtocolLayerFiles } from '../lib/v2/targets/scala-play/families/protocol-layer.mjs';
+import { renderAggregateLayerFiles } from '../lib/v2/targets/scala-play/families/aggregate-layer.mjs';
+
+const protocolInput = () => ({
+  schemaVersion: 'truthsrc.protocol-layer-input/v1',
+  packages: [{ context: 'core', package: 'example.core' }],
+  aggregates: [{
+    context: 'core', name: 'SalaryPlan',
+    source: { document: 'demo/core', pointer: '/aggregates/SalaryPlan' },
+    commands: [{
+      name: 'DeletePlan',
+      source: { document: 'demo/core', pointer: '/aggregates/SalaryPlan/commands/DeletePlan' },
+      parameters: [{ name: 'today', valueType: { form: 'primitive', name: 'integer' } }],
+    }],
+    hosts: [], externalProducers: [],
+  }],
+});
+
+const aggregateInput = () => ({
+  schemaVersion: 'truthsrc.aggregate-layer-input/v1',
+  packages: [{ context: 'core', package: 'example.core' }],
+  aggregates: [{
+    context: 'core', name: 'SalaryPlan',
+    source: { document: 'demo/core', pointer: '/aggregates/SalaryPlan' },
+    commands: [{
+      name: 'DeletePlan',
+      source: { document: 'demo/core', pointer: '/aggregates/SalaryPlan/commands/DeletePlan' },
+    }],
+    externalProducers: [],
+  }],
+});
+
+describe('H-03 success reply carries real events (no common envelope dependency)', () => {
+  test('generated Behaviors replies Accepted(events.toVector), empty only when truly empty', () => {
+    const behaviors = renderAggregateLayerFiles(aggregateInput())
+      .find(f => f.path.endsWith('SalaryPlanBehaviors.scala')).content;
+    assert.match(behaviors, /Accepted\(events\.toVector\)/);
+    // Accepted(Vector.empty) may appear only under an events.isEmpty guard
+    // (truthful succeed-empty), never as the unconditional success reply.
+    const behaviorLines = behaviors.split('\n');
+    behaviorLines.forEach((line, i) => {
+      if (line.includes('Accepted(Vector.empty)')) {
+        assert.match(behaviorLines[i - 1] ?? '', /events\.isEmpty/,
+          `unconditional empty success reply: ${line}`);
+      }
+    });
+    assert.match(behaviors, /checkEventPostconditions\(events\)/);
+  });
+
+  test('CommandHelpers template no longer hardcodes Accepted(Vector.empty)', () => {
+    const helpers = renderProtocolLayerFiles(protocolInput())
+      .find(f => f.path.endsWith('SalaryPlanCommandHelpers.scala')).content;
+    assert.ok(!helpers.includes('Accepted(Vector.empty)'),
+      `helper still lies about events:\n${helpers}`);
+    const template = read('lib/v2/targets/scala-play/families/protocol-layer.mjs');
+    assert.ok(!template.includes('Accepted(Vector.empty)'),
+      'protocol-layer template still contains hardcoded Accepted(Vector.empty)');
+  });
+
+  test('scan gate: no unconditional Accepted(Vector.empty) in reply templates', () => {
+    for (const rel of [
+      'lib/v2/targets/scala-play/families/protocol-layer.mjs',
+      'lib/v2/targets/scala-play/families/aggregate-layer.mjs',
+    ]) {
+      const lines = read(rel).split('\n');
+      lines.forEach((line, i) => {
+        if (line.includes('Accepted(Vector.empty)') && !line.trim().startsWith('//')) {
+          assert.match(lines[i - 1] ?? '', /events\.isEmpty/,
+            `${rel}: unconditional empty reply: ${line.trim()}`);
+        }
+      });
+    }
+  });
+});
