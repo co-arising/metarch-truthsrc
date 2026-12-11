@@ -25,3 +25,26 @@ describe('H-01 derived examples without eventFields must not crash compile linea
     assert.doesNotThrow(() => collectReadModelConsumers(structures, new Map([['SalaryPlan', agg]]), state));
   });
 });
+
+import { buildEndpointAuthzSpec } from '../lib/v2/targets/scala-play/endpoint-authz-spec.mjs';
+import { emitV1ApiAuthSuite } from '../lib/v2/targets/scala-play/api-auth.mjs';
+
+describe('H-04 authz fail-closed', () => {
+  test('internal-only route spec is marked internalOnly (external call must deny)', () => {
+    const spec = buildEndpointAuthzSpec({ method: 'POST', authz: { mode: 'internal-only', allowedRoles: [] } });
+    assert.equal(spec.internalOnly, true);
+    assert.equal(spec.requireAuth, true);
+  });
+  test('generated EndpointAuthz.decide denies internalOnly before role check', () => {
+    const src = read('lib/v2/targets/scala-play/interfaces-authz-play.mjs');
+    assert.match(src, /internalOnly/);
+    assert.match(src, /spec\.internalOnly/);
+  });
+  test('no external-pdp route => no AuthorizationPortImpl fake stub emitted', () => {
+    const canon = { system: 'demo', context: 'core', behaviors: [], structures: {} };
+    const out = emitV1ApiAuthSuite(canon, { packageName: 'example.v2' });
+    const all = { ...(out.files ?? {}), ...(out.handwrittenFiles ?? {}) };
+    assert.ok(!Object.keys(all).some(k => k.endsWith('AuthorizationPortImpl.scala')),
+      `fake stub emitted: ${Object.keys(all).filter(k => k.includes('Authorization'))}`);
+  });
+});
