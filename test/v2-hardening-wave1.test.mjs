@@ -28,6 +28,7 @@ describe('H-01 derived examples without eventFields must not crash compile linea
 
 import { buildEndpointAuthzSpec } from '../lib/v2/targets/scala-play/endpoint-authz-spec.mjs';
 import { emitV1ApiAuthSuite } from '../lib/v2/targets/scala-play/api-auth.mjs';
+import { emitV1BlockD } from '../lib/v2/targets/scala-play/block-d-bootstrap.mjs';
 
 describe('H-04 authz fail-closed', () => {
   test('internal-only route spec is marked internalOnly (external call must deny)', () => {
@@ -46,6 +47,33 @@ describe('H-04 authz fail-closed', () => {
     const all = { ...(out.files ?? {}), ...(out.handwrittenFiles ?? {}) };
     assert.ok(!Object.keys(all).some(k => k.endsWith('AuthorizationPortImpl.scala')),
       `fake stub emitted: ${Object.keys(all).filter(k => k.includes('Authorization'))}`);
+  });
+  // H-04 residual / H-27 prerequisite (Wave 2 merge): the Guice binding must follow
+  // the same conditional emission as the stub, or GeneratedBindingsModule imports
+  // and binds a class that was never emitted (starter stage/boot breaks).
+  test('no external-pdp route => GeneratedBindingsModule has no AuthorizationPort binding or import', () => {
+    const canon = { system: 'demo', context: 'core', behaviors: [], structures: { aggregates: [], externContracts: [] } };
+    const out = emitV1BlockD(canon, { packageName: 'example.v2' });
+    const key = Object.keys(out.files).find(k => k.endsWith('GeneratedBindingsModule.scala'));
+    assert.ok(key, 'GeneratedBindingsModule.scala not emitted');
+    assert.ok(!out.files[key].includes('AuthorizationPort'),
+      `unconditional AuthorizationPort binding/import without external-pdp:\n${out.files[key]}`);
+    assert.ok(!Object.keys(out.handwrittenFiles).some(k => k.endsWith('AuthorizationPortImpl.scala')));
+  });
+  test('external-pdp state route => binding and AuthorizationPortImpl both emitted', () => {
+    const canon = {
+      system: 'demo', context: 'core', behaviors: [],
+      structures: {
+        externContracts: [],
+        stateApi: { authz: { mode: 'external-pdp', allowedRoles: ['admin'] } },
+        aggregates: [{ name: 'Order', idField: 'id', commands: [] }],
+      },
+    };
+    const out = emitV1BlockD(canon, { packageName: 'example.v2' });
+    const key = Object.keys(out.files).find(k => k.endsWith('GeneratedBindingsModule.scala'));
+    assert.match(out.files[key], /bind\(classOf\[AuthorizationPort\]\)\.to\(classOf\[AuthorizationPortImpl\]\)/u);
+    assert.ok(Object.keys(out.handwrittenFiles).some(k => k.endsWith('AuthorizationPortImpl.scala')),
+      'external-pdp declared but AuthorizationPortImpl stub not emitted (binding would dangle)');
   });
 });
 
