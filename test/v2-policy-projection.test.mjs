@@ -235,7 +235,7 @@ test('v2 scala-cqrs-play-service:2 wires reactive Event => Command policies thro
 
     const mechanicsSrc = readFileSync(join(policyDir, 'PolicyOnStartFulfillmentMechanics.scala'), 'utf8');
     assert.match(mechanicsSrc, /FulfillmentAggregate\.EntityKey/u);
-    assert.match(mechanicsSrc, /case Accepted\(_\) => Right\(\(\)\)/u);
+    assert.match(mechanicsSrc, /case Accepted\(_, _\) => Right\(\(\)\)/u);
     assert.match(mechanicsSrc, /case Refused\(err\) => Left\(err\)/u);
 
     const testability = checkBehavioralTestability(dir);
