@@ -292,3 +292,14 @@ describe('H-12 tag count declaration + value-object invariant scan', () => {
     assert.deepEqual(warnings.map(w => w.name), ['BareRecord']);
   });
 });
+
+describe('H-10 merge integration: starter cloze dispatches command fields only', () => {
+  // Whole-payload oracle equality (H-10) vs starter forwarding req.payload
+  // whole (actor/reqId/qty) made starter check-v2 QI-02 red after the merge.
+  test('init-v2 starter templates do not dispatch the whole request payload', () => {
+    const src = read('lib/v2/init-v2.mjs');
+    assert.ok(!src.includes('effects.dispatch("QuotaBucket.Reserve", req.payload)'),
+      'starter must dispatch only the Reserve command fields (qty), not req.payload whole');
+    assert.match(src, /QuotaBucket\.Reserve.*qty/u);
+  });
+});
