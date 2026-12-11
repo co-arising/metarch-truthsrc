@@ -130,3 +130,30 @@ rules:
     assert.match(src, /EARS_PIN_UNDECLARED/);
   });
 });
+
+import { renderProtoSchemaFiles } from '../lib/v2/targets/scala-play/families/proto-schema.mjs';
+import { checkProtoWireCompatibility } from '../lib/v2/proto-compat.mjs';
+
+describe('H-16 proto field number freeze', () => {
+  const input = reserved => ({ schemaVersion: 'truthsrc.proto-schema-input/v1', files: [{
+    path: 'app/protobuf/demo.proto', kind: 'proto', packageName: 'demo.proto',
+    imports: ['scalapb/scalapb.proto'], deps: [], sources: [{ document: 'demo', pointer: '/aggregates/Demo' }],
+    messages: [{ name: 'DemoPO', reserved, fields: [{ modifier: '', type: 'string', name: 'id', number: 1 }] }],
+  }] });
+  test('reserved numbers are rendered into proto', () => {
+    const [f] = renderProtoSchemaFiles(input([2, 3]));
+    assert.match(f.content, /reserved 2, 3;/);
+  });
+  test('field reusing a reserved number is rejected', () => {
+    const bad = input([1]);
+    assert.throws(() => renderProtoSchemaFiles(bad), /reserved/);
+  });
+  test('inserting a field that renumbers existing fields is caught by wire compat gate', () => {
+    const prev = { 'demo.proto': 'syntax = "proto3";\nmessage DemoPO {\n  string id = 1;\n  string name = 2;\n}\n' };
+    const next = { 'demo.proto': 'syntax = "proto3";\nmessage DemoPO {\n  string id = 1;\n  string inserted = 2;\n  string name = 3;\n}\n' };
+    const res = checkProtoWireCompatibility(prev, next);
+    const errs = res.errors ?? res.violations ?? res;
+    assert.ok(JSON.stringify(errs).length > 2 && JSON.stringify(res).match(/name|renumber|number/i),
+      `expected renumber violation, got ${JSON.stringify(res)}`);
+  });
+});
