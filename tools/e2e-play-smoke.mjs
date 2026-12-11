@@ -255,7 +255,7 @@ async function main() {
     assert.match(controller, /\.withRequest\s*\{/u, 'PlayController POST route must use AuthedWriteBuilder.withRequest');
     assert.match(endpointDsl, /EndpointAuthz\.decide\(/u, 'Endpoint DSL must apply the shared fail-closed EndpointAuthz.decide gate');
     assert.doesNotMatch(controller, /X-User-Id|\.roles\b/u, 'PlayController must not re-implement authn/authz: the Endpoint DSL owns the gate');
-    assert.ok(fs.existsSync(path.join(projDir, 'handwritten', 'scala', 'example', 'smoke', 'infrastructure', 'api', 'AuthorizationPortImpl.scala')), 'AuthorizationPortImpl.scala must exist under handwritten/scala/');
+    assert.ok(!fs.existsSync(path.join(projDir, 'handwritten', 'scala', 'example', 'smoke', 'infrastructure', 'api', 'AuthorizationPortImpl.scala')), 'H-04: no external-pdp route declared, AuthorizationPortImpl fake stub must not be emitted');
     assert.equal(fs.existsSync(path.join(projDir, 'app')), false, 'No orphan app/ directory should be emitted');
     let businessRoutes = assertSingleAdapterWiring(scalaDir, scalaFiles, routes);
     // Verify generated Proto3 schemas parse cleanly with non-empty messages
