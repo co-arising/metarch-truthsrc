@@ -23,7 +23,6 @@ const ROOT_MANAGED_FILES = new Set([
   'conf/service.conf',
   'conf/serialization.conf',
   'conf/application.conf',
-  'conf/dev.conf',
   'conf/persistence.conf',
   'build.sbt',
   'project/build.properties',
@@ -395,6 +394,12 @@ function writeSubdomainBlockDHandwritten(sub, blockD, hwBindingsRel, ctx) {
   const { root, overwriteCloze, writtenMap, syncedHandwrittenMethods, io } = ctx;
   const methodSpecs = blockD.handwrittenMethodSpecs;
   for (const [hwPath, content] of Object.entries(blockD.handwrittenFiles)) {
+    // H-08: dev.conf is root-managed local config (base BootstrapModule),
+    // captured here and emitted once by emitRootCompositionFiles.
+    if (hwPath === 'handwritten/local/dev.conf') {
+      if (!ctx.capturedRootFiles.has(hwPath)) ctx.capturedRootFiles.set(hwPath, content);
+      continue;
+    }
     const hwRec = io.writeArtifact(root, hwPath, content, { overwrite: overwriteCloze });
     if (hwRec.skippedExisting && methodSpecs?.[hwPath]) {
       const syncRes = syncMissingScalaMethods(hwRec.absPath, methodSpecs[hwPath]);
@@ -468,10 +473,12 @@ function emitRootCompositionFiles({ root, sha, basePackage, bcLabel, mergedCanon
       .replace(/play\.modules\.enabled\s*\+=\s*"[^"]+\.modules\.BootstrapModule"/gu, `play.modules.enabled += "${basePackage}.modules.BootstrapModule"`);
     emitRoot('conf/application.conf', appConf);
   }
-  if (capturedRootFiles.has('conf/dev.conf')) {
-    const devConf = capturedRootFiles.get('conf/dev.conf')
+  if (capturedRootFiles.has('handwritten/local/dev.conf')) {
+    const devConf = capturedRootFiles.get('handwritten/local/dev.conf')
       .replace(/play\.modules\.enabled\s*\+=\s*"[^"]+\.modules\.BootstrapModule"/gu, `play.modules.enabled += "${basePackage}.modules.BootstrapModule"`);
-    emitRoot('conf/dev.conf', devConf);
+    // Local-only config: written once, never overwritten, never in prod conf.
+    writtenMap.set('handwritten/local/dev.conf',
+      io.writeArtifact(root, 'handwritten/local/dev.conf', devConf, { overwrite: false }));
   }
 
   if (buildSbtMode === 'shim') {

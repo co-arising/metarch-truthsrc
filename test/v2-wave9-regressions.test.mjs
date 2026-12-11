@@ -235,11 +235,15 @@ describe('Wave-9 Batch 1 (P0): Play production boot, projection, authz & readsid
       const buildSbt = fs.readFileSync(path.join(tmpDir, 'generated-scaffold', 'build.sbt'), 'utf8');
       assert.match(buildSbt, /akka-projection-jdbc/u);
 
-      // A01 & F1: ReadSide projection uses JdbcProjection.atLeastOnceAsync, keeps ScalikeJdbcProjectionSession in infrastructure/bootstrap, handles sourceEvents
+      // A01 & F1 (H-09): ReadSide projection uses JdbcProjection.exactlyOnce with a sync
+      // JdbcHandler; the session/TxSession live in application.projection (gold placement),
+      // never infrastructure, handles sourceEvents
       const readsideSuite = emitV1ReadsideSuite(canonical, { packageName: 'example.wave9' });
       const projFile = getFileFromSuite(readsideSuite, 'OrderSummaryReadsideProjection.scala');
-      assert.match(projFile, /JdbcProjection\.atLeastOnceAsync\(/u);
-      assert.doesNotMatch(projFile, /ScalikeJdbcProjectionSession/u, 'application layer projection must not import infrastructure ScalikeJdbcProjectionSession');
+      assert.match(projFile, /JdbcProjection\.exactlyOnce\(/u);
+      assert.doesNotMatch(projFile, /atLeastOnce/u, 'projection must not regress to atLeastOnce (H-09)');
+      assert.match(projFile, /application\.projection\.ScalikeJdbcProjectionSession/u);
+      assert.doesNotMatch(projFile, /infrastructure\.persistence\.ScalikeJdbcProjectionSession/u);
 
       const handlerFile = getFileFromSuite(readsideSuite, 'OrderSummaryReadsideProjectionHandler.scala');
       assert.match(handlerFile, /OrderCreated/u);
@@ -1548,7 +1552,7 @@ describe('ReadSide repository & Saga orchestration hardening', () => {
     // Roadshow fix: read-model keys use the sharding entity key (persistenceId sans
     // "TypeKey|" prefix) so views are keyed identically to the aggregate's entityId.
     assert.match(handler, /val entityKey = envelope\.persistenceId\.split\("\\\\\|", 2\)\.lastOption\.getOrElse\(envelope\.persistenceId\)/u);
-    assert.match(handler, /repository\.findById\(entityKey\)\.flatMap/u);
+    assert.match(handler, /repository\.findByIdTx\(session, entityKey\)/u); // H-09 sync Tx fold
     assert.match(handler, /order = entityKey/u);
     assert.match(repo, /corrupt ReadSide column meta/u);
     assert.match(repo, /val offset: Long =/u);

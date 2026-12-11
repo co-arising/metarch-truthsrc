@@ -246,7 +246,7 @@ test('TCK-2 & TCK-3: scala-cqrs-play-service-v2 wires Dispatch-to-Sharding and D
     assert.doesNotMatch(offsetSchema, /VARCHAR\(4\)/);
 
     // TCK-5B: ScalikeJdbcProjectionSession must reset readOnly=false before setAutoCommit(false)
-    const jdbcSession = readGen('scala/com/example/orderbilling/infrastructure/persistence/ScalikeJdbcProjectionSession.scala');
+    const jdbcSession = readGen('scala/com/example/orderbilling/application/projection/ScalikeJdbcProjectionSession.scala');
     assert.match(jdbcSession, /c\.setReadOnly\(false\)/, 'ScalikeJdbcProjectionSession must clear pooled readOnly flag before writing offsets');
 
     // TCK-5C: ReadSide RepositoryImpl must use DB.autoCommit (never DB.readOnly) to avoid poisoning DBCP2 pooled connections on PostgreSQL

@@ -11,7 +11,8 @@
 //      GetState wiring (route -> Play action gated by the Endpoint DSL -> framework-free core -> <Agg>Protocol.GetState).
 //   3. Unless `--gen-only` is passed:
 //      - Run `sbt -batch stage` inside `generated-scaffold/`.
-//      - Boot the staged Play binary on a free ephemeral port using `-Dconfig.resource=dev.conf`.
+//      - Boot the staged Play binary on a free ephemeral port using the local-only
+//        `-Dconfig.file=<proj>/handwritten/local/dev.conf` (H-08: dev.conf is not in prod conf).
 //      - Poll `GET /health` until HTTP 200.
 //      - Fire black-box HTTP assertions:
 //        * `GET /health` -> 200 JSON liveness report of the single Play adapter.
@@ -330,7 +331,7 @@ async function main() {
     child = spawn(
       stageExe,
       [
-        '-Dconfig.resource=dev.conf',
+        `-Dconfig.file=${path.join(projDir, 'handwritten', 'local', 'dev.conf')}`,
         `-Dhttp.port=${httpPort}`,
         '-Dhttp.address=127.0.0.1',
         `-Dakka.remote.artery.canonical.port=${arteryPort}`,
