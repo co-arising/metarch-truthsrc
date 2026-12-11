@@ -127,8 +127,9 @@ export function auditCounterexamples(root) {
       violations.push({ rule: "counterexample/txcontext-unpacked", message: "saga-definition.mjs unpacks TxContext via context.payload.* instead of passing the context whole into the participant command" });
     }
     for (const [needle, label] of [
-      ["SagaStep.builder", "typed SagaDefinition generation"],
-      ["PhasePort[", "strict PhasePort adapter generation"],
+      ["StrictSaga.builder", "strict DSL SagaDefinition generation (scheme C)"],
+      ["StrictPhase.ask", "strict phase declaration generation"],
+      ["CoordinatorEntityKey", "strict coordinator entity wiring"],
       ["SubscribedEvents", "reconciliation subscription derived from reconcileOn metadata"],
       ["TxContext[", "generic transaction context in generated wiring"],
     ]) {

@@ -302,33 +302,42 @@ describe('saga completion: generation', () => {
   }
   const find = (files, suffix) => Object.entries(files).find(([k]) => k.endsWith(suffix))?.[1];
 
-  test('SagaDefinition generated from declaration; shadow SagaModule not emitted for participant saga', () => {
+  test('strict DSL declaration generated; legacy double-write and shadow module gone', () => {
     const files = generated();
     const def = find(files, 'MoneyTransferSagaDefinition.scala');
     assert.ok(def, Object.keys(files).join('\n'));
-    assert.match(def, /SagaStep\.builder\[iMadzError, MoneyTransferSagaContext\]\("transferOut"\)/);
-    assert.match(def, /withErrorRules/);
-    assert.match(def, /MoneyTransferParticipantPorts\.errorRules/);
-    assert.match(find(files, 'MoneyTransferParticipantPorts.scala'), /BAD_AMOUNT/);
-    assert.match(def, /ResiliencePolicy\(maxRetries = 5/);
-    assert.match(def, /RetryIfOngoing/);
-    assert.match(def, /preCheck/);
-    assert.match(def, /TransferCompleted/);
+    // One strict DSL declaration (scheme C), command construction once.
+    assert.match(def, /StrictSaga\.builder\[MoneyTransferArgs, AccountRepository\]/);
+    assert.match(def, /StrictSagaStep\.builder\[MoneyTransferArgs, AccountRepository\]\(\s*"transferOut", participantId = "transferOut", resource = _\.fromAccount\)/);
+    assert.equal((def.match(/ReserveTransferOut\(context = TxContext\[TransferOut\]/g) ?? []).length, 1,
+      'command construction exactly once');
+    assert.match(def, /\.preCheck\(args => Either\.cond\(args\.amount > 0/);
+    assert.match(def, /CoordinatorEntityKey/);
+    assert.match(def, /strict-saga\|moneyTransfer\|/);
     assert.match(def, /TxContext\[TransferOut\]/);
+    // Legacy view deleted: no definition/register/errorRules/mapReply,
+    // no ParticipantPorts boilerplate, no shadow module.
+    assert.doesNotMatch(def, /SagaStep\.builder\[iMadzError/);
+    assert.doesNotMatch(def, /def register|SagaRegistry|withErrorRules|ResiliencePolicy|SagaBusinessEvent/);
+    assert.equal(find(files, 'MoneyTransferParticipantPorts.scala'), undefined,
+      'ParticipantPorts anonymous PhasePort boilerplate must not be emitted');
     assert.equal(find(files, 'MoneyTransferSagaModule.scala'), undefined,
       'string-fold shadow module must not be emitted for a participant saga');
+    // onResult moved to the completion surface, not silently dropped.
+    const face = find(files, 'MoneyTransferInvocationFace.scala');
+    assert.match(face, /final case class TransferCompleted\(args: MoneyTransferArgs\)/);
+    assert.match(face, /result: Option\[TransferCompleted\]/);
   });
 
-  test('strict PhasePort adapter generated with phase-aware query, no terminal zone', () => {
+  test('strict phase declaration: receipt helper + tx-zone query slots, no terminal zone', () => {
     const files = generated();
-    const ports = find(files, 'MoneyTransferParticipantPorts.scala');
-    assert.ok(ports, Object.keys(files).join('\n'));
-    assert.match(ports, /PhasePort\[MoneyTransferArgs, MoneyTransferReceipts\.TransferOutPrepareReceipt\]/);
-    assert.match(ports, /DeclaredReadOnly/);
-    assert.match(ports, /NotExecuted/);
-    assert.match(ports, /ConfirmedReceipt/);
-    assert.match(ports, /QueryTransferOutTx\(transactionId, replyTo\)/);
-    assert.match(ports, /TransferOutPrepareReceiptHelper\.fromEvents/); // expected-event receipt conversion
+    const def = find(files, 'MoneyTransferSagaDefinition.scala');
+    assert.match(def, /StrictPhase\.ask\[MoneyTransferArgs, AccountRepository, AccountProtocol\.Command, AccountProtocol\.Reply, AccountEntity\.Event, TransferOut, MoneyTransferReceipts\.TransferOutPrepareReceipt\]/);
+    assert.match(def, /receipt = MoneyTransferReceipts\.TransferOutPrepareReceiptHelper/);
+    assert.match(def, /QueryTransferOutTx\(txId, replyTo\)/);
+    assert.match(def, /zoneName = "transferOut"/);
+    assert.match(def, /TransferOutPrepareReceiptHelper\.fromEvents\(request\.args\.fromAccount\)\(events\)/);
+    assert.doesNotMatch(def, /GetState/, 'query must not pull whole aggregate state');
   });
 
   test('reconciliation handler subscription set derived from reconcileOn declaration', () => {
@@ -420,9 +429,9 @@ describe('saga completion: TxContext only at protocol boundary (Barry 2026-12-11
     assert.doesNotMatch(entity, /TxContext/, 'domain entity must not depend on saga TxContext');
   });
 
-  test('SagaDefinition and ports pass context whole; no context.payload unpacking', () => {
+  test('SagaDefinition passes context whole; no context.payload unpacking', () => {
     const files = generated();
-    for (const suffix of ['MoneyTransferSagaDefinition.scala', 'MoneyTransferParticipantPorts.scala']) {
+    for (const suffix of ['MoneyTransferSagaDefinition.scala']) {
       const src = find(files, suffix);
       assert.ok(src, suffix);
       assert.doesNotMatch(src, /context\.payload\./, `${suffix} unpacks TxContext into flat command fields`);
@@ -506,12 +515,14 @@ describe('saga completion: exactlyOnce reconciliation runtime + bootstrap assemb
     assert.match(impl, /def byTransaction/);
   });
 
-  test('saga bootstrap registers definition and starts reconciliation projection daemon', () => {
+  test('saga bootstrap sharding-inits strict coordinator and starts reconciliation projection daemon', () => {
     const files = generated();
     const boot = find(files, 'MoneyTransferSagaBootstrap.scala');
     assert.ok(boot, Object.keys(files).join('\n'));
-    assert.match(boot, /MoneyTransferSagaDefinition\.register/);
-    assert.match(boot, /MoneyTransferSagaDefinition\.strictDefinition\(accountRepository\)/);
+    assert.match(boot, /sharding\.init\(Entity\(MoneyTransferSagaDefinition\.CoordinatorEntityKey\)/);
+    assert.match(boot, /StrictSagaCoordinator\(MoneyTransferSagaDefinition\.persistenceId\(entityContext\.entityId\), definition, authorizer\)/);
+    assert.match(boot, /authorizer: MoneyTransferReconcileAuthorizer/);
+    assert.doesNotMatch(boot, /\.register\b|strictDefinition/);
     assert.match(boot, /ShardedDaemonProcess/);
     assert.match(boot, /MoneyTransferReconciliationProjection\.createProjection/);
     assert.match(boot, /AccountAggregate\.tags/);
@@ -526,15 +537,17 @@ describe('saga completion: exactlyOnce reconciliation runtime + bootstrap assemb
     assert.match(mod, /bind\(classOf\[MoneyTransferReconciliationRepository\]\)\.to\(classOf\[MoneyTransferReconciliationRepositoryImpl\]\)/);
     assert.match(mod, /bind\(classOf\[MoneyTransferReconciliationView\]\)\.to\(classOf\[MoneyTransferReconciliationRepositoryImpl\]\)/);
     assert.match(mod, /StrictSagaDefinition\[MoneyTransferArgs\]/);
+    assert.match(mod, /bind\(classOf\[MoneyTransferInvocationFace\.Client\]\)\.to\(classOf\[MoneyTransferSagaClient\]\)/);
+    assert.match(mod, /MoneyTransferSagaDefinition\.definition\(accountRepository\)/);
   });
 
-  test('explicit binding: saga still registers, derived runtime not emitted', () => {
+  test('explicit binding: saga still assembled, derived runtime not emitted', () => {
     const files = generated(m => {
       m.reconciliation = '    reconciliation:\n      binding: explicit\n      handler: example.transfer.handwritten.MoneyTransferReconciliationHandler\n';
     });
     const boot = find(files, 'MoneyTransferSagaBootstrap.scala');
     assert.ok(boot, 'explicit-binding saga must still be assembled');
-    assert.match(boot, /MoneyTransferSagaDefinition\.register/);
+    assert.match(boot, /sharding\.init\(Entity\(MoneyTransferSagaDefinition\.CoordinatorEntityKey\)/);
     assert.equal(find(files, 'MoneyTransferReconciliationProjection.scala'), undefined,
       'explicit binding owns its handler; derived exactlyOnce runtime must not be emitted');
     assert.equal(find(files, 'MoneyTransferReconciliationRepositoryImpl.scala'), undefined);
@@ -651,7 +664,7 @@ describe('sql dialect: bindings config, default postgresql (Barry 2026-12-11 21:
   });
 });
 
-describe('saga completion: ports query dedup; receipt paradigm (Barry 2026-12-11 late)', () => {
+describe('saga completion: strict DSL query slot; receipt paradigm (Barry 2026-12-11 late)', () => {
   function generated() {
     return withProject(() => {}, res => {
       assert.equal(res.passed, true, JSON.stringify(res.diagnostics, null, 1));
@@ -664,21 +677,19 @@ describe('saga completion: ports query dedup; receipt paradigm (Barry 2026-12-11
   const find = (files, suffix) => Object.entries(files).find(([k]) => k.endsWith(suffix))?.[1];
   const count = (src, re) => (src.match(re) ?? []).length;
 
-  test('query: one shared verification function per participant, dedicated tx-zone command, no GetState', () => {
+  test('query: tx-zone slot per phase, dedicated command, polarity in library, no GetState', () => {
     const files = generated();
-    const ports = find(files, 'MoneyTransferParticipantPorts.scala');
-    assert.ok(ports, Object.keys(files).join('\n'));
-    // One shared query body per participant role, six ports delegate.
-    assert.equal(count(ports, /private def query\w+Tx\[/g), 2, ports);
-    assert.equal(count(ports, /def query\(request:/g), 6, ports);
-    assert.doesNotMatch(ports, /GetState/, 'query must not pull whole aggregate state');
-    assert.doesNotMatch(ports, /\.State\]/, 'query must not ask for State');
-    assert.match(ports, /AccountProtocol\.QueryTransferOutTx\(transactionId, replyTo\)/);
-    assert.match(ports, /AccountProtocol\.QueryTransferInTx\(transactionId, replyTo\)/);
-    // Polarity semantics retained.
-    assert.match(ports, /Phase\.Prepare/);
-    assert.match(ports, /safeToRetry = true/);
-    assert.match(ports, /No terminal zone/);
+    const def = find(files, 'MoneyTransferSagaDefinition.scala');
+    assert.ok(def, Object.keys(files).join('\n'));
+    // Six phase declarations, each with its zone query slot; polarity
+    // itself lives in saga-core StrictTxZone, not in generated copies.
+    assert.equal(count(def, /zoneQuery =/g), 6, def);
+    assert.doesNotMatch(def, /GetState/, 'query must not pull whole aggregate state');
+    assert.match(def, /AccountProtocol\.QueryTransferOutTx\(txId, replyTo\)/);
+    assert.match(def, /AccountProtocol\.QueryTransferInTx\(txId, replyTo\)/);
+    assert.match(def, /zoneName = "transferOut"/);
+    assert.match(def, /zoneName = "transferIn"/);
+    assert.equal(find(files, 'MoneyTransferParticipantPorts.scala'), undefined);
     // Dedicated protocol commands + read-only handler.
     const protocol = find(files, 'AccountProtocol.scala');
     assert.match(protocol, /final case class QueryTransferOutTx\(transactionId: String, replyTo: ActorRef\[Option\[TransferOut\]\]\) extends Command/);
@@ -697,7 +708,7 @@ describe('saga completion: ports query dedup; receipt paradigm (Barry 2026-12-11
     // helper), not hidden in mapReply; the confirmation path must not
     // drag the execute path down to a transactionId string.
     const files = generated();
-    const ports = find(files, 'MoneyTransferParticipantPorts.scala');
+    const ports = find(files, 'MoneyTransferSagaDefinition.scala');
     const receipts = find(files, 'MoneyTransferReceipts.scala');
     assert.ok(receipts, Object.keys(files).join('\n'));
     // Typed per-role/phase receipt types, fields from reconciliation
@@ -713,8 +724,9 @@ describe('saga completion: ports query dedup; receipt paradigm (Barry 2026-12-11
     assert.match(receipts, /aggregateId: String/);
     // Paradigm functions: fromEvents picks the declared event by type;
     // fromConfirmation builds the same type from zone/confirmation info.
-    assert.equal(count(receipts, /def fromEvents\(aggregateId: String\): Vector\[AccountEntity\.Event\] => Option\[/g), 6, receipts);
-    assert.equal(count(receipts, /def fromConfirmation\(/g), 6, receipts);
+    assert.equal(count(receipts, /override def fromEvents\(aggregateId: String\): Vector\[AccountEntity\.Event\] => Option\[/g), 6, receipts);
+    assert.equal(count(receipts, /override def fromConfirmation\(/g), 6, receipts);
+    assert.equal(count(receipts, /extends ReceiptHelper\[AccountEntity\.Event, /g), 6, receipts);
     assert.match(receipts, /case e: AccountEntity\.TransferOutReserved => e/);
     assert.doesNotMatch(receipts + ports, /getClass\.getSimpleName/, 'no stringly event-name validation');
     assert.doesNotMatch(ports, /subsetOf/, 'no subset string validation');
@@ -723,11 +735,11 @@ describe('saga completion: ports query dedup; receipt paradigm (Barry 2026-12-11
     assert.match(receipts, /CodecPin\("money_transfer-transfer-in-cancel-receipt", 1\)/);
     assert.doesNotMatch(ports + receipts, /PayloadCodec\[String\]/);
     assert.doesNotMatch(ports, /ConfirmedReceipt\(request\.identity, transactionId\)/);
-    // Ports wire typed receipts; AlreadyApplied and query go through
-    // fromConfirmation, execute through fromEvents.
-    assert.match(ports, /PhasePort\[MoneyTransferArgs, MoneyTransferReceipts\.TransferOutPrepareReceipt\]/);
-    assert.match(ports, /TransferOutPrepareReceiptHelper\.fromEvents\(args\.fromAccount\)\(events\)/);
-    assert.match(ports, /TransferOutPrepareReceiptHelper\.fromConfirmation\(transactionId, args\.fromAccount, None\)/);
+    // DSL declaration wires typed receipts; AlreadyApplied and query go
+    // through fromConfirmation, execute through fromEvents.
+    assert.match(ports, /receipt = MoneyTransferReceipts\.TransferOutPrepareReceiptHelper/);
+    assert.match(ports, /TransferOutPrepareReceiptHelper\.fromEvents\(request\.args\.fromAccount\)\(events\)/);
+    assert.match(ports, /TransferOutPrepareReceiptHelper\.fromConfirmation\(\s*request\.identity\.transaction\.transactionId, request\.args\.fromAccount, None\)/);
     assert.match(ports, /fromConfirmation/);
   });
 
@@ -748,5 +760,53 @@ describe('saga completion: ports query dedup; receipt paradigm (Barry 2026-12-11
     }, res => res);
     assert.equal(bad.passed, false);
     assert.ok(codes(bad).includes('V2_SAGA_RECEIPT_FIELD_UNKNOWN'), codes(bad).join(','));
+  });
+});
+
+describe('saga completion: strict wiring + entry face (scheme C, Barry 2026-12-11 23:49)', () => {
+  function generated() {
+    return withProject(() => {}, res => {
+      assert.equal(res.passed, true, JSON.stringify(res.diagnostics, null, 1));
+      const orch = emitV1OrchestrationSuite(res.canonical, { packageName: 'example.transfer' });
+      return { files: orch.files, handwrittenFiles: orch.handwrittenFiles };
+    });
+  }
+  const find = (files, suffix) => Object.entries(files).find(([k]) => k.endsWith(suffix))?.[1];
+
+  test('InvocationFace retyped: start outcome + status polling + identity, no Future[String]', () => {
+    const { files } = generated();
+    const face = find(files, 'MoneyTransferInvocationFace.scala');
+    assert.ok(face, Object.keys(files).join('\n'));
+    assert.match(face, /final case class StartRequest\(transactionId: String, args: MoneyTransferArgs\)/);
+    assert.match(face, /sealed trait StartOutcome/);
+    assert.match(face, /final case class Accepted\(identity: TransactionIdentity\)/);
+    assert.match(face, /final case class Denied\(reason: String\)/);
+    assert.match(face, /case object Conflicting/);
+    assert.match(face, /def start\(req: StartRequest\): Future\[StartOutcome\]/);
+    assert.match(face, /def status\(transactionId: String\): Future\[SagaStatus\]/);
+    assert.match(face, /def reconcile\(identity: TransactionIdentity, authorization: String,/);
+    assert.doesNotMatch(face, /Future\[String\]/);
+  });
+
+  test('SagaClient asks coordinator Start/GetStatus/Reconcile; onResult on completion surface', () => {
+    const { files } = generated();
+    const client = find(files, 'MoneyTransferSagaClient.scala');
+    assert.ok(client, Object.keys(files).join('\n'));
+    assert.match(client, /extends MoneyTransferInvocationFace\.Client/);
+    assert.match(client, /StrictSagaCoordinator\.Start\(req\.transactionId, definition\.argsCodec\.encode\(req\.args\), replyTo\)/);
+    assert.match(client, /StrictSagaCoordinator\.GetStatus\(replyTo\)/);
+    assert.match(client, /StrictSagaCoordinator\.Reconcile\(identity, authorization, maxInteractions, replyTo\)/);
+    assert.match(client, /CoordinatorEntityKey/);
+    assert.match(client, /StrictStatus\.Succeeded/);
+    assert.match(client, /TransferCompleted/);
+  });
+
+  test('ReconcileAuthorizer handwritten cloze defaults to deny (fail-closed)', () => {
+    const { handwrittenFiles } = generated();
+    const auth = find(handwrittenFiles, 'MoneyTransferReconcileAuthorizer.scala');
+    assert.ok(auth, Object.keys(handwrittenFiles).join('\n'));
+    assert.match(auth, /extends ReconcileAuthorizer/);
+    assert.match(auth, /Left\("reconcile not authorized/);
+    assert.match(auth, /@cloze:start\(reconcile-authorizer\)/);
   });
 });
