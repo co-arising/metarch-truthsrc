@@ -23,6 +23,10 @@
 //   exist in block-d bootstrap (effect without executor = silent drop).
 // - Coverage-manifest sync entry (--sync-coverage-manifest) must exist so
 //   endpoints/files can be registered (H-27 owns the sync itself).
+// - Participant saga assembly (H-22): orchestration must route complete
+//   participant declarations to the real SagaDefinition/PhasePort/
+//   reconciliation emission, never the string-fold shadow module; the
+//   reconciliation subscription set must stay derived from metadata.
 // Ratchet (only down): silent numeric defaults getOrElse(BigDecimal(0)) /
 // getOrElse(0...) in read-side decode; column-null semantics belong to
 // H-14, baseline recorded here, raising it needs a hardening-plan entry.
@@ -85,6 +89,23 @@ export function auditCounterexamples(root) {
   const genCli = path.join(root, "generators/scala-cqrs-play-service-v2/generate.mjs");
   if (fs.existsSync(genCli) && !fs.readFileSync(genCli, "utf8").includes("sync-coverage-manifest")) {
     violations.push({ rule: "counterexample/manifest-sync-missing", message: "generate.mjs lost --sync-coverage-manifest; endpoints/files cannot be registered (H-27)" });
+  }
+  const orch = path.join(root, "lib/v2/targets/scala-play/orchestration.mjs");
+  const sagaDef = path.join(root, "lib/v2/targets/scala-play/saga-definition.mjs");
+  if (fs.existsSync(orch) && fs.existsSync(sagaDef)) {
+    const orchText = fs.readFileSync(orch, "utf8");
+    const sagaText = fs.readFileSync(sagaDef, "utf8");
+    if (!orchText.includes("emitParticipantSaga")) {
+      violations.push({ rule: "counterexample/saga-shadow-module", message: "orchestration.mjs no longer routes participant sagas to emitParticipantSaga; participant sagas would fall back to the string-fold shadow module (H-22)" });
+    }
+    for (const [needle, label] of [
+      ["SagaStep.builder", "typed SagaDefinition generation"],
+      ["PhasePort[", "strict PhasePort adapter generation"],
+      ["SubscribedEvents", "reconciliation subscription derived from reconcileOn metadata"],
+      ["TxContext[", "generic transaction context in generated wiring"],
+    ]) {
+      if (!sagaText.includes(needle)) violations.push({ rule: "counterexample/saga-shadow-module", message: `saga-definition.mjs missing ${label} (${needle})` });
+    }
   }
   if (silentNumericDefaults > BASELINES.silentNumericDefaults) {
     violations.push({ rule: "counterexample/silent-numeric-default", message: `silent numeric defaults ${silentNumericDefaults} > baseline ${BASELINES.silentNumericDefaults} (ratchet, only down; H-14)` });
