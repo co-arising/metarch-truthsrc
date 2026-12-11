@@ -128,7 +128,7 @@ export function auditCounterexamples(root) {
     }
     for (const [needle, label] of [
       ["StrictSaga.builder", "strict DSL SagaDefinition generation (scheme C)"],
-      ["StrictPhase.ask", "strict phase declaration generation"],
+      ["StrictPhase.${ph.builder}(", "strict phase declaration generation (phase-fixed entries)"],
       ["CoordinatorEntityKey", "strict coordinator entity wiring"],
       ["SubscribedEvents", "reconciliation subscription derived from reconcileOn metadata"],
       ["TxContext[", "generic transaction context in generated wiring"],

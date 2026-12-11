@@ -332,11 +332,13 @@ describe('saga completion: generation', () => {
   test('strict phase declaration: receipt helper + tx-zone query slots, no terminal zone', () => {
     const files = generated();
     const def = find(files, 'MoneyTransferSagaDefinition.scala');
-    assert.match(def, /StrictPhase\.ask\[MoneyTransferArgs, AccountRepository, AccountProtocol\.Command, AccountProtocol\.Reply, AccountEntity\.Event, TransferOut, MoneyTransferReceipts\.TransferOutPrepareReceipt\]/);
+    assert.match(def, /\.prepare\(StrictPhase\.prepare\(/);
+    assert.doesNotMatch(def, /phase = Phase\./, 'phase stated once, by the builder slot');
+    assert.doesNotMatch(def, /StrictPhase\.ask/, 'no seven-type-parameter ask in generated code');
     assert.match(def, /receipt = MoneyTransferReceipts\.TransferOutPrepareReceiptHelper/);
     assert.match(def, /QueryTransferOutTx\(txId, replyTo\)/);
     assert.match(def, /zoneName = "transferOut"/);
-    assert.match(def, /TransferOutPrepareReceiptHelper\.fromEvents\(request\.args\.fromAccount\)\(events\)/);
+    assert.match(def, /receiptHelper\.fromEvents\(aggregateId\(request\.args\)\)\(events\)/);
     assert.doesNotMatch(def, /GetState/, 'query must not pull whole aggregate state');
   });
 
@@ -808,8 +810,8 @@ describe('saga completion: strict DSL query slot; receipt paradigm (Barry 2026-1
     // DSL declaration wires typed receipts; AlreadyApplied and query go
     // through fromConfirmation, execute through fromEvents.
     assert.match(ports, /receipt = MoneyTransferReceipts\.TransferOutPrepareReceiptHelper/);
-    assert.match(ports, /TransferOutPrepareReceiptHelper\.fromEvents\(request\.args\.fromAccount\)\(events\)/);
-    assert.match(ports, /TransferOutPrepareReceiptHelper\.fromConfirmation\(\s*request\.identity\.transaction\.transactionId, request\.args\.fromAccount, None\)/);
+    assert.match(ports, /receiptHelper\.fromEvents\(aggregateId\(request\.args\)\)\(events\)/);
+    assert.match(ports, /receiptHelper\.fromConfirmation\(\s*request\.identity\.transaction\.transactionId, aggregateId\(request\.args\), None\)/);
     assert.match(ports, /fromConfirmation/);
   });
 
@@ -878,5 +880,57 @@ describe('saga completion: strict wiring + entry face (scheme C, Barry 2026-12-1
     assert.match(auth, /extends ReconcileAuthorizer/);
     assert.match(auth, /Left\("reconcile not authorized/);
     assert.match(auth, /@cloze:start\(reconcile-authorizer\)/);
+  });
+});
+
+describe('saga completion: strict DSL declaration slimming (Barry 2026-12-12)', () => {
+  function generated() {
+    return withProject(() => {}, res => {
+      assert.equal(res.passed, true, JSON.stringify(res.diagnostics, null, 1));
+      return emitV1OrchestrationSuite(res.canonical, { packageName: 'example.transfer' }).files;
+    });
+  }
+  const find = (files, suffix) => Object.entries(files).find(([k]) => k.endsWith(suffix))?.[1];
+  const count = (src, re) => (src.match(re) ?? []).length;
+
+  test('declaration is wiring only: phase once, no type-parameter list, named functions beside it', () => {
+    const def = find(generated(), 'MoneyTransferSagaDefinition.scala');
+    assert.ok(def);
+    // Phase stated once (builder slot + same-named entry), never repeated.
+    assert.doesNotMatch(def, /phase = Phase\./);
+    assert.doesNotMatch(def, /StrictPhase\.ask/);
+    assert.equal(count(def, /StrictPhase\.prepare\(/g), 2, def);
+    assert.equal(count(def, /StrictPhase\.commit\(/g), 2, def);
+    assert.equal(count(def, /StrictPhase\.compensate\(/g), 2, def);
+    // Declaration segment (definition method) shrinks hard: was 172 lines
+    // with 24-line inline phases; wiring-only must land well under 100.
+    const lines = def.split('\n');
+    const start = lines.findIndex(l => l.includes('def definition('));
+    const end = lines.findIndex(l => l.includes('.build(accountRepository)'));
+    assert.ok(start >= 0 && end > start, def);
+    const declLines = end - start + 1;
+    assert.ok(declLines < 100, `declaration segment ${declLines} lines, expected < 100 (was 172)`);
+    // Named functions beside the declaration: per-role ref/zoneQuery shared
+    // across the three phases, per-phase command constructors, one generic
+    // mapReply helper for the aggregate (not six inline copies).
+    for (const fn of ['transferOutRef', 'transferInRef', 'transferOutZoneQuery', 'transferInZoneQuery',
+      'reserveTransferOut', 'commitTransferOut', 'releaseTransferOut',
+      'recordIncomingTransfer', 'commitTransferIn', 'cancelIncomingTransfer']) {
+      assert.match(def, new RegExp(`private def ${fn}\\(`), fn);
+    }
+    assert.match(def, /private def mapAccountReply\[R, Zone\]\(/);
+    assert.equal(count(def, /mapAccountReply\(/g), 6, 'six wiring calls; definition is the generic helper above');
+    assert.equal(count(def, /case AccountProtocol\.Accepted/g), 2,
+      'reply matching lives once in the generic helper, not per phase');
+    assert.equal(count(def, /ref = transferOutRef/g), 3, 'role ref shared by three phases');
+    assert.equal(count(def, /zoneQuery = transferOutZoneQuery/g), 3, 'role zoneQuery shared by three phases');
+    // Semantics unchanged, now in the helper: AlreadyApplied ->
+    // fromConfirmation, missing expected event -> Unknown, Refused -> Rejected.
+    assert.match(def, /case AccountProtocol\.Accepted\(_, Disposition\.AlreadyApplied\)/);
+    assert.match(def, /case None => Unknown\(request\.identity,/);
+    assert.match(def, /case AccountProtocol\.Refused\(error\) =>\s*\n\s*Rejected\(request\.identity,/);
+    // Timeout binding value in both places: zone query ask + phase timeout.
+    assert.equal(count(def, /timeout = 5\.seconds/g), 6, def);
+    assert.equal(count(def, /Timeout\(5\.seconds\)/g), 2, 'one per role zoneQuery');
   });
 });
