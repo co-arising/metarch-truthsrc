@@ -48,3 +48,19 @@ describe('H-04 authz fail-closed', () => {
       `fake stub emitted: ${Object.keys(all).filter(k => k.includes('Authorization'))}`);
   });
 });
+
+describe('H-05 dispatch fail-closed', () => {
+  const src = () => read('lib/v2/targets/scala-play/interfaces-authz-play.mjs');
+  test('unknown dispatch target throws instead of case _ => ()', () => {
+    assert.ok(!src().includes("'    case _ => ()'"), 'silent unknown-target swallow still in template');
+    assert.match(src(), /unknown dispatch target/);
+  });
+  test('payload converters do not silently default unparseable values', () => {
+    assert.ok(!src().includes('Try(BigDecimal(s.trim)).getOrElse(BigDecimal(0))'));
+    assert.ok(!src().includes('Try(s.trim.toLong).getOrElse(0L)'));
+    assert.match(src(), /invalid dispatch payload/);
+  });
+  test('required dispatch payload field missing throws at arg site', () => {
+    assert.match(src(), /missing dispatch payload field/);
+  });
+});
