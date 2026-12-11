@@ -323,12 +323,12 @@ describe('saga completion: generation', () => {
     const files = generated();
     const ports = find(files, 'MoneyTransferParticipantPorts.scala');
     assert.ok(ports, Object.keys(files).join('\n'));
-    assert.match(ports, /PhasePort\[MoneyTransferArgs, String\]/);
+    assert.match(ports, /PhasePort\[MoneyTransferArgs, MoneyTransferReceipts\.TransferOutPrepareReceipt\]/);
     assert.match(ports, /DeclaredReadOnly/);
     assert.match(ports, /NotExecuted/);
     assert.match(ports, /ConfirmedReceipt/);
     assert.match(ports, /QueryTransferOutTx\(transactionId, replyTo\)/);
-    assert.match(ports, /TransferOutReserved/); // expected-event receipt validation
+    assert.match(ports, /TransferOutPrepareReceiptHelper\.fromEvents/); // expected-event receipt conversion
   });
 
   test('reconciliation handler subscription set derived from reconcileOn declaration', () => {
@@ -651,7 +651,7 @@ describe('sql dialect: bindings config, default postgresql (Barry 2026-12-11 21:
   });
 });
 
-describe('saga completion: ports query dedup; receipt pending Barry decision (2026-12-11 late)', () => {
+describe('saga completion: ports query dedup; receipt paradigm (Barry 2026-12-11 late)', () => {
   function generated() {
     return withProject(() => {}, res => {
       assert.equal(res.passed, true, JSON.stringify(res.diagnostics, null, 1));
@@ -669,7 +669,7 @@ describe('saga completion: ports query dedup; receipt pending Barry decision (20
     const ports = find(files, 'MoneyTransferParticipantPorts.scala');
     assert.ok(ports, Object.keys(files).join('\n'));
     // One shared query body per participant role, six ports delegate.
-    assert.equal(count(ports, /private def query\w+Tx\(/g), 2, ports);
+    assert.equal(count(ports, /private def query\w+Tx\[/g), 2, ports);
     assert.equal(count(ports, /def query\(request:/g), 6, ports);
     assert.doesNotMatch(ports, /GetState/, 'query must not pull whole aggregate state');
     assert.doesNotMatch(ports, /\.State\]/, 'query must not ask for State');
@@ -681,24 +681,72 @@ describe('saga completion: ports query dedup; receipt pending Barry decision (20
     assert.match(ports, /No terminal zone/);
     // Dedicated protocol commands + read-only handler.
     const protocol = find(files, 'AccountProtocol.scala');
-    assert.match(protocol, /final case class QueryTransferOutTx\(transactionId: String, replyTo: ActorRef\[Boolean\]\) extends Command/);
-    assert.match(protocol, /final case class QueryTransferInTx\(transactionId: String, replyTo: ActorRef\[Boolean\]\) extends Command/);
+    assert.match(protocol, /final case class QueryTransferOutTx\(transactionId: String, replyTo: ActorRef\[Option\[TransferOut\]\]\) extends Command/);
+    assert.match(protocol, /final case class QueryTransferInTx\(transactionId: String, replyTo: ActorRef\[Option\[RecordIncoming\]\]\) extends Command/);
     const behaviors = find(files, 'AccountBehaviors.scala');
     assert.ok(behaviors, Object.keys(files).join('\n'));
-    assert.match(behaviors, /case QueryTransferOutTx\(transactionId, replyTo\) =>\s*\n\s*Effect\.reply\(replyTo\)\(state\.transferOut\.contains\(transactionId\)\)/);
-    assert.match(behaviors, /case QueryTransferInTx\(transactionId, replyTo\) =>\s*\n\s*Effect\.reply\(replyTo\)\(state\.transferIn\.contains\(transactionId\)\)/);
+    assert.match(behaviors, /case QueryTransferOutTx\(transactionId, replyTo\) =>\s*\n\s*Effect\.reply\(replyTo\)\(state\.transferOut\.get\(transactionId\)\)/);
+    assert.match(behaviors, /case QueryTransferInTx\(transactionId, replyTo\) =>\s*\n\s*Effect\.reply\(replyTo\)\(state\.transferIn\.get\(transactionId\)\)/);
   });
 
-  test('receipt: String form retained pending Barry decision (event-as-receipt)', () => {
-    // Barry 2026-12-11 late: receipt direction changed — the event a
-    // command causes should be the receipt; Unit form NOT landed.
-    // Until he decides full event vs event reference, the String
-    // receipt stays as-is. This probe pins that pending state.
+  test('receipt paradigm: per-phase typed receipts, ReceiptHelpers fromEvents/fromConfirmation, per-phase pins', () => {
+    // Barry 2026-12-11 late: receipt is persisted evidence with two
+    // sources — the events a command caused (execute, full info) or
+    // after-the-fact confirmation (AlreadyApplied/query, may carry
+    // less). events => receipt is an explicit paradigm (like command
+    // helper), not hidden in mapReply; the confirmation path must not
+    // drag the execute path down to a transactionId string.
     const files = generated();
     const ports = find(files, 'MoneyTransferParticipantPorts.scala');
-    assert.match(ports, /PhasePort\[MoneyTransferArgs, String\]/);
-    assert.match(ports, /PayloadCodec\[String\]/);
-    assert.match(ports, /CodecPin\("money_transfer-receipt", 1\)/);
-    assert.match(ports, /ConfirmedReceipt\(request\.identity, transactionId\)/);
+    const receipts = find(files, 'MoneyTransferReceipts.scala');
+    assert.ok(receipts, Object.keys(files).join('\n'));
+    // Typed per-role/phase receipt types, fields from reconciliation
+    // business columns + transactionId + aggregateId, Option-wrapped
+    // so confirmation can honestly carry less.
+    for (const t of ['TransferOutPrepareReceipt', 'TransferOutConfirmReceipt', 'TransferOutCancelReceipt',
+      'TransferInPrepareReceipt', 'TransferInConfirmReceipt', 'TransferInCancelReceipt']) {
+      assert.match(receipts, new RegExp(`final case class ${t}\\(`), t);
+      assert.match(receipts, new RegExp(`object ${t}Helper`), t);
+    }
+    assert.match(receipts, /amount: Option\[Long\]/);
+    assert.match(receipts, /orderRef: Option\[String\]/);
+    assert.match(receipts, /aggregateId: String/);
+    // Paradigm functions: fromEvents picks the declared event by type;
+    // fromConfirmation builds the same type from zone/confirmation info.
+    assert.equal(count(receipts, /def fromEvents\(aggregateId: String\): Vector\[AccountEntity\.Event\] => Option\[/g), 6, receipts);
+    assert.equal(count(receipts, /def fromConfirmation\(/g), 6, receipts);
+    assert.match(receipts, /case e: AccountEntity\.TransferOutReserved => e/);
+    assert.doesNotMatch(receipts + ports, /getClass\.getSimpleName/, 'no stringly event-name validation');
+    assert.doesNotMatch(ports, /subsetOf/, 'no subset string validation');
+    // Per-phase pins, no shared String codec.
+    assert.match(receipts, /CodecPin\("money_transfer-transfer-out-prepare-receipt", 1\)/);
+    assert.match(receipts, /CodecPin\("money_transfer-transfer-in-cancel-receipt", 1\)/);
+    assert.doesNotMatch(ports + receipts, /PayloadCodec\[String\]/);
+    assert.doesNotMatch(ports, /ConfirmedReceipt\(request\.identity, transactionId\)/);
+    // Ports wire typed receipts; AlreadyApplied and query go through
+    // fromConfirmation, execute through fromEvents.
+    assert.match(ports, /PhasePort\[MoneyTransferArgs, MoneyTransferReceipts\.TransferOutPrepareReceipt\]/);
+    assert.match(ports, /TransferOutPrepareReceiptHelper\.fromEvents\(args\.fromAccount\)\(events\)/);
+    assert.match(ports, /TransferOutPrepareReceiptHelper\.fromConfirmation\(transactionId, args\.fromAccount, None\)/);
+    assert.match(ports, /fromConfirmation/);
+  });
+
+  test('receipt fields declaration narrows the receipt; unknown field fails compile', () => {
+    const narrowed = withProject(model => {
+      model.prepareExpects = '[TransferOutReserved], receipt: { fields: [amount] }';
+    }, res => {
+      assert.equal(res.passed, true, JSON.stringify(res.diagnostics, null, 1));
+      return emitV1OrchestrationSuite(res.canonical, { packageName: 'example.transfer' }).files;
+    });
+    const receipts = find(narrowed, 'MoneyTransferReceipts.scala');
+    const prepare = receipts.slice(receipts.indexOf('TransferOutPrepareReceipt('),
+      receipts.indexOf('TransferOutConfirmReceipt('));
+    assert.match(prepare, /amount: Option\[Long\]/);
+    assert.doesNotMatch(prepare, /orderRef/, 'declared receipt fields narrow exposure');
+    const bad = withProject(model => {
+      model.prepareExpects = '[TransferOutReserved], receipt: { fields: [nope] }';
+    }, res => res);
+    assert.equal(bad.passed, false);
+    assert.ok(codes(bad).includes('V2_SAGA_RECEIPT_FIELD_UNKNOWN'), codes(bad).join(','));
   });
 });
