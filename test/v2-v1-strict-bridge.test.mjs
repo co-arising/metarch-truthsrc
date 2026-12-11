@@ -973,7 +973,7 @@ test('scala-cqrs-play-service-v2 (Full Blocks A+B+C+D): generates bank-wealth-de
       const pipeSer = readFileSync(join(pipeOut, 'generated-scaffold/conf/serialization.conf'), 'utf8');
       assert.match(pipeSer, /daily-reconcile-host/);
       const pipeSagaBoot = readFileSync(join(pipeOut, 'generated-scaffold/scala/example/bankwealth/infrastructure/bootstrap/SagaCoordinatorBootstrap.scala'), 'utf8');
-      assert.match(pipeSagaBoot, /initDailyReconcileProcess\(sharding\)/);
+      assert.match(pipeSagaBoot, /initDailyReconcileProcess\(sharding, dailyReconcileStages\)/);
       const ucPort = readFileSync(join(pipeOut, 'generated-scaffold/scala/example/bankwealth/application/services/CashFundPurchasePort.scala'), 'utf8');
       assert.match(ucPort, /#\/useCases\/UC-CASH-PURCHASE/);
       const ucCtrl = readFileSync(join(pipeOut, 'generated-scaffold/scala/controllers/CashFundPurchasePlayController.scala'), 'utf8');

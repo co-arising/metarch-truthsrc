@@ -87,7 +87,8 @@ describe('generated Scala 5-layer static quality suite & regen parity (#14, #15,
         assert.equal(existsSync(join(proj, rel)), true, `missing emitted gate file: ${rel}`);
       }
 
-      // Managed root CI workflow uses <system>-<context> and is overwritten deterministically on regen
+      // Managed root CI workflow uses <system>-<context>; H-07 deny-zone: regen must
+      // never overwrite an existing .github/ file (hand-maintained CI wins).
       const ciPath = join(proj, '.github/workflows/ci.yml');
       assert.match(readFileSync(ciPath, 'utf8'), /^name: svc-core-static-quality-ci$/mu);
       writeFileSync(ciPath, 'tampered: true\n', 'utf8');
@@ -98,7 +99,7 @@ describe('generated Scala 5-layer static quality suite & regen parity (#14, #15,
         '--target', 'scala-cqrs-play-service-v2',
         '--package', 'example.quality',
       ], { stdio: 'pipe' });
-      assert.match(readFileSync(ciPath, 'utf8'), /^name: svc-core-static-quality-ci$/mu);
+      assert.equal(readFileSync(ciPath, 'utf8'), 'tampered: true\n');
 
       // Default service-core fallback when canonical omits system/context
       const fallbackDir = join(tmp, 'fallback-svc');

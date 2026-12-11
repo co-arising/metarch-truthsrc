@@ -49,6 +49,7 @@ test('endpoint-authz-spec: covers public, anonymous, global/tenant, GET/POST, CS
     requireTenant: false,
     allowedRoles: [],
     requireCsrf: false,
+    internalOnly: false,
   });
   assert.equal(buildAuthCoreEndpointCall(pubGet), 'api.anonymous.read');
 
@@ -67,6 +68,7 @@ test('endpoint-authz-spec: covers public, anonymous, global/tenant, GET/POST, CS
     requireTenant: false,
     allowedRoles: [],
     requireCsrf: false,
+    internalOnly: false,
   });
   assert.equal(buildAuthCoreEndpointCall(anonRoute), 'api.anonymous.write[JsObject]');
 
@@ -77,6 +79,7 @@ test('endpoint-authz-spec: covers public, anonymous, global/tenant, GET/POST, CS
     requireTenant: false,
     allowedRoles: [],
     requireCsrf: false,
+    internalOnly: false,
   });
   assert.equal(buildAuthCoreEndpointCall(globalGetNoRoles), 'api.global.read()');
 
@@ -94,6 +97,7 @@ test('endpoint-authz-spec: covers public, anonymous, global/tenant, GET/POST, CS
     requireTenant: true,
     allowedRoles: [],
     requireCsrf: true,
+    internalOnly: false,
   });
   assert.equal(buildAuthCoreEndpointCall(tenantPostNoRoles), 'api.tenant.write[JsObject]()');
 
@@ -116,6 +120,7 @@ test('endpoint-authz-spec: covers public, anonymous, global/tenant, GET/POST, CS
     requireTenant: false,
     allowedRoles: [],
     requireCsrf: true,
+    internalOnly: false,
   });
 });
 
