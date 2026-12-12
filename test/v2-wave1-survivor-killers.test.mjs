@@ -173,10 +173,15 @@ describe('api-auth external-pdp emission', () => {
   });
 
   test('non-external-pdp routes emit no AuthorizationPortImpl', () => {
-    for (const mode of ['auth-core', 'public', 'internal-only']) {
-      assert.deepEqual(handwrittenKeys(mode), [
-        'handwritten/scala/example/v2/infrastructure/api/ServerSnapshotProviderImpl.scala',
-      ], mode);
+    // internal-only has no HTTP surface at all (conditional emission, H-28
+    // first slice), so even the snapshot cloze is not emitted.
+    const expected = {
+      'auth-core': ['handwritten/scala/example/v2/infrastructure/api/ServerSnapshotProviderImpl.scala'],
+      public: ['handwritten/scala/example/v2/infrastructure/api/ServerSnapshotProviderImpl.scala'],
+      'internal-only': [],
+    };
+    for (const [mode, keys] of Object.entries(expected)) {
+      assert.deepEqual(handwrittenKeys(mode), keys, mode);
     }
   });
 });
