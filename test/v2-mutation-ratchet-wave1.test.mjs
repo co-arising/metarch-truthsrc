@@ -20,7 +20,6 @@ import {
 } from '../lib/v2/codegen/onion-routes.mjs';
 import {
   alphaExprKey,
-  buildVerificationScripts,
   createSmtContext,
   extractIndexedAccess,
   extractScalarLiteralBounds,
@@ -28,6 +27,7 @@ import {
   nestedSelect,
   substituteBoundVar,
 } from '../lib/ears/smt-encoder.mjs';
+import { buildVerificationScripts } from '../lib/ears/smt-verification.mjs';
 import { parseEars } from '../lib/ears/parser.mjs';
 import { normalizeEars } from '../lib/ears/normalize.mjs';
 import { synthesizeFirstHitWitnesses } from '../lib/v2/first-hit-witness.mjs';

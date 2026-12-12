@@ -3,7 +3,7 @@
   "system": "transfer",
   "subdomain": "account",
   "context": "account",
-  "canonicalSha256": "a6bb5a3fb1a9e306348722c9ae74ce6c680645d511a32fbd5ba7c8857c9003eb",
+  "canonicalSha256": "772080bd1ab262f0774db8bf9b5a7819c3e148e0dfb162b6dbb946187f9917d4",
   "structures": {
     "exactTypes": [],
     "valueObjects": [
@@ -28,6 +28,16 @@
             "resolvedType": {
               "kind": "int",
               "typeName": "Int"
+            }
+          },
+          {
+            "name": "currency",
+            "type": "String",
+            "enumValues": null,
+            "source": null,
+            "resolvedType": {
+              "kind": "string",
+              "typeName": "String"
             }
           },
           {
@@ -63,6 +73,16 @@
             "resolvedType": {
               "kind": "int",
               "typeName": "Int"
+            }
+          },
+          {
+            "name": "currency",
+            "type": "String",
+            "enumValues": null,
+            "source": null,
+            "resolvedType": {
+              "kind": "string",
+              "typeName": "String"
             }
           },
           {
@@ -111,6 +131,16 @@
             }
           },
           {
+            "name": "currency",
+            "type": "String",
+            "enumValues": null,
+            "source": null,
+            "resolvedType": {
+              "kind": "string",
+              "typeName": "String"
+            }
+          },
+          {
             "name": "orderRef",
             "type": "String",
             "enumValues": null,
@@ -131,16 +161,120 @@
           "state"
         ],
         "idField": "id",
+        "stateFunctions": [
+          {
+            "name": "totalEquity",
+            "params": [
+              {
+                "name": "ccy",
+                "type": "String",
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              }
+            ],
+            "returns": "Int",
+            "returnsResolvedType": {
+              "kind": "int",
+              "typeName": "Int"
+            },
+            "expr": {
+              "kind": "arith",
+              "op": "+",
+              "left": {
+                "kind": "index",
+                "collection": {
+                  "kind": "member",
+                  "object": {
+                    "kind": "var",
+                    "name": "account"
+                  },
+                  "field": "balance"
+                },
+                "index": {
+                  "kind": "var",
+                  "name": "ccy"
+                }
+              },
+              "right": {
+                "kind": "call",
+                "name": "sum",
+                "args": [
+                  {
+                    "kind": "member",
+                    "object": {
+                      "kind": "member",
+                      "object": {
+                        "kind": "member",
+                        "object": {
+                          "kind": "var",
+                          "name": "account"
+                        },
+                        "field": "transferOut"
+                      },
+                      "field": "values"
+                    },
+                    "field": "amount"
+                  }
+                ],
+                "where": {
+                  "kind": "compare",
+                  "op": "==",
+                  "left": {
+                    "kind": "var",
+                    "name": "currency"
+                  },
+                  "right": {
+                    "kind": "var",
+                    "name": "ccy"
+                  }
+                }
+              }
+            },
+            "desc": "Per-currency total equity: available balance plus amounts reserved for transfer out in that currency (derived, never stored).",
+            "ruleRef": "IR-ACCOUNT-CONSERVATION-001"
+          }
+        ],
         "stateFields": [
           {
             "name": "balance",
-            "type": "Int",
-            "defaultValue": 1000,
+            "type": "Map[String, Int]",
+            "defaultValue": {
+              "CNY": 1000
+            },
             "enumValues": null,
             "source": null,
             "resolvedType": {
-              "kind": "int",
-              "typeName": "Int"
+              "kind": "map",
+              "key": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "value": {
+                "kind": "int",
+                "typeName": "Int"
+              }
+            }
+          },
+          {
+            "name": "totalBalance",
+            "type": "Map[String, Int]",
+            "defaultValue": {
+              "CNY": 1000
+            },
+            "enumValues": null,
+            "source": null,
+            "resolvedType": {
+              "kind": "map",
+              "key": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "value": {
+                "kind": "int",
+                "typeName": "Int"
+              }
             }
           },
           {
@@ -165,6 +299,10 @@
                   "amount": {
                     "kind": "int",
                     "typeName": "Int"
+                  },
+                  "currency": {
+                    "kind": "string",
+                    "typeName": "String"
                   },
                   "orderRef": {
                     "kind": "string",
@@ -196,6 +334,10 @@
                   "amount": {
                     "kind": "int",
                     "typeName": "Int"
+                  },
+                  "currency": {
+                    "kind": "string",
+                    "typeName": "String"
                   },
                   "orderRef": {
                     "kind": "string",
@@ -238,6 +380,16 @@
                 "resolvedType": {
                   "kind": "int",
                   "typeName": "Int"
+                }
+              },
+              {
+                "name": "currency",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
                 }
               },
               {
@@ -289,6 +441,16 @@
                 }
               },
               {
+                "name": "currency",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
                 "name": "orderRef",
                 "type": "String",
                 "enumValues": null,
@@ -334,6 +496,16 @@
                 "resolvedType": {
                   "kind": "int",
                   "typeName": "Int"
+                }
+              },
+              {
+                "name": "currency",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
                 }
               },
               {
@@ -385,6 +557,16 @@
                 }
               },
               {
+                "name": "currency",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
                 "name": "orderRef",
                 "type": "String",
                 "enumValues": null,
@@ -433,6 +615,16 @@
                 }
               },
               {
+                "name": "currency",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
                 "name": "orderRef",
                 "type": "String",
                 "enumValues": null,
@@ -478,6 +670,16 @@
                 "resolvedType": {
                   "kind": "int",
                   "typeName": "Int"
+                }
+              },
+              {
+                "name": "currency",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
                 }
               },
               {
@@ -531,6 +733,16 @@
                 }
               },
               {
+                "name": "currency",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
                 "name": "orderRef",
                 "type": "String",
                 "enumValues": null,
@@ -573,6 +785,16 @@
                 "resolvedType": {
                   "kind": "int",
                   "typeName": "Int"
+                }
+              },
+              {
+                "name": "currency",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
                 }
               },
               {
@@ -621,6 +843,16 @@
                 }
               },
               {
+                "name": "currency",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
                 "name": "orderRef",
                 "type": "String",
                 "enumValues": null,
@@ -663,6 +895,16 @@
                 "resolvedType": {
                   "kind": "int",
                   "typeName": "Int"
+                }
+              },
+              {
+                "name": "currency",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
                 }
               },
               {
@@ -711,6 +953,16 @@
                 }
               },
               {
+                "name": "currency",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
                 "name": "orderRef",
                 "type": "String",
                 "enumValues": null,
@@ -756,6 +1008,16 @@
                 }
               },
               {
+                "name": "currency",
+                "type": "String",
+                "enumValues": null,
+                "source": null,
+                "resolvedType": {
+                  "kind": "string",
+                  "typeName": "String"
+                }
+              },
+              {
                 "name": "orderRef",
                 "type": "String",
                 "enumValues": null,
@@ -768,7 +1030,13 @@
             ]
           }
         ],
-        "ruleRefs": {}
+        "ruleRefs": {
+          "BAD_AMOUNT": "Transfer amount must be positive.",
+          "INSUFFICIENT_BALANCE": "Available balance in the transfer currency must cover the amount.",
+          "ALREADY_RESERVED": "A transactionId may hold at most one transfer-out reservation.",
+          "RESERVATION_MISMATCH": "Confirm/cancel must match the held reservation amount and currency.",
+          "IR-ACCOUNT-CONSERVATION-001": "Per currency, available balance plus transfer-out reservations equals total balance."
+        }
       }
     ],
     "sagas": [
@@ -830,6 +1098,7 @@
             "contextFrom": {
               "counterparty": "toAccount",
               "amount": "amount",
+              "currency": "currency",
               "orderRef": "orderRef"
             }
           },
@@ -870,6 +1139,7 @@
             "contextFrom": {
               "counterparty": "fromAccount",
               "amount": "amount",
+              "currency": "currency",
               "orderRef": "orderRef"
             }
           }
@@ -883,6 +1153,14 @@
               "resolvedType": {
                 "kind": "int",
                 "typeName": "Int"
+              }
+            },
+            {
+              "name": "currency",
+              "from": "currency",
+              "resolvedType": {
+                "kind": "string",
+                "typeName": "String"
               }
             },
             {
@@ -931,7 +1209,7 @@
         "solver": "z3",
         "passed": true,
         "bmcSteps": 4,
-        "canonicalSha256": "5554a8c1458fee2805bf0e5944f0012e0d236744ad375c629800960a68d23a38"
+        "canonicalSha256": "c3072e3191ec084f389368d4153936bc8ff746cf791dcf987945028be1fb6bbd"
       },
       "axioms": [],
       "externs": [],
@@ -965,21 +1243,196 @@
           "post": []
         },
         {
-          "id": "OK",
+          "id": "RESERVATION_MISMATCH",
           "firstHitOrder": 1,
+          "pattern": "unwanted",
+          "command": "CancelIncomingTransfer",
+          "guard": {
+            "kind": "not",
+            "argument": {
+              "kind": "binary",
+              "op": "and",
+              "left": {
+                "kind": "binary",
+                "op": "and",
+                "left": {
+                  "kind": "compare",
+                  "op": "==",
+                  "left": {
+                    "kind": "member",
+                    "object": {
+                      "kind": "index",
+                      "collection": {
+                        "kind": "member",
+                        "object": {
+                          "kind": "var",
+                          "name": "account"
+                        },
+                        "field": "transferIn"
+                      },
+                      "index": {
+                        "kind": "var",
+                        "name": "transactionId"
+                      }
+                    },
+                    "field": "amount"
+                  },
+                  "right": {
+                    "kind": "var",
+                    "name": "amount"
+                  }
+                },
+                "right": {
+                  "kind": "compare",
+                  "op": "==",
+                  "left": {
+                    "kind": "member",
+                    "object": {
+                      "kind": "index",
+                      "collection": {
+                        "kind": "member",
+                        "object": {
+                          "kind": "var",
+                          "name": "account"
+                        },
+                        "field": "transferIn"
+                      },
+                      "index": {
+                        "kind": "var",
+                        "name": "transactionId"
+                      }
+                    },
+                    "field": "currency"
+                  },
+                  "right": {
+                    "kind": "var",
+                    "name": "currency"
+                  }
+                }
+              },
+              "right": {
+                "kind": "in",
+                "element": {
+                  "kind": "var",
+                  "name": "transactionId"
+                },
+                "target": {
+                  "kind": "member",
+                  "object": {
+                    "kind": "var",
+                    "name": "account"
+                  },
+                  "field": "transferIn"
+                }
+              }
+            }
+          },
+          "actions": [
+            {
+              "kind": "reject",
+              "modality": "SHALL",
+              "code": "RESERVATION_MISMATCH"
+            }
+          ],
+          "post": []
+        },
+        {
+          "id": "OK",
+          "firstHitOrder": 2,
           "pattern": "complex",
           "command": "CancelIncomingTransfer",
           "guard": {
-            "kind": "compare",
-            "op": ">",
+            "kind": "binary",
+            "op": "and",
             "left": {
-              "kind": "var",
-              "name": "amount"
+              "kind": "binary",
+              "op": "and",
+              "left": {
+                "kind": "binary",
+                "op": "and",
+                "left": {
+                  "kind": "compare",
+                  "op": "==",
+                  "left": {
+                    "kind": "member",
+                    "object": {
+                      "kind": "index",
+                      "collection": {
+                        "kind": "member",
+                        "object": {
+                          "kind": "var",
+                          "name": "account"
+                        },
+                        "field": "transferIn"
+                      },
+                      "index": {
+                        "kind": "var",
+                        "name": "transactionId"
+                      }
+                    },
+                    "field": "amount"
+                  },
+                  "right": {
+                    "kind": "var",
+                    "name": "amount"
+                  }
+                },
+                "right": {
+                  "kind": "compare",
+                  "op": "==",
+                  "left": {
+                    "kind": "member",
+                    "object": {
+                      "kind": "index",
+                      "collection": {
+                        "kind": "member",
+                        "object": {
+                          "kind": "var",
+                          "name": "account"
+                        },
+                        "field": "transferIn"
+                      },
+                      "index": {
+                        "kind": "var",
+                        "name": "transactionId"
+                      }
+                    },
+                    "field": "currency"
+                  },
+                  "right": {
+                    "kind": "var",
+                    "name": "currency"
+                  }
+                }
+              },
+              "right": {
+                "kind": "compare",
+                "op": ">",
+                "left": {
+                  "kind": "var",
+                  "name": "amount"
+                },
+                "right": {
+                  "kind": "number",
+                  "value": "0",
+                  "scale": 0
+                }
+              }
             },
             "right": {
-              "kind": "number",
-              "value": "0",
-              "scale": 0
+              "kind": "in",
+              "element": {
+                "kind": "var",
+                "name": "transactionId"
+              },
+              "target": {
+                "kind": "member",
+                "object": {
+                  "kind": "var",
+                  "name": "account"
+                },
+                "field": "transferIn"
+              }
             }
           },
           "actions": [
@@ -1002,8 +1455,7 @@
                 }
               },
               "value": {
-                "kind": "var",
-                "name": "reservation"
+                "kind": "none"
               },
               "source": "post"
             }
@@ -1062,6 +1514,21 @@
               "type": "Int"
             },
             {
+              "eventField": "currency",
+              "source": "@PROPAGATED",
+              "paramName": "currency",
+              "stateField": null,
+              "sourceType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "eventFieldType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "type": "String"
+            },
+            {
               "eventField": "orderRef",
               "source": "@PROPAGATED",
               "paramName": "orderRef",
@@ -1083,8 +1550,8 @@
         "schemaVersion": "co-arising.test-ir/v2",
         "meta": {
           "sourceFile": "cancel-in.ears",
-          "sourceSha256": "1e5f3bb5ddd13351a8624e3ed950f54fb0bd63f06ca69624153a55da1cbf1af1",
-          "canonicalSha256": "5554a8c1458fee2805bf0e5944f0012e0d236744ad375c629800960a68d23a38",
+          "sourceSha256": "2522e22bb4fb0f58480d49f379506aa5c35a5253f7e15547efab9698b1131a62",
+          "canonicalSha256": "c3072e3191ec084f389368d4153936bc8ff746cf791dcf987945028be1fb6bbd",
           "kind": "slice",
           "layer": "domain",
           "target": "Account.CancelIncomingTransfer",
@@ -1103,10 +1570,12 @@
             "title": "Account.CancelIncomingTransfer — CancelIncomingTransfer First-Hit executable oracle",
             "ruleIds": [
               "BAD_AMOUNT",
+              "RESERVATION_MISMATCH",
               "OK"
             ],
             "tags": [
               "@spec:BAD_AMOUNT",
+              "@spec:RESERVATION_MISMATCH",
               "@spec:OK",
               "@z3-witness"
             ],
@@ -1117,22 +1586,38 @@
                 "pattern": "unwanted",
                 "witness": {
                   "scalars": {
-                    "account.balance": 0,
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 0,
+                    "ccy": 2437,
                     "amount": 0,
                     "transactionId": "",
-                    "reservation": 0
+                    "currency": ""
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 0
+                    },
+                    "account.totalBalance": {
+                      "ccy": 0
+                    }
+                  },
                   "externs": {}
                 },
                 "secondaryWitness": {
                   "scalars": {
-                    "account.balance": 1,
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 1,
+                    "ccy": 0,
                     "amount": 0,
                     "transactionId": "",
-                    "reservation": 1
+                    "currency": ""
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 1
+                    },
+                    "account.totalBalance": {
+                      "ccy": 2
+                    }
+                  },
                   "externs": {}
                 },
                 "boundaryWitnesses": [],
@@ -1147,27 +1632,106 @@
                 "post": []
               },
               {
-                "ruleId": "OK",
+                "ruleId": "RESERVATION_MISMATCH",
                 "firstHitOrder": 1,
-                "pattern": "complex",
+                "pattern": "unwanted",
                 "witness": {
                   "scalars": {
-                    "account.balance": 0,
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 0,
+                    "ccy": 2437,
                     "amount": 1,
-                    "transactionId": "",
-                    "reservation": 21238
+                    "transactionId": "id_2",
+                    "currency": ""
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 0
+                    },
+                    "account.totalBalance": {
+                      "ccy": 0
+                    }
+                  },
                   "externs": {}
                 },
                 "secondaryWitness": {
                   "scalars": {
-                    "account.balance": 1,
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 1,
+                    "ccy": 0,
                     "amount": 2,
-                    "transactionId": "",
-                    "reservation": 8365
+                    "transactionId": "id_2",
+                    "currency": ""
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 1
+                    },
+                    "account.totalBalance": {
+                      "ccy": 2
+                    }
+                  },
+                  "externs": {}
+                },
+                "boundaryWitnesses": [],
+                "outcome": "reject RESERVATION_MISMATCH",
+                "actions": [
+                  {
+                    "kind": "reject",
+                    "modality": "SHALL",
+                    "code": "RESERVATION_MISMATCH"
+                  }
+                ],
+                "post": []
+              },
+              {
+                "ruleId": "OK",
+                "firstHitOrder": 2,
+                "pattern": "complex",
+                "witness": {
+                  "scalars": {
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 0,
+                    "ccy": 2437,
+                    "amount": 1,
+                    "transactionId": "id_2",
+                    "currency": "id_2"
+                  },
+                  "mapEntries": {
+                    "account.transferIn": {
+                      "transactionId": {
+                        "amount": 1,
+                        "currency": "id_2"
+                      }
+                    },
+                    "account.balance": {
+                      "ccy": 0
+                    },
+                    "account.totalBalance": {
+                      "ccy": 0
+                    }
+                  },
+                  "externs": {}
+                },
+                "secondaryWitness": {
+                  "scalars": {
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 1,
+                    "ccy": 0,
+                    "amount": 30614,
+                    "transactionId": "id_2",
+                    "currency": ""
+                  },
+                  "mapEntries": {
+                    "account.transferIn": {
+                      "transactionId": {
+                        "amount": 30614,
+                        "currency": ""
+                      }
+                    },
+                    "account.balance": {
+                      "ccy": 1
+                    },
+                    "account.totalBalance": {
+                      "ccy": 2
+                    }
+                  },
                   "externs": {}
                 },
                 "boundaryWitnesses": [],
@@ -1192,8 +1756,7 @@
                       }
                     },
                     "value": {
-                      "kind": "var",
-                      "name": "reservation"
+                      "kind": "none"
                     },
                     "source": "post"
                   }
@@ -1202,7 +1765,7 @@
             ]
           }
         ],
-        "sha256": "a8023d9158643de5345208759350fbed726f5a3dabb8e2d3f72ffe7491e8ad54"
+        "sha256": "0944bf40c9a419314049de45a2f934ee671ba3beefbe94dcf5b1b52e12a8da54"
       }
     },
     {
@@ -1224,7 +1787,7 @@
         "solver": "z3",
         "passed": true,
         "bmcSteps": 4,
-        "canonicalSha256": "f599c07e697587cea013951e1e0baae9131aa7ebaa6451392a76218d25046346"
+        "canonicalSha256": "a00a59f047ed6bdf9d732a635d40a240dc6e0827899775e6d5e0496904413e7f"
       },
       "axioms": [],
       "externs": [],
@@ -1258,21 +1821,196 @@
           "post": []
         },
         {
-          "id": "OK",
+          "id": "RESERVATION_MISMATCH",
           "firstHitOrder": 1,
+          "pattern": "unwanted",
+          "command": "CommitTransferIn",
+          "guard": {
+            "kind": "not",
+            "argument": {
+              "kind": "binary",
+              "op": "and",
+              "left": {
+                "kind": "binary",
+                "op": "and",
+                "left": {
+                  "kind": "compare",
+                  "op": "==",
+                  "left": {
+                    "kind": "member",
+                    "object": {
+                      "kind": "index",
+                      "collection": {
+                        "kind": "member",
+                        "object": {
+                          "kind": "var",
+                          "name": "account"
+                        },
+                        "field": "transferIn"
+                      },
+                      "index": {
+                        "kind": "var",
+                        "name": "transactionId"
+                      }
+                    },
+                    "field": "amount"
+                  },
+                  "right": {
+                    "kind": "var",
+                    "name": "amount"
+                  }
+                },
+                "right": {
+                  "kind": "compare",
+                  "op": "==",
+                  "left": {
+                    "kind": "member",
+                    "object": {
+                      "kind": "index",
+                      "collection": {
+                        "kind": "member",
+                        "object": {
+                          "kind": "var",
+                          "name": "account"
+                        },
+                        "field": "transferIn"
+                      },
+                      "index": {
+                        "kind": "var",
+                        "name": "transactionId"
+                      }
+                    },
+                    "field": "currency"
+                  },
+                  "right": {
+                    "kind": "var",
+                    "name": "currency"
+                  }
+                }
+              },
+              "right": {
+                "kind": "in",
+                "element": {
+                  "kind": "var",
+                  "name": "transactionId"
+                },
+                "target": {
+                  "kind": "member",
+                  "object": {
+                    "kind": "var",
+                    "name": "account"
+                  },
+                  "field": "transferIn"
+                }
+              }
+            }
+          },
+          "actions": [
+            {
+              "kind": "reject",
+              "modality": "SHALL",
+              "code": "RESERVATION_MISMATCH"
+            }
+          ],
+          "post": []
+        },
+        {
+          "id": "OK",
+          "firstHitOrder": 2,
           "pattern": "complex",
           "command": "CommitTransferIn",
           "guard": {
-            "kind": "compare",
-            "op": ">",
+            "kind": "binary",
+            "op": "and",
             "left": {
-              "kind": "var",
-              "name": "amount"
+              "kind": "binary",
+              "op": "and",
+              "left": {
+                "kind": "binary",
+                "op": "and",
+                "left": {
+                  "kind": "compare",
+                  "op": "==",
+                  "left": {
+                    "kind": "member",
+                    "object": {
+                      "kind": "index",
+                      "collection": {
+                        "kind": "member",
+                        "object": {
+                          "kind": "var",
+                          "name": "account"
+                        },
+                        "field": "transferIn"
+                      },
+                      "index": {
+                        "kind": "var",
+                        "name": "transactionId"
+                      }
+                    },
+                    "field": "amount"
+                  },
+                  "right": {
+                    "kind": "var",
+                    "name": "amount"
+                  }
+                },
+                "right": {
+                  "kind": "compare",
+                  "op": "==",
+                  "left": {
+                    "kind": "member",
+                    "object": {
+                      "kind": "index",
+                      "collection": {
+                        "kind": "member",
+                        "object": {
+                          "kind": "var",
+                          "name": "account"
+                        },
+                        "field": "transferIn"
+                      },
+                      "index": {
+                        "kind": "var",
+                        "name": "transactionId"
+                      }
+                    },
+                    "field": "currency"
+                  },
+                  "right": {
+                    "kind": "var",
+                    "name": "currency"
+                  }
+                }
+              },
+              "right": {
+                "kind": "compare",
+                "op": ">",
+                "left": {
+                  "kind": "var",
+                  "name": "amount"
+                },
+                "right": {
+                  "kind": "number",
+                  "value": "0",
+                  "scale": 0
+                }
+              }
             },
             "right": {
-              "kind": "number",
-              "value": "0",
-              "scale": 0
+              "kind": "in",
+              "element": {
+                "kind": "var",
+                "name": "transactionId"
+              },
+              "target": {
+                "kind": "member",
+                "object": {
+                  "kind": "var",
+                  "name": "account"
+                },
+                "field": "transferIn"
+              }
             }
           },
           "actions": [
@@ -1295,8 +2033,7 @@
                 }
               },
               "value": {
-                "kind": "var",
-                "name": "reservation"
+                "kind": "none"
               },
               "source": "post"
             },
@@ -1306,18 +2043,64 @@
                   "account",
                   "balance"
                 ],
-                "index": null
+                "index": {
+                  "kind": "var",
+                  "name": "currency"
+                }
               },
               "value": {
                 "kind": "arith",
                 "op": "+",
                 "left": {
-                  "kind": "member",
-                  "object": {
-                    "kind": "var",
-                    "name": "account"
+                  "kind": "index",
+                  "collection": {
+                    "kind": "member",
+                    "object": {
+                      "kind": "var",
+                      "name": "account"
+                    },
+                    "field": "balance"
                   },
-                  "field": "balance"
+                  "index": {
+                    "kind": "var",
+                    "name": "currency"
+                  }
+                },
+                "right": {
+                  "kind": "var",
+                  "name": "amount"
+                }
+              },
+              "source": "post"
+            },
+            {
+              "target": {
+                "segments": [
+                  "account",
+                  "totalBalance"
+                ],
+                "index": {
+                  "kind": "var",
+                  "name": "currency"
+                }
+              },
+              "value": {
+                "kind": "arith",
+                "op": "+",
+                "left": {
+                  "kind": "index",
+                  "collection": {
+                    "kind": "member",
+                    "object": {
+                      "kind": "var",
+                      "name": "account"
+                    },
+                    "field": "totalBalance"
+                  },
+                  "index": {
+                    "kind": "var",
+                    "name": "currency"
+                  }
                 },
                 "right": {
                   "kind": "var",
@@ -1381,6 +2164,21 @@
               "type": "Int"
             },
             {
+              "eventField": "currency",
+              "source": "@PROPAGATED",
+              "paramName": "currency",
+              "stateField": null,
+              "sourceType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "eventFieldType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "type": "String"
+            },
+            {
               "eventField": "orderRef",
               "source": "@PROPAGATED",
               "paramName": "orderRef",
@@ -1402,8 +2200,8 @@
         "schemaVersion": "co-arising.test-ir/v2",
         "meta": {
           "sourceFile": "commit-in.ears",
-          "sourceSha256": "787f2d1c221a0895a2fe7f2d22a752115c56eb6a0a830f47f66ac6493ac944a9",
-          "canonicalSha256": "f599c07e697587cea013951e1e0baae9131aa7ebaa6451392a76218d25046346",
+          "sourceSha256": "96dd9bd909c3920a62bd7828dff81a03168213131e7074f0f24ecaeef5446de3",
+          "canonicalSha256": "a00a59f047ed6bdf9d732a635d40a240dc6e0827899775e6d5e0496904413e7f",
           "kind": "slice",
           "layer": "domain",
           "target": "Account.CommitTransferIn",
@@ -1422,10 +2220,12 @@
             "title": "Account.CommitTransferIn — CommitTransferIn First-Hit executable oracle",
             "ruleIds": [
               "BAD_AMOUNT",
+              "RESERVATION_MISMATCH",
               "OK"
             ],
             "tags": [
               "@spec:BAD_AMOUNT",
+              "@spec:RESERVATION_MISMATCH",
               "@spec:OK",
               "@z3-witness"
             ],
@@ -1436,22 +2236,42 @@
                 "pattern": "unwanted",
                 "witness": {
                   "scalars": {
-                    "account.balance": 0,
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 0,
+                    "ccy": 2437,
                     "amount": 0,
                     "transactionId": "",
-                    "reservation": 0
+                    "currency": ""
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 0,
+                      "currency": 0
+                    },
+                    "account.totalBalance": {
+                      "ccy": 0,
+                      "currency": 0
+                    }
+                  },
                   "externs": {}
                 },
                 "secondaryWitness": {
                   "scalars": {
-                    "account.balance": 1,
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 1,
+                    "ccy": 0,
                     "amount": 0,
                     "transactionId": "",
-                    "reservation": 1
+                    "currency": ""
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 1,
+                      "currency": 1
+                    },
+                    "account.totalBalance": {
+                      "ccy": 2,
+                      "currency": 2
+                    }
+                  },
                   "externs": {}
                 },
                 "boundaryWitnesses": [],
@@ -1466,27 +2286,114 @@
                 "post": []
               },
               {
-                "ruleId": "OK",
+                "ruleId": "RESERVATION_MISMATCH",
                 "firstHitOrder": 1,
-                "pattern": "complex",
+                "pattern": "unwanted",
                 "witness": {
                   "scalars": {
-                    "account.balance": 0,
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 0,
+                    "ccy": 2437,
                     "amount": 1,
-                    "transactionId": "",
-                    "reservation": 2437
+                    "transactionId": "id_2",
+                    "currency": ""
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 0,
+                      "currency": 0
+                    },
+                    "account.totalBalance": {
+                      "ccy": 0,
+                      "currency": 0
+                    }
+                  },
                   "externs": {}
                 },
                 "secondaryWitness": {
                   "scalars": {
-                    "account.balance": 1,
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 1,
+                    "ccy": 0,
                     "amount": 2,
                     "transactionId": "",
-                    "reservation": 1054
+                    "currency": "id_2"
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 1,
+                      "currency": 1
+                    },
+                    "account.totalBalance": {
+                      "ccy": 2,
+                      "currency": 2
+                    }
+                  },
+                  "externs": {}
+                },
+                "boundaryWitnesses": [],
+                "outcome": "reject RESERVATION_MISMATCH",
+                "actions": [
+                  {
+                    "kind": "reject",
+                    "modality": "SHALL",
+                    "code": "RESERVATION_MISMATCH"
+                  }
+                ],
+                "post": []
+              },
+              {
+                "ruleId": "OK",
+                "firstHitOrder": 2,
+                "pattern": "complex",
+                "witness": {
+                  "scalars": {
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 0,
+                    "ccy": 0,
+                    "amount": 8366,
+                    "transactionId": "id_2",
+                    "currency": ""
+                  },
+                  "mapEntries": {
+                    "account.transferIn": {
+                      "transactionId": {
+                        "amount": 8366,
+                        "currency": ""
+                      }
+                    },
+                    "account.balance": {
+                      "ccy": 0,
+                      "currency": 0
+                    },
+                    "account.totalBalance": {
+                      "ccy": 0,
+                      "currency": 0
+                    }
+                  },
+                  "externs": {}
+                },
+                "secondaryWitness": {
+                  "scalars": {
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 1,
+                    "ccy": 2,
+                    "amount": 18458,
+                    "transactionId": "",
+                    "currency": "id_2"
+                  },
+                  "mapEntries": {
+                    "account.transferIn": {
+                      "transactionId": {
+                        "amount": 18458,
+                        "currency": "id_2"
+                      }
+                    },
+                    "account.balance": {
+                      "ccy": 1,
+                      "currency": -1
+                    },
+                    "account.totalBalance": {
+                      "ccy": 2,
+                      "currency": -1324
+                    }
+                  },
                   "externs": {}
                 },
                 "boundaryWitnesses": [],
@@ -1511,8 +2418,7 @@
                       }
                     },
                     "value": {
-                      "kind": "var",
-                      "name": "reservation"
+                      "kind": "none"
                     },
                     "source": "post"
                   },
@@ -1522,18 +2428,64 @@
                         "account",
                         "balance"
                       ],
-                      "index": null
+                      "index": {
+                        "kind": "var",
+                        "name": "currency"
+                      }
                     },
                     "value": {
                       "kind": "arith",
                       "op": "+",
                       "left": {
-                        "kind": "member",
-                        "object": {
-                          "kind": "var",
-                          "name": "account"
+                        "kind": "index",
+                        "collection": {
+                          "kind": "member",
+                          "object": {
+                            "kind": "var",
+                            "name": "account"
+                          },
+                          "field": "balance"
                         },
-                        "field": "balance"
+                        "index": {
+                          "kind": "var",
+                          "name": "currency"
+                        }
+                      },
+                      "right": {
+                        "kind": "var",
+                        "name": "amount"
+                      }
+                    },
+                    "source": "post"
+                  },
+                  {
+                    "target": {
+                      "segments": [
+                        "account",
+                        "totalBalance"
+                      ],
+                      "index": {
+                        "kind": "var",
+                        "name": "currency"
+                      }
+                    },
+                    "value": {
+                      "kind": "arith",
+                      "op": "+",
+                      "left": {
+                        "kind": "index",
+                        "collection": {
+                          "kind": "member",
+                          "object": {
+                            "kind": "var",
+                            "name": "account"
+                          },
+                          "field": "totalBalance"
+                        },
+                        "index": {
+                          "kind": "var",
+                          "name": "currency"
+                        }
                       },
                       "right": {
                         "kind": "var",
@@ -1547,7 +2499,7 @@
             ]
           }
         ],
-        "sha256": "5a8c51395e948f59dd4335fa769d9f014afb397d288536570164fe51dfb2e69f"
+        "sha256": "ee04fdad72f12bca38756c50a6e5e8ec61c03928fc858cd898a78ed9949474a3"
       }
     },
     {
@@ -1569,7 +2521,7 @@
         "solver": "z3",
         "passed": true,
         "bmcSteps": 4,
-        "canonicalSha256": "8e8f83cc9600f4890d63a027caade2806d2cb391834c25f0b77a929452f6ec3a"
+        "canonicalSha256": "2a1f3521d543047e93769b663d5363a6352da92a5caec24955f9dec4add14763"
       },
       "axioms": [],
       "externs": [],
@@ -1603,21 +2555,196 @@
           "post": []
         },
         {
-          "id": "OK",
+          "id": "RESERVATION_MISMATCH",
           "firstHitOrder": 1,
+          "pattern": "unwanted",
+          "command": "CommitTransferOut",
+          "guard": {
+            "kind": "not",
+            "argument": {
+              "kind": "binary",
+              "op": "and",
+              "left": {
+                "kind": "binary",
+                "op": "and",
+                "left": {
+                  "kind": "compare",
+                  "op": "==",
+                  "left": {
+                    "kind": "member",
+                    "object": {
+                      "kind": "index",
+                      "collection": {
+                        "kind": "member",
+                        "object": {
+                          "kind": "var",
+                          "name": "account"
+                        },
+                        "field": "transferOut"
+                      },
+                      "index": {
+                        "kind": "var",
+                        "name": "transactionId"
+                      }
+                    },
+                    "field": "amount"
+                  },
+                  "right": {
+                    "kind": "var",
+                    "name": "amount"
+                  }
+                },
+                "right": {
+                  "kind": "compare",
+                  "op": "==",
+                  "left": {
+                    "kind": "member",
+                    "object": {
+                      "kind": "index",
+                      "collection": {
+                        "kind": "member",
+                        "object": {
+                          "kind": "var",
+                          "name": "account"
+                        },
+                        "field": "transferOut"
+                      },
+                      "index": {
+                        "kind": "var",
+                        "name": "transactionId"
+                      }
+                    },
+                    "field": "currency"
+                  },
+                  "right": {
+                    "kind": "var",
+                    "name": "currency"
+                  }
+                }
+              },
+              "right": {
+                "kind": "in",
+                "element": {
+                  "kind": "var",
+                  "name": "transactionId"
+                },
+                "target": {
+                  "kind": "member",
+                  "object": {
+                    "kind": "var",
+                    "name": "account"
+                  },
+                  "field": "transferOut"
+                }
+              }
+            }
+          },
+          "actions": [
+            {
+              "kind": "reject",
+              "modality": "SHALL",
+              "code": "RESERVATION_MISMATCH"
+            }
+          ],
+          "post": []
+        },
+        {
+          "id": "OK",
+          "firstHitOrder": 2,
           "pattern": "complex",
           "command": "CommitTransferOut",
           "guard": {
-            "kind": "compare",
-            "op": ">",
+            "kind": "binary",
+            "op": "and",
             "left": {
-              "kind": "var",
-              "name": "amount"
+              "kind": "binary",
+              "op": "and",
+              "left": {
+                "kind": "binary",
+                "op": "and",
+                "left": {
+                  "kind": "compare",
+                  "op": "==",
+                  "left": {
+                    "kind": "member",
+                    "object": {
+                      "kind": "index",
+                      "collection": {
+                        "kind": "member",
+                        "object": {
+                          "kind": "var",
+                          "name": "account"
+                        },
+                        "field": "transferOut"
+                      },
+                      "index": {
+                        "kind": "var",
+                        "name": "transactionId"
+                      }
+                    },
+                    "field": "amount"
+                  },
+                  "right": {
+                    "kind": "var",
+                    "name": "amount"
+                  }
+                },
+                "right": {
+                  "kind": "compare",
+                  "op": "==",
+                  "left": {
+                    "kind": "member",
+                    "object": {
+                      "kind": "index",
+                      "collection": {
+                        "kind": "member",
+                        "object": {
+                          "kind": "var",
+                          "name": "account"
+                        },
+                        "field": "transferOut"
+                      },
+                      "index": {
+                        "kind": "var",
+                        "name": "transactionId"
+                      }
+                    },
+                    "field": "currency"
+                  },
+                  "right": {
+                    "kind": "var",
+                    "name": "currency"
+                  }
+                }
+              },
+              "right": {
+                "kind": "compare",
+                "op": ">",
+                "left": {
+                  "kind": "var",
+                  "name": "amount"
+                },
+                "right": {
+                  "kind": "number",
+                  "value": "0",
+                  "scale": 0
+                }
+              }
             },
             "right": {
-              "kind": "number",
-              "value": "0",
-              "scale": 0
+              "kind": "in",
+              "element": {
+                "kind": "var",
+                "name": "transactionId"
+              },
+              "target": {
+                "kind": "member",
+                "object": {
+                  "kind": "var",
+                  "name": "account"
+                },
+                "field": "transferOut"
+              }
             }
           },
           "actions": [
@@ -1640,8 +2767,43 @@
                 }
               },
               "value": {
-                "kind": "var",
-                "name": "reservation"
+                "kind": "none"
+              },
+              "source": "post"
+            },
+            {
+              "target": {
+                "segments": [
+                  "account",
+                  "totalBalance"
+                ],
+                "index": {
+                  "kind": "var",
+                  "name": "currency"
+                }
+              },
+              "value": {
+                "kind": "arith",
+                "op": "-",
+                "left": {
+                  "kind": "index",
+                  "collection": {
+                    "kind": "member",
+                    "object": {
+                      "kind": "var",
+                      "name": "account"
+                    },
+                    "field": "totalBalance"
+                  },
+                  "index": {
+                    "kind": "var",
+                    "name": "currency"
+                  }
+                },
+                "right": {
+                  "kind": "var",
+                  "name": "amount"
+                }
               },
               "source": "post"
             }
@@ -1700,6 +2862,21 @@
               "type": "Int"
             },
             {
+              "eventField": "currency",
+              "source": "@PROPAGATED",
+              "paramName": "currency",
+              "stateField": null,
+              "sourceType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "eventFieldType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "type": "String"
+            },
+            {
               "eventField": "orderRef",
               "source": "@PROPAGATED",
               "paramName": "orderRef",
@@ -1721,8 +2898,8 @@
         "schemaVersion": "co-arising.test-ir/v2",
         "meta": {
           "sourceFile": "commit-out.ears",
-          "sourceSha256": "ea76a3d8eb19631fdc94fd0533e146842a41004aed97f99ba8cc986c86003934",
-          "canonicalSha256": "8e8f83cc9600f4890d63a027caade2806d2cb391834c25f0b77a929452f6ec3a",
+          "sourceSha256": "27045196b6c9af74f7e76457cb718b46424a44050d26fc04ed428799a09695e9",
+          "canonicalSha256": "2a1f3521d543047e93769b663d5363a6352da92a5caec24955f9dec4add14763",
           "kind": "slice",
           "layer": "domain",
           "target": "Account.CommitTransferOut",
@@ -1741,10 +2918,12 @@
             "title": "Account.CommitTransferOut — CommitTransferOut First-Hit executable oracle",
             "ruleIds": [
               "BAD_AMOUNT",
+              "RESERVATION_MISMATCH",
               "OK"
             ],
             "tags": [
               "@spec:BAD_AMOUNT",
+              "@spec:RESERVATION_MISMATCH",
               "@spec:OK",
               "@z3-witness"
             ],
@@ -1755,22 +2934,40 @@
                 "pattern": "unwanted",
                 "witness": {
                   "scalars": {
-                    "account.balance": 0,
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 0,
+                    "ccy": 2437,
                     "amount": 0,
                     "transactionId": "",
-                    "reservation": 0
+                    "currency": ""
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 0
+                    },
+                    "account.totalBalance": {
+                      "ccy": 0,
+                      "currency": 0
+                    }
+                  },
                   "externs": {}
                 },
                 "secondaryWitness": {
                   "scalars": {
-                    "account.balance": 1,
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 1,
+                    "ccy": 0,
                     "amount": 0,
                     "transactionId": "",
-                    "reservation": 1
+                    "currency": ""
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 1
+                    },
+                    "account.totalBalance": {
+                      "ccy": 2,
+                      "currency": 2
+                    }
+                  },
                   "externs": {}
                 },
                 "boundaryWitnesses": [],
@@ -1785,27 +2982,110 @@
                 "post": []
               },
               {
-                "ruleId": "OK",
+                "ruleId": "RESERVATION_MISMATCH",
                 "firstHitOrder": 1,
-                "pattern": "complex",
+                "pattern": "unwanted",
                 "witness": {
                   "scalars": {
-                    "account.balance": 0,
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 0,
+                    "ccy": 2437,
                     "amount": 1,
-                    "transactionId": "",
-                    "reservation": 21238
+                    "transactionId": "id_2",
+                    "currency": ""
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 0
+                    },
+                    "account.totalBalance": {
+                      "ccy": 0,
+                      "currency": 0
+                    }
+                  },
                   "externs": {}
                 },
                 "secondaryWitness": {
                   "scalars": {
-                    "account.balance": 1,
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 1,
+                    "ccy": 0,
                     "amount": 2,
                     "transactionId": "",
-                    "reservation": 8365
+                    "currency": "id_2"
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 1
+                    },
+                    "account.totalBalance": {
+                      "ccy": 2,
+                      "currency": 6
+                    }
+                  },
+                  "externs": {}
+                },
+                "boundaryWitnesses": [],
+                "outcome": "reject RESERVATION_MISMATCH",
+                "actions": [
+                  {
+                    "kind": "reject",
+                    "modality": "SHALL",
+                    "code": "RESERVATION_MISMATCH"
+                  }
+                ],
+                "post": []
+              },
+              {
+                "ruleId": "OK",
+                "firstHitOrder": 2,
+                "pattern": "complex",
+                "witness": {
+                  "scalars": {
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 0,
+                    "ccy": 0,
+                    "amount": 10451,
+                    "transactionId": "",
+                    "currency": ""
+                  },
+                  "mapEntries": {
+                    "account.transferOut": {
+                      "transactionId": {
+                        "amount": 10451,
+                        "currency": ""
+                      }
+                    },
+                    "account.balance": {
+                      "ccy": 42736
+                    },
+                    "account.totalBalance": {
+                      "ccy": 42736,
+                      "currency": 42736
+                    }
+                  },
+                  "externs": {}
+                },
+                "secondaryWitness": {
+                  "scalars": {
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 1,
+                    "ccy": 1,
+                    "amount": 28101,
+                    "transactionId": "",
+                    "currency": "id_2"
+                  },
+                  "mapEntries": {
+                    "account.transferOut": {
+                      "transactionId": {
+                        "amount": 28101,
+                        "currency": "id_2"
+                      }
+                    },
+                    "account.balance": {
+                      "ccy": 0
+                    },
+                    "account.totalBalance": {
+                      "ccy": 1,
+                      "currency": 1
+                    }
+                  },
                   "externs": {}
                 },
                 "boundaryWitnesses": [],
@@ -1830,8 +3110,43 @@
                       }
                     },
                     "value": {
-                      "kind": "var",
-                      "name": "reservation"
+                      "kind": "none"
+                    },
+                    "source": "post"
+                  },
+                  {
+                    "target": {
+                      "segments": [
+                        "account",
+                        "totalBalance"
+                      ],
+                      "index": {
+                        "kind": "var",
+                        "name": "currency"
+                      }
+                    },
+                    "value": {
+                      "kind": "arith",
+                      "op": "-",
+                      "left": {
+                        "kind": "index",
+                        "collection": {
+                          "kind": "member",
+                          "object": {
+                            "kind": "var",
+                            "name": "account"
+                          },
+                          "field": "totalBalance"
+                        },
+                        "index": {
+                          "kind": "var",
+                          "name": "currency"
+                        }
+                      },
+                      "right": {
+                        "kind": "var",
+                        "name": "amount"
+                      }
                     },
                     "source": "post"
                   }
@@ -1840,7 +3155,7 @@
             ]
           }
         ],
-        "sha256": "8549ea37bb8a390beb3f4a4d8a892dde3708f9816dd2993dd4b5540b7ec49b58"
+        "sha256": "9b33a19b4f4baa1768b68c9a912ee376fc466b565f114d81ecc65b8a2e01991d"
       }
     },
     {
@@ -1993,6 +3308,21 @@
               "type": "Int"
             },
             {
+              "eventField": "currency",
+              "source": "@PROPAGATED",
+              "paramName": "currency",
+              "stateField": null,
+              "sourceType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "eventFieldType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "type": "String"
+            },
+            {
               "eventField": "orderRef",
               "source": "@PROPAGATED",
               "paramName": "orderRef",
@@ -2048,22 +3378,38 @@
                 "pattern": "unwanted",
                 "witness": {
                   "scalars": {
-                    "account.balance": 0,
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 0,
+                    "ccy": 2437,
                     "amount": 0,
                     "transactionId": "",
                     "reservation": 0
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 0
+                    },
+                    "account.totalBalance": {
+                      "ccy": 0
+                    }
+                  },
                   "externs": {}
                 },
                 "secondaryWitness": {
                   "scalars": {
-                    "account.balance": 1,
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 1,
+                    "ccy": 0,
                     "amount": 0,
                     "transactionId": "",
                     "reservation": 1
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 1
+                    },
+                    "account.totalBalance": {
+                      "ccy": 2
+                    }
+                  },
                   "externs": {}
                 },
                 "boundaryWitnesses": [],
@@ -2083,22 +3429,38 @@
                 "pattern": "complex",
                 "witness": {
                   "scalars": {
-                    "account.balance": 0,
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 0,
+                    "ccy": 2437,
                     "amount": 1,
-                    "transactionId": "",
-                    "reservation": 21238
+                    "transactionId": "id_2",
+                    "reservation": 11797
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 0
+                    },
+                    "account.totalBalance": {
+                      "ccy": 0
+                    }
+                  },
                   "externs": {}
                 },
                 "secondaryWitness": {
                   "scalars": {
-                    "account.balance": 1,
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 1,
+                    "ccy": 0,
                     "amount": 2,
                     "transactionId": "",
-                    "reservation": 8365
+                    "reservation": 5853
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 1
+                    },
+                    "account.totalBalance": {
+                      "ccy": 2
+                    }
+                  },
                   "externs": {}
                 },
                 "boundaryWitnesses": [],
@@ -2133,7 +3495,7 @@
             ]
           }
         ],
-        "sha256": "b266e98d5b1a88ed73fa78879f59022f341e1eefa66260d07735a2041b93dd45"
+        "sha256": "cd124b57976853ee681e903c2992d1948158848987b6b58dc4e2e528c3d4ce73"
       }
     },
     {
@@ -2155,7 +3517,7 @@
         "solver": "z3",
         "passed": true,
         "bmcSteps": 4,
-        "canonicalSha256": "89f4e409b039f9d6ea62d302084c730d55297407ffda8f6622e05291965241a9"
+        "canonicalSha256": "8806ae4a0ba4ae7ffe0e741911deb7e331c70557834daf8c8af6e5870d30305f"
       },
       "axioms": [],
       "externs": [],
@@ -2189,21 +3551,196 @@
           "post": []
         },
         {
-          "id": "OK",
+          "id": "RESERVATION_MISMATCH",
           "firstHitOrder": 1,
+          "pattern": "unwanted",
+          "command": "ReleaseTransferOut",
+          "guard": {
+            "kind": "not",
+            "argument": {
+              "kind": "binary",
+              "op": "and",
+              "left": {
+                "kind": "binary",
+                "op": "and",
+                "left": {
+                  "kind": "compare",
+                  "op": "==",
+                  "left": {
+                    "kind": "member",
+                    "object": {
+                      "kind": "index",
+                      "collection": {
+                        "kind": "member",
+                        "object": {
+                          "kind": "var",
+                          "name": "account"
+                        },
+                        "field": "transferOut"
+                      },
+                      "index": {
+                        "kind": "var",
+                        "name": "transactionId"
+                      }
+                    },
+                    "field": "amount"
+                  },
+                  "right": {
+                    "kind": "var",
+                    "name": "amount"
+                  }
+                },
+                "right": {
+                  "kind": "compare",
+                  "op": "==",
+                  "left": {
+                    "kind": "member",
+                    "object": {
+                      "kind": "index",
+                      "collection": {
+                        "kind": "member",
+                        "object": {
+                          "kind": "var",
+                          "name": "account"
+                        },
+                        "field": "transferOut"
+                      },
+                      "index": {
+                        "kind": "var",
+                        "name": "transactionId"
+                      }
+                    },
+                    "field": "currency"
+                  },
+                  "right": {
+                    "kind": "var",
+                    "name": "currency"
+                  }
+                }
+              },
+              "right": {
+                "kind": "in",
+                "element": {
+                  "kind": "var",
+                  "name": "transactionId"
+                },
+                "target": {
+                  "kind": "member",
+                  "object": {
+                    "kind": "var",
+                    "name": "account"
+                  },
+                  "field": "transferOut"
+                }
+              }
+            }
+          },
+          "actions": [
+            {
+              "kind": "reject",
+              "modality": "SHALL",
+              "code": "RESERVATION_MISMATCH"
+            }
+          ],
+          "post": []
+        },
+        {
+          "id": "OK",
+          "firstHitOrder": 2,
           "pattern": "complex",
           "command": "ReleaseTransferOut",
           "guard": {
-            "kind": "compare",
-            "op": ">",
+            "kind": "binary",
+            "op": "and",
             "left": {
-              "kind": "var",
-              "name": "amount"
+              "kind": "binary",
+              "op": "and",
+              "left": {
+                "kind": "binary",
+                "op": "and",
+                "left": {
+                  "kind": "compare",
+                  "op": "==",
+                  "left": {
+                    "kind": "member",
+                    "object": {
+                      "kind": "index",
+                      "collection": {
+                        "kind": "member",
+                        "object": {
+                          "kind": "var",
+                          "name": "account"
+                        },
+                        "field": "transferOut"
+                      },
+                      "index": {
+                        "kind": "var",
+                        "name": "transactionId"
+                      }
+                    },
+                    "field": "amount"
+                  },
+                  "right": {
+                    "kind": "var",
+                    "name": "amount"
+                  }
+                },
+                "right": {
+                  "kind": "compare",
+                  "op": "==",
+                  "left": {
+                    "kind": "member",
+                    "object": {
+                      "kind": "index",
+                      "collection": {
+                        "kind": "member",
+                        "object": {
+                          "kind": "var",
+                          "name": "account"
+                        },
+                        "field": "transferOut"
+                      },
+                      "index": {
+                        "kind": "var",
+                        "name": "transactionId"
+                      }
+                    },
+                    "field": "currency"
+                  },
+                  "right": {
+                    "kind": "var",
+                    "name": "currency"
+                  }
+                }
+              },
+              "right": {
+                "kind": "compare",
+                "op": ">",
+                "left": {
+                  "kind": "var",
+                  "name": "amount"
+                },
+                "right": {
+                  "kind": "number",
+                  "value": "0",
+                  "scale": 0
+                }
+              }
             },
             "right": {
-              "kind": "number",
-              "value": "0",
-              "scale": 0
+              "kind": "in",
+              "element": {
+                "kind": "var",
+                "name": "transactionId"
+              },
+              "target": {
+                "kind": "member",
+                "object": {
+                  "kind": "var",
+                  "name": "account"
+                },
+                "field": "transferOut"
+              }
             }
           },
           "actions": [
@@ -2226,8 +3763,7 @@
                 }
               },
               "value": {
-                "kind": "var",
-                "name": "reservation"
+                "kind": "none"
               },
               "source": "post"
             },
@@ -2237,18 +3773,28 @@
                   "account",
                   "balance"
                 ],
-                "index": null
+                "index": {
+                  "kind": "var",
+                  "name": "currency"
+                }
               },
               "value": {
                 "kind": "arith",
                 "op": "+",
                 "left": {
-                  "kind": "member",
-                  "object": {
-                    "kind": "var",
-                    "name": "account"
+                  "kind": "index",
+                  "collection": {
+                    "kind": "member",
+                    "object": {
+                      "kind": "var",
+                      "name": "account"
+                    },
+                    "field": "balance"
                   },
-                  "field": "balance"
+                  "index": {
+                    "kind": "var",
+                    "name": "currency"
+                  }
                 },
                 "right": {
                   "kind": "var",
@@ -2312,6 +3858,21 @@
               "type": "Int"
             },
             {
+              "eventField": "currency",
+              "source": "@PROPAGATED",
+              "paramName": "currency",
+              "stateField": null,
+              "sourceType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "eventFieldType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "type": "String"
+            },
+            {
               "eventField": "orderRef",
               "source": "@PROPAGATED",
               "paramName": "orderRef",
@@ -2333,8 +3894,8 @@
         "schemaVersion": "co-arising.test-ir/v2",
         "meta": {
           "sourceFile": "release-out.ears",
-          "sourceSha256": "49e7b9467d736de056bc4df78c8eaa37339f9dcd38ce95f3703a1eb67cf926dc",
-          "canonicalSha256": "89f4e409b039f9d6ea62d302084c730d55297407ffda8f6622e05291965241a9",
+          "sourceSha256": "03a83f0e2a25e122bcba06c6518ad4ebc6d0d06acd44448361869b565ee02589",
+          "canonicalSha256": "8806ae4a0ba4ae7ffe0e741911deb7e331c70557834daf8c8af6e5870d30305f",
           "kind": "slice",
           "layer": "domain",
           "target": "Account.ReleaseTransferOut",
@@ -2353,10 +3914,12 @@
             "title": "Account.ReleaseTransferOut — ReleaseTransferOut First-Hit executable oracle",
             "ruleIds": [
               "BAD_AMOUNT",
+              "RESERVATION_MISMATCH",
               "OK"
             ],
             "tags": [
               "@spec:BAD_AMOUNT",
+              "@spec:RESERVATION_MISMATCH",
               "@spec:OK",
               "@z3-witness"
             ],
@@ -2367,22 +3930,40 @@
                 "pattern": "unwanted",
                 "witness": {
                   "scalars": {
-                    "account.balance": 0,
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 0,
+                    "ccy": 2437,
                     "amount": 0,
                     "transactionId": "",
-                    "reservation": 0
+                    "currency": ""
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 0,
+                      "currency": 0
+                    },
+                    "account.totalBalance": {
+                      "ccy": 0
+                    }
+                  },
                   "externs": {}
                 },
                 "secondaryWitness": {
                   "scalars": {
-                    "account.balance": 1,
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 1,
+                    "ccy": 0,
                     "amount": 0,
                     "transactionId": "",
-                    "reservation": 1
+                    "currency": ""
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 1,
+                      "currency": 1
+                    },
+                    "account.totalBalance": {
+                      "ccy": 2
+                    }
+                  },
                   "externs": {}
                 },
                 "boundaryWitnesses": [],
@@ -2397,27 +3978,110 @@
                 "post": []
               },
               {
-                "ruleId": "OK",
+                "ruleId": "RESERVATION_MISMATCH",
                 "firstHitOrder": 1,
-                "pattern": "complex",
+                "pattern": "unwanted",
                 "witness": {
                   "scalars": {
-                    "account.balance": 0,
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 0,
+                    "ccy": 2437,
                     "amount": 1,
-                    "transactionId": "",
-                    "reservation": 2437
+                    "transactionId": "id_2",
+                    "currency": ""
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 0,
+                      "currency": 0
+                    },
+                    "account.totalBalance": {
+                      "ccy": 0
+                    }
+                  },
                   "externs": {}
                 },
                 "secondaryWitness": {
                   "scalars": {
-                    "account.balance": 1,
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 1,
+                    "ccy": 0,
                     "amount": 2,
                     "transactionId": "",
-                    "reservation": 1054
+                    "currency": "id_2"
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 1,
+                      "currency": 6
+                    },
+                    "account.totalBalance": {
+                      "ccy": 2
+                    }
+                  },
+                  "externs": {}
+                },
+                "boundaryWitnesses": [],
+                "outcome": "reject RESERVATION_MISMATCH",
+                "actions": [
+                  {
+                    "kind": "reject",
+                    "modality": "SHALL",
+                    "code": "RESERVATION_MISMATCH"
+                  }
+                ],
+                "post": []
+              },
+              {
+                "ruleId": "OK",
+                "firstHitOrder": 2,
+                "pattern": "complex",
+                "witness": {
+                  "scalars": {
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 32285,
+                    "ccy": 0,
+                    "amount": 10451,
+                    "transactionId": "",
+                    "currency": ""
+                  },
+                  "mapEntries": {
+                    "account.transferOut": {
+                      "transactionId": {
+                        "amount": 10451,
+                        "currency": ""
+                      }
+                    },
+                    "account.balance": {
+                      "ccy": 0,
+                      "currency": 0
+                    },
+                    "account.totalBalance": {
+                      "ccy": 32285
+                    }
+                  },
+                  "externs": {}
+                },
+                "secondaryWitness": {
+                  "scalars": {
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 0,
+                    "ccy": 2,
+                    "amount": 26286,
+                    "transactionId": "",
+                    "currency": "id_2"
+                  },
+                  "mapEntries": {
+                    "account.transferOut": {
+                      "transactionId": {
+                        "amount": 26286,
+                        "currency": "id_2"
+                      }
+                    },
+                    "account.balance": {
+                      "ccy": 8946,
+                      "currency": -1
+                    },
+                    "account.totalBalance": {
+                      "ccy": 8946
+                    }
+                  },
                   "externs": {}
                 },
                 "boundaryWitnesses": [],
@@ -2442,8 +4106,7 @@
                       }
                     },
                     "value": {
-                      "kind": "var",
-                      "name": "reservation"
+                      "kind": "none"
                     },
                     "source": "post"
                   },
@@ -2453,18 +4116,28 @@
                         "account",
                         "balance"
                       ],
-                      "index": null
+                      "index": {
+                        "kind": "var",
+                        "name": "currency"
+                      }
                     },
                     "value": {
                       "kind": "arith",
                       "op": "+",
                       "left": {
-                        "kind": "member",
-                        "object": {
-                          "kind": "var",
-                          "name": "account"
+                        "kind": "index",
+                        "collection": {
+                          "kind": "member",
+                          "object": {
+                            "kind": "var",
+                            "name": "account"
+                          },
+                          "field": "balance"
                         },
-                        "field": "balance"
+                        "index": {
+                          "kind": "var",
+                          "name": "currency"
+                        }
                       },
                       "right": {
                         "kind": "var",
@@ -2478,7 +4151,7 @@
             ]
           }
         ],
-        "sha256": "d65e62b126874ea14b017231e1c8dd591592c5a89e724dbecb53ca41f3e2ab39"
+        "sha256": "642351ded1a706f1046a202ad18a78f6bfac3db40da7ccb0dcba0c661f6bf56e"
       }
     },
     {
@@ -2500,7 +4173,7 @@
         "solver": "z3",
         "passed": true,
         "bmcSteps": 4,
-        "canonicalSha256": "c062c8ec00c48e3ecd2c91d31b9354c45798b975c6736d1a01478290cc00baee"
+        "canonicalSha256": "158460df64c1832fa74f802147249bdce4295f72663c8d38c973f83b8072b10e"
       },
       "axioms": [
         {
@@ -2510,17 +4183,57 @@
             "kind": "compare",
             "op": ">=",
             "left": {
-              "kind": "member",
-              "object": {
-                "kind": "var",
-                "name": "account"
+              "kind": "index",
+              "collection": {
+                "kind": "member",
+                "object": {
+                  "kind": "var",
+                  "name": "account"
+                },
+                "field": "balance"
               },
-              "field": "balance"
+              "index": {
+                "kind": "var",
+                "name": "ccy"
+              }
             },
             "right": {
               "kind": "number",
               "value": "0",
               "scale": 0
+            }
+          }
+        },
+        {
+          "id": "AX-CONSERVATION",
+          "kind": "invariant",
+          "expr": {
+            "kind": "compare",
+            "op": "==",
+            "left": {
+              "kind": "call",
+              "name": "totalEquity",
+              "args": [
+                {
+                  "kind": "var",
+                  "name": "ccy"
+                }
+              ]
+            },
+            "right": {
+              "kind": "index",
+              "collection": {
+                "kind": "member",
+                "object": {
+                  "kind": "var",
+                  "name": "account"
+                },
+                "field": "totalBalance"
+              },
+              "index": {
+                "kind": "var",
+                "name": "ccy"
+              }
             }
           }
         }
@@ -2556,8 +4269,37 @@
           "post": []
         },
         {
-          "id": "INSUFFICIENT_BALANCE",
+          "id": "ALREADY_RESERVED",
           "firstHitOrder": 1,
+          "pattern": "unwanted",
+          "command": "ReserveTransferOut",
+          "guard": {
+            "kind": "in",
+            "element": {
+              "kind": "var",
+              "name": "transactionId"
+            },
+            "target": {
+              "kind": "member",
+              "object": {
+                "kind": "var",
+                "name": "account"
+              },
+              "field": "transferOut"
+            }
+          },
+          "actions": [
+            {
+              "kind": "reject",
+              "modality": "SHALL",
+              "code": "ALREADY_RESERVED"
+            }
+          ],
+          "post": []
+        },
+        {
+          "id": "INSUFFICIENT_BALANCE",
+          "firstHitOrder": 2,
           "pattern": "unwanted",
           "command": "ReserveTransferOut",
           "guard": {
@@ -2568,12 +4310,19 @@
               "name": "amount"
             },
             "right": {
-              "kind": "member",
-              "object": {
-                "kind": "var",
-                "name": "account"
+              "kind": "index",
+              "collection": {
+                "kind": "member",
+                "object": {
+                  "kind": "var",
+                  "name": "account"
+                },
+                "field": "balance"
               },
-              "field": "balance"
+              "index": {
+                "kind": "var",
+                "name": "currency"
+              }
             }
           },
           "actions": [
@@ -2587,39 +4336,68 @@
         },
         {
           "id": "OK",
-          "firstHitOrder": 2,
+          "firstHitOrder": 3,
           "pattern": "complex",
           "command": "ReserveTransferOut",
           "guard": {
             "kind": "binary",
             "op": "and",
             "left": {
-              "kind": "compare",
-              "op": "<=",
+              "kind": "binary",
+              "op": "and",
               "left": {
-                "kind": "var",
-                "name": "amount"
+                "kind": "compare",
+                "op": "<=",
+                "left": {
+                  "kind": "var",
+                  "name": "amount"
+                },
+                "right": {
+                  "kind": "index",
+                  "collection": {
+                    "kind": "member",
+                    "object": {
+                      "kind": "var",
+                      "name": "account"
+                    },
+                    "field": "balance"
+                  },
+                  "index": {
+                    "kind": "var",
+                    "name": "currency"
+                  }
+                }
               },
               "right": {
-                "kind": "member",
-                "object": {
+                "kind": "compare",
+                "op": ">",
+                "left": {
                   "kind": "var",
-                  "name": "account"
+                  "name": "amount"
                 },
-                "field": "balance"
+                "right": {
+                  "kind": "number",
+                  "value": "0",
+                  "scale": 0
+                }
               }
             },
             "right": {
-              "kind": "compare",
-              "op": ">",
-              "left": {
-                "kind": "var",
-                "name": "amount"
-              },
-              "right": {
-                "kind": "number",
-                "value": "0",
-                "scale": 0
+              "kind": "not",
+              "argument": {
+                "kind": "in",
+                "element": {
+                  "kind": "var",
+                  "name": "transactionId"
+                },
+                "target": {
+                  "kind": "member",
+                  "object": {
+                    "kind": "var",
+                    "name": "account"
+                  },
+                  "field": "transferOut"
+                }
               }
             }
           },
@@ -2654,18 +4432,28 @@
                   "account",
                   "balance"
                 ],
-                "index": null
+                "index": {
+                  "kind": "var",
+                  "name": "currency"
+                }
               },
               "value": {
                 "kind": "arith",
                 "op": "-",
                 "left": {
-                  "kind": "member",
-                  "object": {
-                    "kind": "var",
-                    "name": "account"
+                  "kind": "index",
+                  "collection": {
+                    "kind": "member",
+                    "object": {
+                      "kind": "var",
+                      "name": "account"
+                    },
+                    "field": "balance"
                   },
-                  "field": "balance"
+                  "index": {
+                    "kind": "var",
+                    "name": "currency"
+                  }
                 },
                 "right": {
                   "kind": "var",
@@ -2729,6 +4517,21 @@
               "type": "Int"
             },
             {
+              "eventField": "currency",
+              "source": "@PROPAGATED",
+              "paramName": "currency",
+              "stateField": null,
+              "sourceType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "eventFieldType": {
+                "kind": "string",
+                "typeName": "String"
+              },
+              "type": "String"
+            },
+            {
               "eventField": "orderRef",
               "source": "@PROPAGATED",
               "paramName": "orderRef",
@@ -2750,8 +4553,8 @@
         "schemaVersion": "co-arising.test-ir/v2",
         "meta": {
           "sourceFile": "reserve.ears",
-          "sourceSha256": "0c99888b6f95ee350de41d15f7cf4b29697ea9e94268c503671ca3649d92382c",
-          "canonicalSha256": "c062c8ec00c48e3ecd2c91d31b9354c45798b975c6736d1a01478290cc00baee",
+          "sourceSha256": "076e4285deaba42c4d227826999856a77532565c4b548d9adbab69a45a3c95e6",
+          "canonicalSha256": "158460df64c1832fa74f802147249bdce4295f72663c8d38c973f83b8072b10e",
           "kind": "slice",
           "layer": "domain",
           "target": "Account.ReserveTransferOut",
@@ -2770,11 +4573,13 @@
             "title": "Account.ReserveTransferOut — ReserveTransferOut First-Hit executable oracle",
             "ruleIds": [
               "BAD_AMOUNT",
+              "ALREADY_RESERVED",
               "INSUFFICIENT_BALANCE",
               "OK"
             ],
             "tags": [
               "@spec:BAD_AMOUNT",
+              "@spec:ALREADY_RESERVED",
               "@spec:INSUFFICIENT_BALANCE",
               "@spec:OK",
               "@z3-witness"
@@ -2786,22 +4591,42 @@
                 "pattern": "unwanted",
                 "witness": {
                   "scalars": {
-                    "account.balance": 0,
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 0,
+                    "ccy": 2437,
                     "amount": 0,
                     "transactionId": "",
+                    "currency": "",
                     "reservation": 0
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 0,
+                      "currency": 0
+                    },
+                    "account.totalBalance": {
+                      "ccy": 0
+                    }
+                  },
                   "externs": {}
                 },
                 "secondaryWitness": {
                   "scalars": {
-                    "account.balance": 1,
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 1,
+                    "ccy": 2438,
                     "amount": 0,
                     "transactionId": "",
+                    "currency": "",
                     "reservation": 1
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 1,
+                      "currency": 1
+                    },
+                    "account.totalBalance": {
+                      "ccy": 2
+                    }
+                  },
                   "externs": {}
                 },
                 "boundaryWitnesses": [],
@@ -2816,27 +4641,108 @@
                 "post": []
               },
               {
-                "ruleId": "INSUFFICIENT_BALANCE",
+                "ruleId": "ALREADY_RESERVED",
                 "firstHitOrder": 1,
                 "pattern": "unwanted",
                 "witness": {
                   "scalars": {
-                    "account.balance": 0,
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 0,
+                    "ccy": 2437,
                     "amount": 1,
-                    "transactionId": "",
+                    "transactionId": "id_2",
+                    "currency": "",
                     "reservation": 0
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 0,
+                      "currency": 0
+                    },
+                    "account.totalBalance": {
+                      "ccy": 0
+                    },
+                    "account.transferOut": {
+                      "transactionId": 0
+                    }
+                  },
                   "externs": {}
                 },
                 "secondaryWitness": {
                   "scalars": {
-                    "account.balance": 1,
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 1,
+                    "ccy": 0,
                     "amount": 2,
-                    "transactionId": "",
+                    "transactionId": "id_2",
+                    "currency": "",
                     "reservation": 1
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 1,
+                      "currency": 1
+                    },
+                    "account.totalBalance": {
+                      "ccy": 2
+                    },
+                    "account.transferOut": {
+                      "transactionId": 0
+                    }
+                  },
+                  "externs": {}
+                },
+                "boundaryWitnesses": [],
+                "outcome": "reject ALREADY_RESERVED",
+                "actions": [
+                  {
+                    "kind": "reject",
+                    "modality": "SHALL",
+                    "code": "ALREADY_RESERVED"
+                  }
+                ],
+                "post": []
+              },
+              {
+                "ruleId": "INSUFFICIENT_BALANCE",
+                "firstHitOrder": 2,
+                "pattern": "unwanted",
+                "witness": {
+                  "scalars": {
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 0,
+                    "ccy": 8855,
+                    "amount": 1,
+                    "transactionId": "id_2",
+                    "currency": "id_2",
+                    "reservation": 0
+                  },
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 0,
+                      "currency": -2437
+                    },
+                    "account.totalBalance": {
+                      "ccy": 0
+                    }
+                  },
+                  "externs": {}
+                },
+                "secondaryWitness": {
+                  "scalars": {
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 1,
+                    "ccy": 30612,
+                    "amount": 2,
+                    "transactionId": "id_2",
+                    "currency": "",
+                    "reservation": 1
+                  },
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 1,
+                      "currency": 0
+                    },
+                    "account.totalBalance": {
+                      "ccy": 2
+                    }
+                  },
                   "externs": {}
                 },
                 "boundaryWitnesses": [],
@@ -2852,29 +4758,70 @@
               },
               {
                 "ruleId": "OK",
-                "firstHitOrder": 2,
+                "firstHitOrder": 3,
                 "pattern": "complex",
                 "witness": {
                   "scalars": {
-                    "account.balance": 1,
-                    "amount": 1,
-                    "transactionId": "",
-                    "reservation": 2437
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 11797,
+                    "ccy": 0,
+                    "amount": 8366,
+                    "transactionId": "id_2",
+                    "currency": "",
+                    "reservation": 10450
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 8366,
+                      "currency": 8366
+                    },
+                    "account.totalBalance": {
+                      "ccy": 20163
+                    }
+                  },
                   "externs": {}
                 },
                 "secondaryWitness": {
                   "scalars": {
-                    "account.balance": 2,
-                    "amount": 2,
+                    "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 0,
+                    "ccy": 1,
+                    "amount": 3006,
                     "transactionId": "",
-                    "reservation": 1054
+                    "currency": "id_2",
+                    "reservation": 281
                   },
-                  "mapEntries": {},
+                  "mapEntries": {
+                    "account.balance": {
+                      "ccy": 3006,
+                      "currency": 3006
+                    },
+                    "account.totalBalance": {
+                      "ccy": 3006
+                    }
+                  },
                   "externs": {}
                 },
-                "boundaryWitnesses": [],
+                "boundaryWitnesses": [
+                  {
+                    "scalars": {
+                      "@agg(sum:account.transferOut.values.amount where cmp(==,var(currency),var(ccy)))": 11797,
+                      "ccy": 0,
+                      "amount": 1,
+                      "transactionId": "id_2",
+                      "currency": "",
+                      "reservation": 32285
+                    },
+                    "mapEntries": {
+                      "account.balance": {
+                        "ccy": 1,
+                        "currency": 1
+                      },
+                      "account.totalBalance": {
+                        "ccy": 11798
+                      }
+                    },
+                    "externs": {}
+                  }
+                ],
                 "outcome": "emit TransferOutReserved",
                 "actions": [
                   {
@@ -2907,18 +4854,28 @@
                         "account",
                         "balance"
                       ],
-                      "index": null
+                      "index": {
+                        "kind": "var",
+                        "name": "currency"
+                      }
                     },
                     "value": {
                       "kind": "arith",
                       "op": "-",
                       "left": {
-                        "kind": "member",
-                        "object": {
-                          "kind": "var",
-                          "name": "account"
+                        "kind": "index",
+                        "collection": {
+                          "kind": "member",
+                          "object": {
+                            "kind": "var",
+                            "name": "account"
+                          },
+                          "field": "balance"
                         },
-                        "field": "balance"
+                        "index": {
+                          "kind": "var",
+                          "name": "currency"
+                        }
                       },
                       "right": {
                         "kind": "var",
@@ -2932,7 +4889,7 @@
             ]
           }
         ],
-        "sha256": "a605ddb530645eb7e6ff5cfb083e54e6e5cf73dd8a19c3448e7dc298cf3bc3d0"
+        "sha256": "3d77d3a5d98dc65bb06797befdac88e2acc6303493d2488f792cbded22daf7a2"
       }
     }
   ],
@@ -2953,13 +4910,12 @@
             }
           },
           "value": {
-            "kind": "var",
-            "name": "reservation"
+            "kind": "none"
           },
           "source": "post"
         }
       ],
-      "foldSha256": "225e584fbb0c9f86eff23a8129370c09cc3363950711a4f34252b5ae84cc2e85",
+      "foldSha256": "4b3dfa2941b6e797f0ba2271e94384c69c9a0a919d8385556d35fcdf3a73786f",
       "sourceRuleIds": [
         "OK"
       ]
@@ -2980,8 +4936,7 @@
             }
           },
           "value": {
-            "kind": "var",
-            "name": "reservation"
+            "kind": "none"
           },
           "source": "post"
         },
@@ -2991,18 +4946,64 @@
               "state",
               "balance"
             ],
-            "index": null
+            "index": {
+              "kind": "var",
+              "name": "currency"
+            }
           },
           "value": {
             "kind": "arith",
             "op": "+",
             "left": {
-              "kind": "member",
-              "object": {
-                "kind": "var",
-                "name": "account"
+              "kind": "index",
+              "collection": {
+                "kind": "member",
+                "object": {
+                  "kind": "var",
+                  "name": "account"
+                },
+                "field": "balance"
               },
-              "field": "balance"
+              "index": {
+                "kind": "var",
+                "name": "currency"
+              }
+            },
+            "right": {
+              "kind": "var",
+              "name": "amount"
+            }
+          },
+          "source": "post"
+        },
+        {
+          "target": {
+            "segments": [
+              "state",
+              "totalBalance"
+            ],
+            "index": {
+              "kind": "var",
+              "name": "currency"
+            }
+          },
+          "value": {
+            "kind": "arith",
+            "op": "+",
+            "left": {
+              "kind": "index",
+              "collection": {
+                "kind": "member",
+                "object": {
+                  "kind": "var",
+                  "name": "account"
+                },
+                "field": "totalBalance"
+              },
+              "index": {
+                "kind": "var",
+                "name": "currency"
+              }
             },
             "right": {
               "kind": "var",
@@ -3012,7 +5013,7 @@
           "source": "post"
         }
       ],
-      "foldSha256": "d210fc9252161643fa7d13d293b3916fbd510ea0f71b03c7c219889d26ba9250",
+      "foldSha256": "4ab29b1e0918e77cd7970cd567abc4d5dfd77d3a9af78c6e7bb979426b6dbc14",
       "sourceRuleIds": [
         "OK"
       ]
@@ -3033,13 +5034,48 @@
             }
           },
           "value": {
-            "kind": "var",
-            "name": "reservation"
+            "kind": "none"
+          },
+          "source": "post"
+        },
+        {
+          "target": {
+            "segments": [
+              "state",
+              "totalBalance"
+            ],
+            "index": {
+              "kind": "var",
+              "name": "currency"
+            }
+          },
+          "value": {
+            "kind": "arith",
+            "op": "-",
+            "left": {
+              "kind": "index",
+              "collection": {
+                "kind": "member",
+                "object": {
+                  "kind": "var",
+                  "name": "account"
+                },
+                "field": "totalBalance"
+              },
+              "index": {
+                "kind": "var",
+                "name": "currency"
+              }
+            },
+            "right": {
+              "kind": "var",
+              "name": "amount"
+            }
           },
           "source": "post"
         }
       ],
-      "foldSha256": "da5e7bbaa271fa6eee4b5a2e9244ee3de4a80960f833272299ceb6277a54c2a1",
+      "foldSha256": "8cdde2487d3eb0b9c79c9505ffbcae7e4472710dba7827114331f93f3bb71c2e",
       "sourceRuleIds": [
         "OK"
       ]
@@ -3087,8 +5123,7 @@
             }
           },
           "value": {
-            "kind": "var",
-            "name": "reservation"
+            "kind": "none"
           },
           "source": "post"
         },
@@ -3098,18 +5133,28 @@
               "state",
               "balance"
             ],
-            "index": null
+            "index": {
+              "kind": "var",
+              "name": "currency"
+            }
           },
           "value": {
             "kind": "arith",
             "op": "+",
             "left": {
-              "kind": "member",
-              "object": {
-                "kind": "var",
-                "name": "account"
+              "kind": "index",
+              "collection": {
+                "kind": "member",
+                "object": {
+                  "kind": "var",
+                  "name": "account"
+                },
+                "field": "balance"
               },
-              "field": "balance"
+              "index": {
+                "kind": "var",
+                "name": "currency"
+              }
             },
             "right": {
               "kind": "var",
@@ -3119,7 +5164,7 @@
           "source": "post"
         }
       ],
-      "foldSha256": "4fa26989a0b0698e4a42a14bad4a4b7ec7dde518c7b9b36f40b17d5fe58a458d",
+      "foldSha256": "1e434982dc522520e9684c90ede1040f0c803b1bc37c00c5862da5a602ec8ed7",
       "sourceRuleIds": [
         "OK"
       ]
@@ -3151,18 +5196,28 @@
               "state",
               "balance"
             ],
-            "index": null
+            "index": {
+              "kind": "var",
+              "name": "currency"
+            }
           },
           "value": {
             "kind": "arith",
             "op": "-",
             "left": {
-              "kind": "member",
-              "object": {
-                "kind": "var",
-                "name": "account"
+              "kind": "index",
+              "collection": {
+                "kind": "member",
+                "object": {
+                  "kind": "var",
+                  "name": "account"
+                },
+                "field": "balance"
               },
-              "field": "balance"
+              "index": {
+                "kind": "var",
+                "name": "currency"
+              }
             },
             "right": {
               "kind": "var",
@@ -3172,7 +5227,7 @@
           "source": "post"
         }
       ],
-      "foldSha256": "e4410fad108602e78d23cb1adfb6e7576f9b119b0aeed71937de0daef0d2785d",
+      "foldSha256": "3450b08b0b24ac56423913d2318639e1e4e91ee27ca32707f376a9948be9d555",
       "sourceRuleIds": [
         "OK"
       ]
@@ -3191,20 +5246,10 @@
       "unconsumedNumericEventFields": [],
       "unconsumedNestedEventFields": [],
       "deadStateFields": [],
-      "writeOnlyStateFields": [
-        "Account.transferOut",
-        "Account.transferIn"
-      ],
+      "writeOnlyStateFields": [],
       "unwrittenStateFields": [],
       "deadNestedStateFields": [],
-      "writeOnlyNestedStateFields": [
-        "Account.transferOut{}.counterparty",
-        "Account.transferOut{}.amount",
-        "Account.transferOut{}.orderRef",
-        "Account.transferIn{}.counterparty",
-        "Account.transferIn{}.amount",
-        "Account.transferIn{}.orderRef"
-      ],
+      "writeOnlyNestedStateFields": [],
       "unwrittenNestedStateFields": [],
       "unusedCommandParameters": [],
       "unusedPortParameters": [],

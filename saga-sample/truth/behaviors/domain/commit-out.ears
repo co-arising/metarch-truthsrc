@@ -2,8 +2,10 @@
 slice Account.CommitTransferOut
 rules:
   [BAD_AMOUNT] IF amount <= 0 THEN SHALL reject request with BAD_AMOUNT
-  [OK] WHILE amount > 0
+  [RESERVATION_MISMATCH] IF not (transactionId in account.transferOut and account.transferOut[transactionId].amount == amount and account.transferOut[transactionId].currency == currency) THEN SHALL reject request with RESERVATION_MISMATCH
+  [OK] WHILE amount > 0 and transactionId in account.transferOut and account.transferOut[transactionId].amount == amount and account.transferOut[transactionId].currency == currency
         WHEN CommitTransferOut
         SHALL emit TransferOutCommitted
         post:
-          account.transferOut'[transactionId] = reservation
+          account.transferOut'[transactionId] = none
+          account.totalBalance'[currency] = account.totalBalance[currency] - amount

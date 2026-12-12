@@ -326,6 +326,7 @@ Payload vocabulary (each key passes through untouched; generators consume them):
 | `entity` | the one state entity of this aggregate (RF1: required) |
 | `identifier` | identity field `{name, dataType, origin}` (RF2: required) |
 | `stateFields[]` | state fields `{name, dataType, origin, writtenBy[], role}` (RF3: `dataType` required) |
+| `stateFunctions[]` | state derived functions `{name, params[{name, type}], returns, expr, desc?, ruleRef?}` — pure derived quantities over state, inlined by the SMT gate and generated as `<Agg>StateFunctions`; never stored (model.yaml aggregates declare them beside `stateFields`) |
 | `statusEnum[]` | legal status values |
 | `aggregateRuleRefs[]` | aggregate invariants `{ruleId, errCode, desc}` |
 | `statusTransitions` | event → status it sets |

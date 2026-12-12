@@ -57,7 +57,7 @@ object StrictProbe {
         new MoneyTransferReconciliationRepositoryImpl)
       val client = new MoneyTransferSagaClient(classic, definition)
 
-      val txArgs = MoneyTransferArgs("acct-a", "acct-b", 100, "order-1")
+      val txArgs = MoneyTransferArgs("acct-a", "acct-b", 100, "CNY", "order-1")
       val start1 = Await.result(
         client.start(MoneyTransferInvocationFace.StartRequest("tx-1", txArgs)), 15.seconds)
       println("start1=" + start1)

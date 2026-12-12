@@ -33,6 +33,7 @@
     "generated-scaffold/scala/example/transfer/application/projection/TxSession.scala",
     "generated-scaffold/scala/example/transfer/domain/entities/AccountAxioms.scala",
     "generated-scaffold/scala/example/transfer/domain/entities/AccountEntity.scala",
+    "generated-scaffold/scala/example/transfer/domain/entities/AccountStateFunctions.scala",
     "generated-scaffold/scala/example/transfer/domain/entities/behaviors/AccountEventHandler.scala",
     "generated-scaffold/scala/example/transfer/domain/invariants/AccountRules.scala",
     "generated-scaffold/scala/example/transfer/domain/invariants/params/AccountRuleParams.scala",

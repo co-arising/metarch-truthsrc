@@ -2,8 +2,9 @@
 slice Account.CancelIncomingTransfer
 rules:
   [BAD_AMOUNT] IF amount <= 0 THEN SHALL reject request with BAD_AMOUNT
-  [OK] WHILE amount > 0
+  [RESERVATION_MISMATCH] IF not (transactionId in account.transferIn and account.transferIn[transactionId].amount == amount and account.transferIn[transactionId].currency == currency) THEN SHALL reject request with RESERVATION_MISMATCH
+  [OK] WHILE amount > 0 and transactionId in account.transferIn and account.transferIn[transactionId].amount == amount and account.transferIn[transactionId].currency == currency
         WHEN CancelIncomingTransfer
         SHALL emit TransferInCancelled
         post:
-          account.transferIn'[transactionId] = reservation
+          account.transferIn'[transactionId] = none

@@ -64,7 +64,7 @@ object PlayAssemblyProbe {
 
       implicit val system: akka.actor.typed.ActorSystem[Nothing] = classic.toTyped
       implicit val ec: ExecutionContext = classic.dispatcher
-      val txArgs = MoneyTransferArgs("acct-a", "acct-b", 100, "order-play")
+      val txArgs = MoneyTransferArgs("acct-a", "acct-b", 100, "CNY", "order-play")
       val started = Await.result(client.start(
         MoneyTransferInvocationFace.StartRequest("tx-play-1", txArgs)), 15.seconds)
       println("start=" + started)
@@ -77,7 +77,7 @@ object PlayAssemblyProbe {
       val stateA = ProbeSupport.stateOf(repo, "acct-a")
       val stateB = ProbeSupport.stateOf(repo, "acct-b")
       println("stateA=" + stateA + " stateB=" + stateB)
-      ProbeSupport.check("balances", stateA.balance == 900L && stateB.balance == 1100L)
+      ProbeSupport.check("balances", stateA.balance == Map("CNY" -> 900L) && stateB.balance == Map("CNY" -> 1100L))
       ProbeSupport.check("reservations-emptied",
         stateA.transferOut.isEmpty && stateB.transferIn.isEmpty)
 

@@ -1,13 +1,15 @@
 
 slice Account.ReserveTransferOut
 axioms:
-  [AX-BALANCE-NONNEGATIVE] ALWAYS account.balance >= 0
+  [AX-BALANCE-NONNEGATIVE] ALWAYS account.balance[ccy] >= 0
+  [AX-CONSERVATION] ALWAYS totalEquity(ccy) == account.totalBalance[ccy]
 rules:
   [BAD_AMOUNT] IF amount <= 0 THEN SHALL reject request with BAD_AMOUNT
-  [INSUFFICIENT_BALANCE] IF amount > account.balance THEN SHALL reject request with INSUFFICIENT_BALANCE
-  [OK] WHILE amount > 0 and amount <= account.balance
+  [ALREADY_RESERVED] IF transactionId in account.transferOut THEN SHALL reject request with ALREADY_RESERVED
+  [INSUFFICIENT_BALANCE] IF amount > account.balance[currency] THEN SHALL reject request with INSUFFICIENT_BALANCE
+  [OK] WHILE amount > 0 and amount <= account.balance[currency] and not (transactionId in account.transferOut)
         WHEN ReserveTransferOut
         SHALL emit TransferOutReserved
         post:
           account.transferOut'[transactionId] = reservation
-          account.balance' = account.balance - amount
+          account.balance'[currency] = account.balance[currency] - amount

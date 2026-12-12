@@ -32,9 +32,9 @@ import { parseEars } from '../lib/ears/parser.mjs';
 import { normalizeEars } from '../lib/ears/normalize.mjs';
 import {
   alphaExprKey,
-  buildVerificationScripts,
   createSmtContext,
 } from '../lib/ears/smt-encoder.mjs';
+import { buildVerificationScripts } from '../lib/ears/smt-verification.mjs';
 import { runSmtJob } from '../lib/ears/smt-solver.mjs';
 import { checkContracts } from '../lib/v2/surface-registry.mjs';
 

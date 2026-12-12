@@ -26,5 +26,5 @@ if (variant === 'terminal-compensate') {
   saga.errorRules = { nonRetryable: ['BAD_AMOUNT'] };
 }
 fs.mkdirSync(path.join(truthDir, 'structures'), { recursive: true });
-fs.writeFileSync(path.join(truthDir, 'structures', 'model.yaml'), stringify(model));
+fs.writeFileSync(path.join(truthDir, 'structures', 'model.yaml'), stringify(model, { lineWidth: 0 }));
 console.log(`retry fixture truth (${variant}) -> ${truthDir}`);

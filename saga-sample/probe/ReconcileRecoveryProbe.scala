@@ -66,7 +66,7 @@ object ReconcileRecoveryProbe {
         new MoneyTransferReconciliationRepositoryImpl)
       val client = new MoneyTransferSagaClient(classic, definition)
 
-      val txArgs = MoneyTransferArgs("acct-a", "acct-b", 100, "order-stuck")
+      val txArgs = MoneyTransferArgs("acct-a", "acct-b", 100, "CNY", "order-stuck")
       val started = Await.result(client.start(
         MoneyTransferInvocationFace.StartRequest("tx-stuck-1", txArgs)), 15.seconds)
       println("start=" + started)
@@ -84,7 +84,7 @@ object ReconcileRecoveryProbe {
       val beforeB = ProbeSupport.stateOf(repo, "acct-b")
       println("beforeA=" + beforeA + " beforeB=" + beforeB)
       ProbeSupport.check("no-effect-before-reconcile",
-        beforeA.balance == 1000L && beforeB.balance == 1000L &&
+        beforeA.balance == Map("CNY" -> 1000L) && beforeB.balance == Map("CNY" -> 1000L) &&
           beforeA.transferOut.isEmpty && beforeB.transferIn.isEmpty)
       val stillStuck = Await.result(client.status("tx-stuck-1"), 15.seconds)
       ProbeSupport.check("recovery-inert-until-authorized",
@@ -110,7 +110,7 @@ object ReconcileRecoveryProbe {
       val afterB = ProbeSupport.stateOf(repo, "acct-b")
       println("afterA=" + afterA + " afterB=" + afterB)
       ProbeSupport.check("balances-after-recovery",
-        afterA.balance == 900L && afterB.balance == 1100L)
+        afterA.balance == Map("CNY" -> 900L) && afterB.balance == Map("CNY" -> 1100L))
       ProbeSupport.check("reservations-emptied-after-recovery",
         afterA.transferOut.isEmpty && afterB.transferIn.isEmpty)
 

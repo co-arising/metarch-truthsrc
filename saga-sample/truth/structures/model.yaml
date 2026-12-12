@@ -6,35 +6,56 @@ valueObjects:
     fields:
       - counterparty: String
       - amount: Int
+      - currency: String
       - orderRef: String
   - name: RecordIncoming
     fields:
       - counterparty: String
       - amount: Int
+      - currency: String
       - orderRef: String
   - name: MoneyTransferArgs
     fields:
       - fromAccount: String
       - toAccount: String
       - amount: Int
+      - currency: String
       - orderRef: String
 aggregates:
   - name: Account
     aliases: [account, state]
     stateFields:
       - name: balance
-        type: Int
-        default: 1000
+        type: Map[String, Int]
+        default: { CNY: 1000 }
+      - name: totalBalance
+        type: Map[String, Int]
+        default: { CNY: 1000 }
       - name: transferOut
         type: Map[String, TransferOut]
       - name: transferIn
         type: Map[String, RecordIncoming]
+    ruleRefs:
+      BAD_AMOUNT: "Transfer amount must be positive."
+      INSUFFICIENT_BALANCE: "Available balance in the transfer currency must cover the amount."
+      ALREADY_RESERVED: "A transactionId may hold at most one transfer-out reservation."
+      RESERVATION_MISMATCH: "Confirm/cancel must match the held reservation amount and currency."
+      IR-ACCOUNT-CONSERVATION-001: "Per currency, available balance plus transfer-out reservations equals total balance."
+    stateFunctions:
+      - name: totalEquity
+        params:
+          - ccy: String
+        returns: Int
+        expr: "account.balance[ccy] + sum(account.transferOut.values.amount where currency == ccy)"
+        desc: "Per-currency total equity: available balance plus amounts reserved for transfer out in that currency (derived, never stored)."
+        ruleRef: IR-ACCOUNT-CONSERVATION-001
     commands:
       - name: ReserveTransferOut
         parameters:
           - transactionId: String
           - counterparty: String
           - amount: Int
+          - currency: String
           - orderRef: String
         produces: [TransferOutReserved]
       - name: CommitTransferOut
@@ -42,6 +63,7 @@ aggregates:
           - transactionId: String
           - counterparty: String
           - amount: Int
+          - currency: String
           - orderRef: String
         produces: [TransferOutCommitted]
       - name: ReleaseTransferOut
@@ -49,6 +71,7 @@ aggregates:
           - transactionId: String
           - counterparty: String
           - amount: Int
+          - currency: String
           - orderRef: String
         produces: [TransferOutReleased]
       - name: RecordIncomingTransfer
@@ -56,6 +79,7 @@ aggregates:
           - transactionId: String
           - counterparty: String
           - amount: Int
+          - currency: String
           - orderRef: String
         produces: [TransferInRecorded]
       - name: CommitTransferIn
@@ -63,6 +87,7 @@ aggregates:
           - transactionId: String
           - counterparty: String
           - amount: Int
+          - currency: String
           - orderRef: String
         produces: [TransferInCommitted]
       - name: CancelIncomingTransfer
@@ -70,6 +95,7 @@ aggregates:
           - transactionId: String
           - counterparty: String
           - amount: Int
+          - currency: String
           - orderRef: String
         produces: [TransferInCancelled]
     events:
@@ -78,36 +104,42 @@ aggregates:
           - transactionId: String
           - counterparty: String
           - amount: Int
+          - currency: String
           - orderRef: String
       - name: TransferOutCommitted
         fields:
           - transactionId: String
           - counterparty: String
           - amount: Int
+          - currency: String
           - orderRef: String
       - name: TransferOutReleased
         fields:
           - transactionId: String
           - counterparty: String
           - amount: Int
+          - currency: String
           - orderRef: String
       - name: TransferInRecorded
         fields:
           - transactionId: String
           - counterparty: String
           - amount: Int
+          - currency: String
           - orderRef: String
       - name: TransferInCommitted
         fields:
           - transactionId: String
           - counterparty: String
           - amount: Int
+          - currency: String
           - orderRef: String
       - name: TransferInCancelled
         fields:
           - transactionId: String
           - counterparty: String
           - amount: Int
+          - currency: String
           - orderRef: String
 sagas:
   - name: moneyTransfer
@@ -146,5 +178,6 @@ sagas:
     reconciliation:
       columns:
         - { name: amount, from: amount }
+        - { name: currency, from: currency }
         - { name: orderRef, from: orderRef }
         - { name: counterparty, from: counterparty }

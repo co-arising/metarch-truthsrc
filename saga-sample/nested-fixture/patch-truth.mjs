@@ -40,5 +40,5 @@ saga.reconciliation.columns.push(
   { name: 'recipientCity', from: 'recipient.address.city' },
 );
 fs.mkdirSync(path.join(truthDir, 'structures'), { recursive: true });
-fs.writeFileSync(path.join(truthDir, 'structures', 'model.yaml'), stringify(model));
+fs.writeFileSync(path.join(truthDir, 'structures', 'model.yaml'), stringify(model, { lineWidth: 0 }));
 console.log(`nested fixture truth -> ${truthDir}`);

@@ -92,7 +92,7 @@ object ReconciliationProbe {
 
       def runTransfer(txId: String, amount: Int, orderRef: String): Unit = {
         val started = Await.result(client.start(MoneyTransferInvocationFace.StartRequest(
-          txId, MoneyTransferArgs("acct-a", "acct-b", amount, orderRef))), 15.seconds)
+          txId, MoneyTransferArgs("acct-a", "acct-b", amount, "CNY", orderRef))), 15.seconds)
         println(s"start[$txId]=" + started)
         ProbeSupport.check(s"start-accepted-$txId",
           started.isInstanceOf[MoneyTransferInvocationFace.StartOutcome.Accepted])
@@ -122,7 +122,7 @@ object ReconciliationProbe {
         ("transferIn", "confirm", "confirmed", "in", "acct-b")))
       ProbeSupport.check("reconciliation-business-columns",
         entries1.forall(e => e.saga == "moneyTransfer" && e.amount == 100L &&
-          e.orderRef == "order-1" &&
+          e.orderRef == "order-1" && e.currency == "CNY" &&
           ((e.participantRole == "transferOut" && e.counterparty == "acct-b") ||
            (e.participantRole == "transferIn" && e.counterparty == "acct-a"))))
 
@@ -147,7 +147,7 @@ object ReconciliationProbe {
       val handler = new MoneyTransferReconciliationProjectionHandler(reconciliation, DomainEventDecoder.decode)
       val replayEnvelope = EventEnvelope[Any](
         Sequence(9999L), "Account|acct-a", 9999L,
-        AccountEntity.TransferOutReserved("tx-recon-1", TransferOut("acct-b", 100L, "order-1")),
+        AccountEntity.TransferOutReserved("tx-recon-1", TransferOut("acct-b", 100L, "CNY", "order-1")),
         original.occurredAt.toEpochMilli)
       (1 to 2).foreach { _ =>
         val session = new ScalikeJdbcProjectionSession()
@@ -162,7 +162,7 @@ object ReconciliationProbe {
       runTransfer("tx-recon-2", 50, "order-2")
       val entries2 = awaitEntries("tx-recon-2", 4)
       ProbeSupport.check("second-transfer-rows-landed",
-        entries2.size == 4 && entries2.forall(e => e.amount == 50L && e.orderRef == "order-2"))
+        entries2.size == 4 && entries2.forall(e => e.amount == 50L && e.currency == "CNY" && e.orderRef == "order-2"))
       val total = Await.result(reconciliation.entries(
         java.time.Instant.now().minusSeconds(3600), java.time.Instant.now().plusSeconds(3600)), 15.seconds)
       ProbeSupport.check("no-duplicate-rows", total.size == 8)

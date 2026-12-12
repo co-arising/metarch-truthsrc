@@ -33,6 +33,11 @@
 //   phase command's decide entry carries the generated AlreadyApplied
 //   state guard (prepare held / confirm+cancel absent); the guard
 //   derivation and both renderings must stay wired in scala-domain.
+// - State derived functions (2026-12-12): the SMT encoder must inline
+//   stateFunction calls (never an uninterpreted function) and give
+//   map-projection sums a put/remove transition relation; the Scala
+//   renderer must render sum(map.values.field where ...) as a filtered
+//   fold, never the legacy BigDecimal(b.toString) over a Map.
 // - Participant saga assembly (H-22): orchestration must route complete
 //   participant declarations to the real SagaDefinition/PhasePort/
 //   reconciliation emission, never the string-fold shadow module; the
@@ -136,6 +141,29 @@ function auditSagaWiring(root) {
   return violations;
 }
 
+// State derived function wiring: inline expansion + aggregate-sum
+// transition in SMT, filtered-fold rendering in Scala.
+function auditStateFunctions(root) {
+  const violations = [];
+  const smt = path.join(root, "lib/ears/smt-encoder.mjs");
+  const simplify = path.join(root, "lib/v2/targets/scala-play/ears-simplify.mjs");
+  if (!fs.existsSync(smt) || !fs.existsSync(simplify)) return violations;
+  const smtText = fs.readFileSync(smt, "utf8");
+  const simplifyText = fs.readFileSync(simplify, "utf8");
+  for (const [text, needle, label] of [
+    [smtText, "expandStateFunctionCalls", "stateFunction call inline expansion in SMT"],
+    [smtText, "encodeAggSumTransitions", "map-projection sum put/remove transition relation"],
+    [simplifyText, ".values", "sum map.values projection rendering"],
+    [simplifyText, ".filter(v =>", "sum where-filter rendering"],
+  ]) {
+    if (!text.includes(needle)) violations.push({ rule: "counterexample/state-function-wiring", message: `missing ${label} (${needle}); state derived functions would degrade to uninterpreted functions or broken Scala` });
+  }
+  if (/foldLeft\(BigDecimal\("0\.00"\)\)\(\(a, b\) => a \+ BigDecimal\(b\.toString\)\)/.test(simplifyText)) {
+    violations.push({ rule: "counterexample/state-function-wiring", message: "ears-simplify.mjs restored the legacy sum rendering foldLeft(BigDecimal(b.toString)), which breaks on Map projections and hides the summand type" });
+  }
+  return violations;
+}
+
 export function auditCounterexamples(root) {
   const violations = [];
   let silentNumericDefaults = 0;
@@ -182,6 +210,7 @@ export function auditCounterexamples(root) {
   violations.push(...auditSagaWiring(root));
   violations.push(...auditParticipantPhaseGuard(root));
   violations.push(...auditDomainTxContext(root));
+  violations.push(...auditStateFunctions(root));
   if (silentNumericDefaults > BASELINES.silentNumericDefaults) {
     violations.push({ rule: "counterexample/silent-numeric-default", message: `silent numeric defaults ${silentNumericDefaults} > baseline ${BASELINES.silentNumericDefaults} (ratchet, only down; H-14)` });
   }

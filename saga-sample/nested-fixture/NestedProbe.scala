@@ -40,7 +40,7 @@ object NestedProbe {
         city = "Beijing",
         postcode = "100000",
         geo = GeoPoint(latitude = BigDecimal("39.90"), longitude = BigDecimal("116.40"))))
-    val txArgs = MoneyTransferArgs("acct-a", "acct-b", 100, "order-nested-1", recipient)
+    val txArgs = MoneyTransferArgs("acct-a", "acct-b", 100, "CNY", "order-nested-1", recipient)
 
     // args codec: nested record survives encode/decode whole.
     val encoded = MoneyTransferSagaDefinition.argsCodec.encode(txArgs)
@@ -52,7 +52,7 @@ object NestedProbe {
       MoneyTransferSagaDefinition.argsCodec.decode(encoded).toOption.contains(txArgs))
 
     // Receipt whole: declared recipient field, events => receipt.
-    val reservation = TransferOut("acct-b", 100, "order-nested-1", recipient)
+    val reservation = TransferOut("acct-b", 100, "CNY", "order-nested-1", recipient)
     val reserved = AccountEntity.TransferOutReserved("tx-nested-1", reservation)
     val prepareReceipt = MoneyTransferReceipts.TransferOutPrepareReceiptHelper
       .fromEvents("acct-a")(Vector(reserved))
@@ -149,7 +149,7 @@ object NestedProbe {
       val stateB = Await.result(repo.entityRefFor("acct-b")
         .ask[AccountEntity.State](replyTo => AccountProtocol.GetState(replyTo)), 15.seconds)
       println("stateA=" + stateA + " stateB=" + stateB)
-      check("balances", stateA.balance == 900 && stateB.balance == 1100)
+      check("balances", stateA.balance == Map("CNY" -> 900L) && stateB.balance == Map("CNY" -> 1100L))
       check("reservations-emptied",
         stateA.transferOut.isEmpty && stateB.transferIn.isEmpty)
       println("NESTED-PROBE-ALL-PASS")

@@ -6,10 +6,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  buildVerificationScripts,
   createSmtContext,
   extractScalarLiteralBounds,
 } from '../lib/ears/smt-encoder.mjs';
+import { buildVerificationScripts } from '../lib/ears/smt-verification.mjs';
 import { parseEars } from '../lib/ears/parser.mjs';
 import { normalizeEars } from '../lib/ears/normalize.mjs';
 import { synthesizeFirstHitWitnesses } from '../lib/v2/first-hit-witness.mjs';

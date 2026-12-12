@@ -96,7 +96,7 @@ object RetryProbe {
         Await.result(client.start(MoneyTransferInvocationFace.StartRequest(txId, txArgs)), 15.seconds)
 
       if (scenario == "single-step-admin") {
-        val txArgs = MoneyTransferArgs("acct-a", "acct-b", 100, "order-step")
+        val txArgs = MoneyTransferArgs("acct-a", "acct-b", 100, "CNY", "order-step")
         val started = Await.result(client.start(
           MoneyTransferInvocationFace.StartRequest("tx-step", txArgs, singleStep = true)), 15.seconds)
         println("started=" + started)
@@ -108,7 +108,7 @@ object RetryProbe {
         check("single-step-paused-before-first-step",
           paused.paused && paused.status == RetryStatus.Preparing)
         check("single-step-no-effect-while-paused",
-          stateOf(repo, "acct-a").balance == 1000 &&
+          stateOf(repo, "acct-a").balance == Map("CNY" -> 1000L) &&
             stateOf(repo, "acct-a").transferOut.isEmpty)
         // Admin ops that do not apply are denied, never silent.
         val fix = Await.result(client.fixStep("tx-step", "transferOut", Phase.Commit), 15.seconds)
@@ -132,12 +132,12 @@ object RetryProbe {
         val status = poll("tx-step", RetryStatus.Succeeded)
         check("single-step-succeeded", status.status == RetryStatus.Succeeded)
         check("single-step-balances",
-          stateOf(repo, "acct-a").balance == 900 && stateOf(repo, "acct-b").balance == 1100)
+          stateOf(repo, "acct-a").balance == Map("CNY" -> 900L) && stateOf(repo, "acct-b").balance == Map("CNY" -> 1100L))
         val late = Await.result(client.proceed("tx-step"), 15.seconds)
         check("proceed-denied-when-terminal",
           late.isInstanceOf[MoneyTransferInvocationFace.StartOutcome.Denied])
       } else if (scenario == "terminal-compensate") {
-        val txArgs = MoneyTransferArgs("acct-a", "acct-b", 1500, "order-term")
+        val txArgs = MoneyTransferArgs("acct-a", "acct-b", 1500, "CNY", "order-term")
         val started = start("tx-term", txArgs)
         println("started=" + started)
         check("terminal-start-accepted",
@@ -149,11 +149,11 @@ object RetryProbe {
         val stateB = stateOf(repo, "acct-b")
         println("stateA=" + stateA + " stateB=" + stateB)
         check("terminal-balances-untouched",
-          stateA.balance == 1000 && stateB.balance == 1000)
+          stateA.balance == Map("CNY" -> 1000L) && stateB.balance == Map("CNY" -> 1000L))
         check("terminal-compensated-reservations-empty",
           stateA.transferOut.isEmpty && stateB.transferIn.isEmpty)
       } else {
-        val txArgs = MoneyTransferArgs("acct-a", "acct-b", 1500, "order-retry")
+        val txArgs = MoneyTransferArgs("acct-a", "acct-b", 1500, "CNY", "order-retry")
         val started = start("tx-retry", txArgs)
         println("started=" + started)
         check("retry-start-accepted",
@@ -162,7 +162,7 @@ object RetryProbe {
         // First reserve attempt is refused (balance 1000 < 1500) and
         // classified Unknown; fund acct-a during the backoff window.
         Thread.sleep(1000)
-        val fund = start("tx-fund", MoneyTransferArgs("acct-b", "acct-a", 600, "order-fund"))
+        val fund = start("tx-fund", MoneyTransferArgs("acct-b", "acct-a", 600, "CNY", "order-fund"))
         println("fund=" + fund)
         val fundStatus = poll("tx-fund", RetryStatus.Succeeded)
         check("fund-succeeded", fundStatus.status == RetryStatus.Succeeded)
@@ -174,7 +174,7 @@ object RetryProbe {
         val stateB = stateOf(repo, "acct-b")
         println("stateA=" + stateA + " stateB=" + stateB)
         check("effect-applied-exactly-once",
-          stateA.balance == 100 && stateB.balance == 1900)
+          stateA.balance == Map("CNY" -> 100L) && stateB.balance == Map("CNY" -> 1900L))
         check("reservations-emptied-after-commit",
           stateA.transferOut.isEmpty && stateB.transferIn.isEmpty)
         // Duplicate delivery of the same Start: idempotent, same identity.
@@ -188,7 +188,7 @@ object RetryProbe {
         val duplicate = Await.result(
           repo.entityRefFor("acct-a").ask[AccountProtocol.Reply](replyTo =>
             AccountProtocol.CommitTransferOut(
-              context = TxContext[TransferOut]("tx-retry", TransferOut("acct-b", 1500, "order-retry")),
+              context = TxContext[TransferOut]("tx-retry", TransferOut("acct-b", 1500, "CNY", "order-retry")),
               replyTo = replyTo))(Timeout(10.seconds)), 15.seconds)
         println("duplicate=" + duplicate)
         check("duplicate-phase-already-applied", duplicate match {
@@ -196,7 +196,7 @@ object RetryProbe {
           case _ => false
         })
         val after = stateOf(repo, "acct-a")
-        check("duplicate-moved-no-money", after.balance == 100)
+        check("duplicate-moved-no-money", after.balance == Map("CNY" -> 100L))
       }
       println("RETRY-PROBE-ALL-PASS " + scenario)
     } finally {

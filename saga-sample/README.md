@@ -19,10 +19,25 @@ only handwritten Scala is the two files under `handwritten/scala/`
      prepare/confirm/cancel commands with their expected
      (`reconcileOn`) events, plus `preCheck`, `onResult`,
      `resilience`, `errorRules`, and the reconciliation business
-     columns (`amount`, `orderRef`, `counterparty`).
+     columns (`amount`, `currency`, `orderRef`, `counterparty`).
    - `truth/behaviors/domain/*.ears` holds the EARS behavior rules for
      the six participant commands (reserve/commit/release,
-     record/commit/cancel), including the balance guard.
+     record/commit/cancel), including the per-currency balance guard.
+   - Account conservation is declared, not coded: `balance` and the
+     stored `totalBalance` are per-currency maps (opening default
+     `Map("CNY" -> 1000)`), and the state derived function
+     `totalEquity(ccy) = balance[ccy] + sum(transferOut.values.amount
+     where currency == ccy)` (truth `stateFunctions`, generated as
+     `AccountStateFunctions.totalEquity`, derived and never stored)
+     is tied to the stored total by the axiom
+     `ALWAYS totalEquity(ccy) == account.totalBalance[ccy]`, next to
+     the per-currency `balance[ccy] >= 0` axiom. The SMT gate inlines
+     the derived function and proves the axiom is preserved by every
+     slice's fold (reserve moves balance into a reservation, commit-out
+     drops both, release returns it, commit-in credits balance and
+     total together); the generated `checkAxioms`/`checkAfter` enforce
+     it again at runtime. Confirm/cancel posts write the reservation
+     removal honestly as `transferOut'[transactionId] = none`.
 2. **Canonical** (`canonical-v2.json`) is the compiled intermediate:
    `compile-v2` parses the truth, runs the SMT (Z3) hard gate over the
    EARS rules and axioms, and emits the canonical model. It is a
@@ -114,7 +129,11 @@ cd saga-sample
   aggregate commands prove a duplicate commit answers
   `AlreadyApplied` and does not credit twice, a duplicate prepare
   does not reserve twice, and a duplicate compensate does not
-  release twice. The guard is generated at every phase command's
+  release twice; every step asserts conservation numerically
+  (`totalEquity(CNY) == totalBalance(CNY)`: reserve 900 + 100
+  reserved = 1000, commit-out 900 = 900, commit-in 1100 = 1100), and
+  an overdraft reserve is refused `INSUFFICIENT_BALANCE`. The guard
+  is generated at every phase command's
   decide entry (prepare: reservation held; confirm/cancel:
   reservation absent, which means already closed because the
   coordinator only sends them after a confirmed prepare; no
@@ -225,15 +244,11 @@ saga-sample/
   `sagaTimeoutSeconds` > 5s default). A generated retry fixture is
   exercised by `retry-fixture/run-retry-fixture.sh` (not part of this
   sample's mainline truth).
-- **Full account conservation is not yet expressible**: the writable
-  subset is in the truth (`balance >= 0` axiom plus the
-  `INSUFFICIENT_BALANCE` guard, so reserve beyond balance is
-  refused). `balance + sum(reservations) = constant` needs a state
-  derived-function slot (Map summation, per-currency filtering) that
-  does not exist yet; likewise EARS postconditions have no
-  map-deletion syntax, so commit/cancel posts still describe the
-  reservation as present while the generated fold removes it (the
-  fold follows the participant phase).
+- **Expressiveness gaps are ledgered**: what the truth language
+  still cannot say (richer `where` filters, quantifiers inside state
+  derived functions, record-valued post expressions, and friends) is
+  recorded in `docs/expressiveness-ledger.md` in the generator repo,
+  with the conservation invariant as its first, now-closed entry.
 - **Authorizer and completion-surface defaults**: reconcile
   authorization denies by default until the handwritten slot is
   implemented; completion is observed by polling `status` (no
