@@ -7,7 +7,8 @@ with an exactly-once reconciliation projection. Everything under
 `generated-scaffold/` is generated from the truth in `truth/`; the
 only handwritten Scala is the two files under `handwritten/scala/`
 (plus a local dev config). Nothing here is published: see
-"Known limitations" for the snapshot dependencies that keep it local.
+"Known limitations" for the release-prep dependencies that keep it local
+until the owner tags the Central release.
 
 ## The path: truth -> canonical -> generated -> running
 
@@ -96,9 +97,10 @@ local compile by-product and is git-ignored, as are all `target/`
 directories.
 
 Compiling the generated project additionally requires the two
-locally published snapshot libraries named in
-`generated-scaffold/build.sbt` (`net.imadz` `common-core` and
-`saga-core`, publishLocal builds) — see "Known limitations".
+`net.imadz` libraries named in `generated-scaffold/build.sbt`
+(`common-core 0.2.2`, `saga-core 0.3.1`; publishLocal-verified,
+Maven Central release pending the owner's tags) — see
+"Known limitations".
 
 ```bash
 cd saga-sample/generated-scaffold
@@ -203,13 +205,16 @@ saga-sample/
 
 ## Known limitations
 
-- **Snapshot dependencies**: `build.sbt` depends on locally published
-  snapshots (`common-core 0.2.1+2-d6a20144-SNAPSHOT`,
-  `saga-core 0.3.0+3-8b2eb255-SNAPSHOT`). The sample reproduces on a
-  machine with those publishLocal artifacts; an external reader
-  cannot resolve them. Publishing requires tagging/releasing
-  common-core and saga-core, bumping the runtime profile, and
-  regenerating. Not done; timing is the owner's call.
+- **Release-prep dependencies**: `build.sbt` depends on
+  `common-core 0.2.2` and `saga-core 0.3.1` (release prep
+  2026-12-12; saga-core 0.3.1 is the owner's call, common-core
+  0.2.2 suggested pending confirmation). Both are publishLocal-
+  verified on the owner's machine, so the sample compiles and its
+  probes pass there; neither is on Maven Central yet, so an
+  external reader cannot resolve them until the owner pushes the
+  release tags (common-core first, then saga-core, whose POM
+  depends on common-core 0.2.2). After Central release, re-pin
+  `sagaSha256` in `lib/runtime-profile.mjs` to the Central jar.
 - **Saga args/context field shapes**: scalars (`String`/`Int`/
   `Decimal`/`Bool`) and nested value-object records to any depth
   (e.g. `recipient: Recipient{address: Address{geo: GeoPoint}}`).
