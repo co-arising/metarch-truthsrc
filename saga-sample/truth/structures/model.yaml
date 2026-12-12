@@ -138,8 +138,11 @@ sagas:
       - positive: amount
       - distinct: [fromAccount, toAccount]
     onResult: TransferCompleted
-    resilience: { maxRetries: 5, timeoutPerAttemptSeconds: 5, recovery: retryIfOngoing }
-    errorRules: { nonRetryable: [BAD_AMOUNT] }
+    # recovery defaults to verified (query + receipt + authorized
+    # Reconcile). Retry-only slots (resilience.maxRetries/backoff/
+    # recovery, errorRules) belong to recovery: retry and are compile
+    # errors here; timeoutPerAttemptSeconds is shared by both modes.
+    resilience: { timeoutPerAttemptSeconds: 5 }
     reconciliation:
       columns:
         - { name: amount, from: amount }

@@ -197,15 +197,19 @@ saga-sample/
   Widening needs generated JSON formats for value objects first, then
   record/sequence/optional support across codec, context lineage,
   reconciliation columns, and proto.
-- **Resilience declarations are only partly consumed**: truth
-  declares `resilience: { maxRetries: 5, timeoutPerAttemptSeconds: 5,
-  recovery: retryIfOngoing }` and `errorRules`. The timeout is
-  consumed (truth > bindings `sagaTimeoutSeconds` > 5s default);
-  the strict coordinator has no retry/recovery/error-rule slots, so
-  `maxRetries`, `recovery`, and `errorRules` are currently recorded
-  in the generated definition as declared-but-unconsumed rather than
-  silently dropped. Whether strict grows those slots or truth drops
-  them is undecided.
+- **Two recovery modes**: a saga declares `recovery: verified|retry`
+  (default `verified`, this sample: reservation query + receipt
+  paradigm + authorized Reconcile). `recovery: retry` generates the
+  idempotent-retry coordinator instead — no receipt codec, no
+  verification command, no authorizer; it retries under the declared
+  policy and the participant `AlreadyApplied` guard applies the
+  effect at most once. Retry-only declarations
+  (`resilience.maxRetries`/`backoff`/`recovery`, `errorRules`, phase
+  receipt fields) are compile errors in verified mode;
+  `resilience.timeoutPerAttemptSeconds` is shared (truth > bindings
+  `sagaTimeoutSeconds` > 5s default). A generated retry fixture is
+  exercised by `retry-fixture/run-retry-fixture.sh` (not part of this
+  sample's mainline truth).
 - **Full account conservation is not yet expressible**: the writable
   subset is in the truth (`balance >= 0` axiom plus the
   `INSUFFICIENT_BALANCE` guard, so reserve beyond balance is

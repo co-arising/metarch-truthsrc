@@ -94,6 +94,46 @@ function auditParticipantPhaseGuard(root) {
   return violations;
 }
 
+function auditSagaWiring(root) {
+  const violations = [];
+  const orch = path.join(root, "lib/v2/targets/scala-play/orchestration.mjs");
+  const sagaDef = path.join(root, "lib/v2/targets/scala-play/saga-definition.mjs");
+  if (fs.existsSync(orch) && fs.existsSync(sagaDef)) {
+    const orchText = fs.readFileSync(orch, "utf8");
+    const sagaText = fs.readFileSync(sagaDef, "utf8");
+    if (!orchText.includes("emitParticipantSaga")) {
+      violations.push({ rule: "counterexample/saga-shadow-module", message: "orchestration.mjs no longer routes participant sagas to emitParticipantSaga; participant sagas would fall back to the string-fold shadow module (H-22)" });
+    }
+    const sharedWiring = path.join(root, "lib/v2/targets/scala-play/saga-wiring-shared.mjs");
+    const sharedText = fs.existsSync(sharedWiring) ? fs.readFileSync(sharedWiring, "utf8") : "";
+    const retryDef = path.join(root, "lib/v2/targets/scala-play/saga-retry-definition.mjs");
+    const retryText = fs.existsSync(retryDef) ? fs.readFileSync(retryDef, "utf8") : "";
+    if (/(?<![\w.])context\.payload\./.test(sagaText + sharedText + retryText)) {
+      violations.push({ rule: "counterexample/txcontext-unpacked", message: "saga-definition.mjs unpacks TxContext via context.payload.* instead of passing the context whole into the participant command" });
+    }
+    for (const [needle, label] of [
+      ["RetrySagaDefinition(", "retry-mode SagaDefinition assembly (two recovery modes)"],
+      ["RetryPhasePort(request =>", "retry port assembled from ask + mapReply"],
+      ["RetryOutcome.Confirmed", "AlreadyApplied guard answers Confirmed in retry mapReply"],
+    ]) {
+      if (!retryText.includes(needle)) violations.push({ rule: "counterexample/saga-retry-wiring", message: `saga-retry-definition.mjs missing ${label} (${needle})` });
+    }
+    if (/ReceiptHelper|reservationQuery|ReconcileAuthorizer/.test(retryText.replace(/^\/\/.*$/gm, ""))) {
+      violations.push({ rule: "counterexample/saga-retry-wiring", message: "saga-retry-definition.mjs references verified apparatus (receipt/query/authorizer); retry mode must not generate it" });
+    }
+    for (const [needle, label] of [
+      ["StrictSaga.builder", "strict DSL SagaDefinition generation (scheme C)"],
+      ["StrictPhase.${ph.builder}(", "strict phase declaration generation (phase-fixed entries)"],
+      ["CoordinatorEntityKey", "strict coordinator entity wiring"],
+      ["SubscribedEvents", "reconciliation subscription derived from reconcileOn metadata"],
+      ["TxContext[", "generic transaction context in generated wiring"],
+    ]) {
+      if (!(sagaText + sharedText).includes(needle)) violations.push({ rule: "counterexample/saga-shadow-module", message: `saga-definition.mjs missing ${label} (${needle})` });
+    }
+  }
+  return violations;
+}
+
 export function auditCounterexamples(root) {
   const violations = [];
   let silentNumericDefaults = 0;
@@ -137,27 +177,7 @@ export function auditCounterexamples(root) {
   if (fs.existsSync(genCli) && !fs.readFileSync(genCli, "utf8").includes("sync-coverage-manifest")) {
     violations.push({ rule: "counterexample/manifest-sync-missing", message: "generate.mjs lost --sync-coverage-manifest; endpoints/files cannot be registered (H-27)" });
   }
-  const orch = path.join(root, "lib/v2/targets/scala-play/orchestration.mjs");
-  const sagaDef = path.join(root, "lib/v2/targets/scala-play/saga-definition.mjs");
-  if (fs.existsSync(orch) && fs.existsSync(sagaDef)) {
-    const orchText = fs.readFileSync(orch, "utf8");
-    const sagaText = fs.readFileSync(sagaDef, "utf8");
-    if (!orchText.includes("emitParticipantSaga")) {
-      violations.push({ rule: "counterexample/saga-shadow-module", message: "orchestration.mjs no longer routes participant sagas to emitParticipantSaga; participant sagas would fall back to the string-fold shadow module (H-22)" });
-    }
-    if (/(?<![\w.])context\.payload\./.test(sagaText)) {
-      violations.push({ rule: "counterexample/txcontext-unpacked", message: "saga-definition.mjs unpacks TxContext via context.payload.* instead of passing the context whole into the participant command" });
-    }
-    for (const [needle, label] of [
-      ["StrictSaga.builder", "strict DSL SagaDefinition generation (scheme C)"],
-      ["StrictPhase.${ph.builder}(", "strict phase declaration generation (phase-fixed entries)"],
-      ["CoordinatorEntityKey", "strict coordinator entity wiring"],
-      ["SubscribedEvents", "reconciliation subscription derived from reconcileOn metadata"],
-      ["TxContext[", "generic transaction context in generated wiring"],
-    ]) {
-      if (!sagaText.includes(needle)) violations.push({ rule: "counterexample/saga-shadow-module", message: `saga-definition.mjs missing ${label} (${needle})` });
-    }
-  }
+  violations.push(...auditSagaWiring(root));
   violations.push(...auditParticipantPhaseGuard(root));
   violations.push(...auditDomainTxContext(root));
   if (silentNumericDefaults > BASELINES.silentNumericDefaults) {

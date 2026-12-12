@@ -33,7 +33,9 @@ function project(mutate = () => {}) {
     reservationsOutType: 'Map[String, TransferOut]',
     reservationsInType: 'Map[String, RecordIncoming]',
     reservationSlotOut: 'reservation: transferOut',
-    resilienceLine: '    resilience: { maxRetries: 5, timeoutPerAttemptSeconds: 5, recovery: retryIfOngoing }\n',
+    recoveryLine: '',
+    resilienceLine: '    resilience: { timeoutPerAttemptSeconds: 5 }\n',
+    errorRulesLine: '',
   };
   mutate(model);
   fs.writeFileSync(path.join(dir, 'structures/model.yaml'), `
@@ -172,8 +174,7 @@ ${model.extraEvents}sagas:
       - positive: amount
       - distinct: [fromAccount, toAccount]
     onResult: TransferCompleted
-${model.resilienceLine}    errorRules: { nonRetryable: [BAD_AMOUNT] }
-${model.reconciliation}${model.sagaExtra}`);
+${model.recoveryLine}${model.resilienceLine}${model.errorRulesLine}${model.reconciliation}${model.sagaExtra}`);
   const slice = (aggCmd, event, post) => `
 slice Account.${aggCmd}
 rules:
@@ -744,7 +745,7 @@ describe('saga timeout: bindings config, truth declaration wins (Barry 2026-12-1
   test('truth resilience.timeoutPerAttemptSeconds wins over bindings', () => {
     const { res, files } = generatedWithTimeout({
       binding: 9,
-      mutate: m => { m.resilienceLine = '    resilience: { maxRetries: 5, timeoutPerAttemptSeconds: 7, recovery: retryIfOngoing }\n'; },
+      mutate: m => { m.resilienceLine = '    resilience: { timeoutPerAttemptSeconds: 7 }\n'; },
     });
     assert.equal(res.passed, true, JSON.stringify(res.diagnostics, null, 1));
     assert.match(find(files, 'MoneyTransferSagaDefinition.scala'), /Timeout\(7\.seconds\)/);
@@ -1025,8 +1026,162 @@ describe("精品例子盘点: conditional emission residue + explicit defaults (
     const { files } = generated();
     const def = find(files, "MoneyTransferSagaDefinition.scala");
     assert.match(def, /Declared in truth sagas\.moneyTransfer: version 1/);
-    assert.match(def, /maxRetries|resilience/, "declared resilience surfaced, not silently dropped");
+    assert.match(def, /recovery: verified/, "recovery mode surfaced in generated code");
     const receipts = find(files, "MoneyTransferReceipts.scala");
     assert.match(receipts, /receipt codec pin version|pin version.*receipt/i);
+  });
+});
+
+describe('two recovery modes: recovery slot + retry wiring (Barry 2026-12-12)', () => {
+  const retryMode = m => {
+    m.recoveryLine = '    recovery: retry\n';
+    m.resilienceLine = '    resilience: { maxRetries: 5, timeoutPerAttemptSeconds: 5, backoff: { fixedSeconds: 2 } }\n';
+    m.errorRulesLine = '    errorRules: { nonRetryable: [BAD_AMOUNT] }\n';
+  };
+  function generated(mutate = () => {}) {
+    return withProject(mutate, res => {
+      assert.equal(res.passed, true, JSON.stringify(res.diagnostics, null, 1));
+      const orch = emitV1OrchestrationSuite(res.canonical, { packageName: 'example.transfer' });
+      const blockC = emitV1BlockC(res.canonical, { packageName: 'example.transfer' });
+      const blockD = emitV1BlockD(res.canonical, { packageName: 'example.transfer' });
+      return {
+        canonical: res.canonical,
+        files: { ...orch.files, ...blockC.files, ...blockD.files },
+        handwrittenFiles: { ...(orch.handwrittenFiles ?? {}), ...(blockD.handwrittenFiles ?? {}) },
+      };
+    });
+  }
+  const find = (files, suffix) => Object.entries(files).find(([k]) => k.endsWith(suffix))?.[1];
+  const has = (files, suffix) => Object.keys(files).some(k => k.endsWith(suffix));
+
+  test('recovery slot: absent defaults to verified in canonical; explicit retry carried', () => {
+    withProject(() => {}, res => {
+      assert.equal(res.passed, true, JSON.stringify(res.diagnostics, null, 1));
+      const saga = res.canonical.structures.sagas.find(x => x.name === 'moneyTransfer');
+      assert.equal(saga.recovery, 'verified', 'verified is the conservative default');
+      assert.deepEqual(saga.resilience, { timeoutPerAttemptSeconds: 5 });
+      assert.equal(saga.errorRules, undefined, 'no retry-only slots in verified canonical');
+    });
+    withProject(retryMode, res => {
+      assert.equal(res.passed, true, JSON.stringify(res.diagnostics, null, 1));
+      const saga = res.canonical.structures.sagas.find(x => x.name === 'moneyTransfer');
+      assert.equal(saga.recovery, 'retry');
+      assert.equal(saga.resilience.maxRetries, 5);
+      assert.deepEqual(saga.resilience.backoff, { fixedSeconds: 2 });
+      assert.deepEqual(saga.errorRules, { nonRetryable: ['BAD_AMOUNT'] });
+    });
+  });
+
+  test('invalid recovery value fails compile', () => {
+    withProject(m => { m.recoveryLine = '    recovery: sometimes\n'; }, res => {
+      assert.equal(res.passed, false);
+      assert.ok(codes(res).includes('V2_SAGA_RECOVERY_MODE_INVALID'), codes(res).join(','));
+    });
+  });
+
+  test('verified mode declaring retry-only resilience/errorRules fails compile with guidance', () => {
+    for (const mutate of [
+      m => { m.resilienceLine = '    resilience: { maxRetries: 5, timeoutPerAttemptSeconds: 5 }\n'; },
+      m => { m.resilienceLine = '    resilience: { timeoutPerAttemptSeconds: 5, recovery: retryIfOngoing }\n'; },
+      m => { m.resilienceLine = '    resilience: { timeoutPerAttemptSeconds: 5, backoff: { fixedSeconds: 1 } }\n'; },
+      m => { m.errorRulesLine = '    errorRules: { nonRetryable: [BAD_AMOUNT] }\n'; },
+    ]) {
+      withProject(mutate, res => {
+        assert.equal(res.passed, false, 'verified mode accepted a retry-only declaration');
+        assert.ok(codes(res).includes('V2_SAGA_RESILIENCE_MODE_MISMATCH'), codes(res).join(','));
+        const msg = res.diagnostics.find(d => d.code === 'V2_SAGA_RESILIENCE_MODE_MISMATCH')?.message ?? '';
+        assert.match(msg, /recovery: retry/, 'guidance names the retry mode slot');
+      });
+    }
+  });
+
+  test('retry mode without resilience declaration: defaults explicit in canonical (SAGA_DEFAULTS)', () => {
+    withProject(m => {
+      m.recoveryLine = '    recovery: retry\n';
+      m.resilienceLine = '';
+    }, res => {
+      assert.equal(res.passed, true, JSON.stringify(res.diagnostics, null, 1));
+      const saga = res.canonical.structures.sagas.find(x => x.name === 'moneyTransfer');
+      assert.equal(saga.resilience.maxRetries, 3);
+      assert.deepEqual(saga.resilience.backoff, { fixedSeconds: 1 });
+      assert.equal(saga.resilience.timeoutPerAttemptSeconds, undefined,
+        'timeout absence preserved: binding chain applies at emission');
+    });
+  });
+
+  test('retry mode: exponential backoff declaration maps; invalid backoff fails compile', () => {
+    const { files } = generated(m => {
+      retryMode(m);
+      m.resilienceLine = '    resilience: { maxRetries: 4, backoff: { exponential: { initialSeconds: 1, factor: 2, maxSeconds: 30 } } }\n';
+    });
+    assert.match(find(files, 'MoneyTransferSagaDefinition.scala'),
+      /RetryBackoff\.Exponential\(1\.seconds, 2, 30\.seconds\)/);
+    withProject(m => {
+      retryMode(m);
+      m.resilienceLine = '    resilience: { backoff: { fixedSeconds: 0 } }\n';
+    }, res => {
+      assert.equal(res.passed, false);
+      assert.ok(codes(res).includes('V2_SAGA_BACKOFF_INVALID'), codes(res).join(','));
+    });
+  });
+
+  test('retry mode generation: RetrySagaDefinition wiring, no receipts/query/authorizer', () => {
+    const { files, handwrittenFiles } = generated(retryMode);
+    const def = find(files, 'MoneyTransferSagaDefinition.scala');
+    assert.ok(def, Object.keys(files).join('\n'));
+    assert.match(def, /RetrySagaDefinition\(/);
+    assert.match(def, /RetryParticipant\(stepId = "transferOut", participantId = "transferOut", resource = _\.fromAccount/);
+    assert.match(def, /RetryPolicy\(maxRetries = 5, backoff = RetryBackoff\.Fixed\(2\.seconds\), attemptTimeout = 5\.seconds\)/);
+    assert.match(def, /RetryPhasePort\(request =>/);
+    assert.match(def, /request\.identity\.transactionId/, 'stable identity is the idempotency key');
+    assert.match(def, /Disposition\.AlreadyApplied\) => RetryOutcome\.Confirmed/,
+      'AlreadyApplied guard answers Confirmed');
+    assert.match(def, /Set\("BAD_AMOUNT"\)\.contains\(error\.code\)/,
+      'errorRules.nonRetryable classifies in mapReply');
+    assert.match(def, /RetryOutcome\.Rejected/);
+    assert.match(def, /RetryOutcome\.Unknown/);
+    assert.match(def, /retry-saga\|moneyTransfer\|/);
+    assert.doesNotMatch(def, /StrictSaga|ReceiptHelper|reservationQuery|QueryTransferOutReservation/);
+    assert.equal(has(files, 'MoneyTransferReceipts.scala'), false, 'no Receipts file in retry mode');
+    const protocol = find(files, 'AccountProtocol.scala');
+    assert.doesNotMatch(protocol, /QueryTransferOutReservation|QueryTransferInReservation/,
+      'no verification command in retry mode');
+    assert.equal(has(handwrittenFiles, 'MoneyTransferReconcileAuthorizer.scala'), false,
+      'no authorizer cloze in retry mode');
+    const face = find(files, 'MoneyTransferInvocationFace.scala');
+    assert.match(face, /RetryStatus/);
+    assert.match(face, /RetryTransactionIdentity/);
+    assert.doesNotMatch(face, /def reconcile|TransactionIdentity[^)]*authorization/);
+    const client = find(files, 'MoneyTransferSagaClient.scala');
+    assert.match(client, /RetrySagaCoordinator\.Start/);
+    assert.match(client, /RetrySagaCoordinator\.GetStatus/);
+    assert.doesNotMatch(client, /Reconcile/);
+    const boot = find(files, 'MoneyTransferSagaBootstrap.scala');
+    assert.match(boot, /RetrySagaCoordinator\(MoneyTransferSagaDefinition\.persistenceId\(entityContext\.entityId\), definition\)/);
+    assert.doesNotMatch(boot, /authorizer/i);
+    const mod = find(files, 'GeneratedBindingsModule.scala');
+    assert.match(mod, /RetrySagaDefinition\[MoneyTransferArgs\]/);
+    assert.doesNotMatch(mod, /ReconcileAuthorizer/);
+    // Reconciliation projection is mode-independent (event-sourced evidence).
+    assert.ok(has(files, 'MoneyTransferReconciliation.scala'));
+  });
+
+  test('retry mode declaring receipt fields fails compile (no receipt in retry mode)', () => {
+    withProject(m => {
+      retryMode(m);
+      m.sagaExtra = '';
+      m.prepareExpects = '[TransferOutReserved], receipt: { fields: [amount] }';
+    }, res => {
+      assert.equal(res.passed, false);
+      assert.ok(codes(res).includes('V2_SAGA_RECEIPT_MODE_MISMATCH'), codes(res).join(','));
+    });
+  });
+
+  test('verified mode unchanged: receipts, verification command, authorizer still emitted', () => {
+    const { files, handwrittenFiles } = generated();
+    assert.ok(has(files, 'MoneyTransferReceipts.scala'));
+    assert.match(find(files, 'AccountProtocol.scala'), /QueryTransferOutReservation/);
+    assert.ok(has(handwrittenFiles, 'MoneyTransferReconcileAuthorizer.scala'));
+    assert.match(find(files, 'MoneyTransferSagaDefinition.scala'), /StrictSaga\.builder/);
   });
 });
