@@ -21,6 +21,7 @@ if [ "$#" -gt 0 ]; then
   for probe in "$@"; do run_probe "$probe"; done
 else
   run_probe StrictProbe
+  run_probe AlreadyAppliedProbe
   run_probe ReconciliationProbe
   run_probe ReconcileRecoveryProbe
   run_probe PlayAssemblyProbe

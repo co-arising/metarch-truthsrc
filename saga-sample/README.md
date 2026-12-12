@@ -101,7 +101,7 @@ embedded PostgreSQL binaries) from Maven Central.
 
 ```bash
 cd saga-sample
-./probe/run-probes.sh                 # all four probes
+./probe/run-probes.sh                 # all five probes
 ./probe/run-probes.sh StrictProbe     # or a single probe by name
 ```
 
@@ -110,6 +110,15 @@ cd saga-sample
   succeed, idempotent repeat start, conflicting start, preCheck
   denial, terminal reconcile no-op, authorizer default-deny,
   reservations emptied, balances 1000 -> 900 / 1100.
+- `AlreadyAppliedProbe` — participant phase idempotency (L2): direct
+  aggregate commands prove a duplicate commit answers
+  `AlreadyApplied` and does not credit twice, a duplicate prepare
+  does not reserve twice, and a duplicate compensate does not
+  release twice. The guard is generated at every phase command's
+  decide entry (prepare: reservation held; confirm/cancel:
+  reservation absent, which means already closed because the
+  coordinator only sends them after a confirmed prepare; no
+  terminal set is kept).
 - `ReconciliationProbe` — the reconciliation projection daemon really
   running: embedded LevelDB journal + read journal feeding the
   generated `ShardedDaemonProcess` exactly-once `JdbcProjection`,
@@ -188,13 +197,6 @@ saga-sample/
   Widening needs generated JSON formats for value objects first, then
   record/sequence/optional support across codec, context lineage,
   reconciliation columns, and proto.
-- **L2 AlreadyApplied is partial**: prepare commands have generated
-  already-applied guards (reservation already in the set), but
-  confirm/cancel do not; a duplicated confirm command re-emits.
-  There is no terminal-state zone by design, so the coordinator's
-  query polarity plus fencing carries this today. The enforcement
-  strategy (terminal zone vs event-sourced check vs stronger
-  coordinator fencing) is undecided.
 - **Resilience declarations are only partly consumed**: truth
   declares `resilience: { maxRetries: 5, timeoutPerAttemptSeconds: 5,
   recovery: retryIfOngoing }` and `errorRules`. The timeout is

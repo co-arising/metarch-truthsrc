@@ -15,8 +15,10 @@ object AccountRules {
       extends DecisionInvariantRule[Event, State, ReserveTransferOutParams] {
     override def decide(state: State, p: ReserveTransferOutParams): Either[iMadzError, Decision[Event]] = {
       // @knowledge source:transfer/account#/sagas/participants/Account.ReserveTransferOut
-      // succeed-empty: Decision.AlreadyApplied (idempotent), not an uncovered default
-      if ((state.transferOut.contains(p.transactionId))) Right(Decision.AlreadyApplied("already-applied"))
+      // participant prepare idempotency: reservation already held
+      // for this transactionId -> AlreadyApplied, emit nothing;
+      // no terminal set is kept, the held reservation is the evidence.
+      if ((state.transferOut.contains(p.transactionId))) Right(Decision.AlreadyApplied("PARTICIPANT_TXID_ALREADY_APPLIED"))
       // @knowledge source:transfer/account#/behaviors/Account.ReserveTransferOut/rules/BAD_AMOUNT
       else if ((p.amount <= 0L)) Left(iMadzError("BAD_AMOUNT", "BAD_AMOUNT"))
       // @knowledge source:transfer/account#/behaviors/Account.ReserveTransferOut/rules/INSUFFICIENT_BALANCE
@@ -30,8 +32,15 @@ object AccountRules {
   final class CommitTransferOutRule(hosts: AccountComputations)
       extends DecisionInvariantRule[Event, State, CommitTransferOutParams] {
     override def decide(state: State, p: CommitTransferOutParams): Either[iMadzError, Decision[Event]] = {
+      // @knowledge source:transfer/account#/sagas/participants/Account.CommitTransferOut
+      // participant confirm idempotency: no reservation held for this
+      // transactionId -> AlreadyApplied, settle/release nothing; the
+      // coordinator only sends confirm after a confirmed prepare, so
+      // absence means already closed (no terminal set is kept, and
+      // query reads the same absence as confirmation).
+      if (!(state.transferOut.contains(p.transactionId))) Right(Decision.AlreadyApplied("PARTICIPANT_TXID_ALREADY_APPLIED"))
       // @knowledge source:transfer/account#/behaviors/Account.CommitTransferOut/rules/BAD_AMOUNT
-      if ((p.amount <= 0L)) Left(iMadzError("BAD_AMOUNT", "BAD_AMOUNT"))
+      else if ((p.amount <= 0L)) Left(iMadzError("BAD_AMOUNT", "BAD_AMOUNT"))
       // @knowledge source:transfer/account#/behaviors/Account.CommitTransferOut/rules/OK
       else if (p.amount > 0L) (AccountAxioms.checkAfter(state, List(TransferOutCommitted(p.transactionId, p.reservation)))).map(events => Decision.fromEvents(events))
       else Left(iMadzError("UNCOVERED_STATE", "Account.CommitTransferOut not covered for current state"))
@@ -41,8 +50,15 @@ object AccountRules {
   final class ReleaseTransferOutRule(hosts: AccountComputations)
       extends DecisionInvariantRule[Event, State, ReleaseTransferOutParams] {
     override def decide(state: State, p: ReleaseTransferOutParams): Either[iMadzError, Decision[Event]] = {
+      // @knowledge source:transfer/account#/sagas/participants/Account.ReleaseTransferOut
+      // participant cancel idempotency: no reservation held for this
+      // transactionId -> AlreadyApplied, settle/release nothing; the
+      // coordinator only sends cancel after a confirmed prepare, so
+      // absence means already closed (no terminal set is kept, and
+      // query reads the same absence as confirmation).
+      if (!(state.transferOut.contains(p.transactionId))) Right(Decision.AlreadyApplied("PARTICIPANT_TXID_ALREADY_APPLIED"))
       // @knowledge source:transfer/account#/behaviors/Account.ReleaseTransferOut/rules/BAD_AMOUNT
-      if ((p.amount <= 0L)) Left(iMadzError("BAD_AMOUNT", "BAD_AMOUNT"))
+      else if ((p.amount <= 0L)) Left(iMadzError("BAD_AMOUNT", "BAD_AMOUNT"))
       // @knowledge source:transfer/account#/behaviors/Account.ReleaseTransferOut/rules/OK
       else if (p.amount > 0L) (AccountAxioms.checkAfter(state, List(TransferOutReleased(p.transactionId, p.reservation)))).map(events => Decision.fromEvents(events))
       else Left(iMadzError("UNCOVERED_STATE", "Account.ReleaseTransferOut not covered for current state"))
@@ -53,8 +69,10 @@ object AccountRules {
       extends DecisionInvariantRule[Event, State, RecordIncomingTransferParams] {
     override def decide(state: State, p: RecordIncomingTransferParams): Either[iMadzError, Decision[Event]] = {
       // @knowledge source:transfer/account#/sagas/participants/Account.RecordIncomingTransfer
-      // succeed-empty: Decision.AlreadyApplied (idempotent), not an uncovered default
-      if ((state.transferIn.contains(p.transactionId))) Right(Decision.AlreadyApplied("already-applied"))
+      // participant prepare idempotency: reservation already held
+      // for this transactionId -> AlreadyApplied, emit nothing;
+      // no terminal set is kept, the held reservation is the evidence.
+      if ((state.transferIn.contains(p.transactionId))) Right(Decision.AlreadyApplied("PARTICIPANT_TXID_ALREADY_APPLIED"))
       // @knowledge source:transfer/account#/behaviors/Account.RecordIncomingTransfer/rules/BAD_AMOUNT
       else if ((p.amount <= 0L)) Left(iMadzError("BAD_AMOUNT", "BAD_AMOUNT"))
       // @knowledge source:transfer/account#/behaviors/Account.RecordIncomingTransfer/rules/OK
@@ -66,8 +84,15 @@ object AccountRules {
   final class CommitTransferInRule(hosts: AccountComputations)
       extends DecisionInvariantRule[Event, State, CommitTransferInParams] {
     override def decide(state: State, p: CommitTransferInParams): Either[iMadzError, Decision[Event]] = {
+      // @knowledge source:transfer/account#/sagas/participants/Account.CommitTransferIn
+      // participant confirm idempotency: no reservation held for this
+      // transactionId -> AlreadyApplied, settle/release nothing; the
+      // coordinator only sends confirm after a confirmed prepare, so
+      // absence means already closed (no terminal set is kept, and
+      // query reads the same absence as confirmation).
+      if (!(state.transferIn.contains(p.transactionId))) Right(Decision.AlreadyApplied("PARTICIPANT_TXID_ALREADY_APPLIED"))
       // @knowledge source:transfer/account#/behaviors/Account.CommitTransferIn/rules/BAD_AMOUNT
-      if ((p.amount <= 0L)) Left(iMadzError("BAD_AMOUNT", "BAD_AMOUNT"))
+      else if ((p.amount <= 0L)) Left(iMadzError("BAD_AMOUNT", "BAD_AMOUNT"))
       // @knowledge source:transfer/account#/behaviors/Account.CommitTransferIn/rules/OK
       else if (p.amount > 0L) (AccountAxioms.checkAfter(state, List(TransferInCommitted(p.transactionId, p.reservation)))).map(events => Decision.fromEvents(events))
       else Left(iMadzError("UNCOVERED_STATE", "Account.CommitTransferIn not covered for current state"))
@@ -77,8 +102,15 @@ object AccountRules {
   final class CancelIncomingTransferRule(hosts: AccountComputations)
       extends DecisionInvariantRule[Event, State, CancelIncomingTransferParams] {
     override def decide(state: State, p: CancelIncomingTransferParams): Either[iMadzError, Decision[Event]] = {
+      // @knowledge source:transfer/account#/sagas/participants/Account.CancelIncomingTransfer
+      // participant cancel idempotency: no reservation held for this
+      // transactionId -> AlreadyApplied, settle/release nothing; the
+      // coordinator only sends cancel after a confirmed prepare, so
+      // absence means already closed (no terminal set is kept, and
+      // query reads the same absence as confirmation).
+      if (!(state.transferIn.contains(p.transactionId))) Right(Decision.AlreadyApplied("PARTICIPANT_TXID_ALREADY_APPLIED"))
       // @knowledge source:transfer/account#/behaviors/Account.CancelIncomingTransfer/rules/BAD_AMOUNT
-      if ((p.amount <= 0L)) Left(iMadzError("BAD_AMOUNT", "BAD_AMOUNT"))
+      else if ((p.amount <= 0L)) Left(iMadzError("BAD_AMOUNT", "BAD_AMOUNT"))
       // @knowledge source:transfer/account#/behaviors/Account.CancelIncomingTransfer/rules/OK
       else if (p.amount > 0L) (AccountAxioms.checkAfter(state, List(TransferInCancelled(p.transactionId, p.reservation)))).map(events => Decision.fromEvents(events))
       else Left(iMadzError("UNCOVERED_STATE", "Account.CancelIncomingTransfer not covered for current state"))

@@ -3,8 +3,10 @@
 // aggregate entity; pin/dispatch live inside the aggregate and need no
 // separate expression: command -> event persisted is the pin (not
 // persisted = command never received), event fold into state is the
-// dispatch. Prepare checks state for the txId: present ->
-// AlreadyApplied, absent -> business event (TransferOutRequested, not a
+// dispatch. Every phase decide checks state for the txId (L2,
+// Barry 2026-12-12): prepare present -> AlreadyApplied, confirm/cancel
+// absent -> AlreadyApplied; otherwise the business event
+// (TransferOutRequested, not a
 // generic Requested). One aggregate may play several participant roles
 // (transfer-out / transfer-in) with flat parallel commands; the saga
 // declaration wires participant -> prepare/confirm/cancel commands in
@@ -210,10 +212,42 @@ describe('saga participant compile gate', () => {
       assert.ok(emitIdx > alreadyIdx, 'business event emit must come after AlreadyApplied branch');
       assert.ok(rules.includes('state.transferIn.contains(p.transactionId)'),
         'transfer-in role guard missing (same aggregate, second participant role)');
-      // Confirm/cancel must NOT get the AlreadyApplied guard: txId in
-      // the held reservation is their precondition (commit/cancel closes it).
-      assert.equal(rules.split('state.transferOut.contains(p.transactionId)').length - 1, 1,
-        'transferOut guard must appear only on prepare, not confirm/cancel');
+      // L2 unified guard (Barry 2026-12-12): every participant phase
+      // decide entry is guarded. Prepare: reservation held ->
+      // AlreadyApplied. Confirm/cancel: reservation absent ->
+      // AlreadyApplied, settle/release nothing (the coordinator only
+      // sends them after a confirmed prepare, so absence means the
+      // phase already closed; no terminal set is kept).
+      assert.equal(rules.split('state.transferOut.contains(p.transactionId)').length - 1, 3,
+        'transferOut guard must appear on prepare, confirm and cancel');
+      assert.equal(rules.split('!(state.transferOut.contains(p.transactionId))').length - 1, 2,
+        'confirm/cancel guard polarity is reservation-absent');
+      assert.match(rules, /participant confirm idempotency: no reservation held/);
+      assert.match(rules, /participant cancel idempotency: no reservation held/);
+      assert.match(rules, /no terminal set/);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  test('cloze/host participant phase command: guard runs before handwritten code', () => {
+    const dir = project();
+    try {
+      const res = compile(dir);
+      assert.equal(res.passed, true, JSON.stringify(res.diagnostics, null, 2));
+      // Same declaration, but the confirm slice is L2 cloze: decide
+      // delegates to hosts (handwritten), so the generated guard must
+      // sit in front of that call, not inside the cloze.
+      const canonical = structuredClone(res.canonical);
+      const commit = canonical.behaviors.find(b => b.target === 'Account.CommitTransferOut');
+      commit.theory = { ...commit.theory, codegenChannel: 'cloze-tdd' };
+      const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'saga-participant-gen-'));
+      scalaStrictCodegenPlugin.generate(canonical, { outDir, packageName: 'example.transfer' });
+      const rules = fs.readFileSync(
+        path.join(outDir, 'generated-scaffold/scala/example/transfer/domain/invariants/AccountRules.scala'), 'utf8');
+      const guardIdx = rules.indexOf('!(state.transferOut.contains(p.transactionId))');
+      const hostIdx = rules.indexOf('hosts.commitTransferOut(state, p)');
+      assert.ok(guardIdx >= 0, `confirm guard missing on cloze path:\n${rules}`);
+      assert.ok(hostIdx > guardIdx, 'handwritten cloze must run after the guard');
+      assert.ok(rules.indexOf('PARTICIPANT_TXID_ALREADY_APPLIED', guardIdx) < hostIdx);
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 

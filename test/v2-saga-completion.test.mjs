@@ -473,6 +473,20 @@ describe('saga completion: TxContext only at protocol boundary (Barry 2026-12-11
     const rules = find(files, 'AccountRules.scala');
     assert.match(rules, /TransferOutReserved\(p\.transactionId, p\.reservation\)/);
     assert.match(rules, /state\.transferOut\.contains\(p\.transactionId\)/); // AlreadyApplied guard kept
+    // L2 unified guard (Barry 2026-12-12): all six participant phase
+    // commands guarded at decide entry; prepare polarity is
+    // reservation-held, confirm/cancel polarity is reservation-absent
+    // (duplicate commit must not credit twice, duplicate compensate
+    // must not release twice), reason unified, semantics commented.
+    assert.equal(rules.split('PARTICIPANT_TXID_ALREADY_APPLIED').length - 1, 6,
+      'every participant phase command carries the AlreadyApplied guard');
+    assert.equal(rules.split('!(state.transferOut.contains(p.transactionId))').length - 1, 2);
+    assert.equal(rules.split('!(state.transferIn.contains(p.transactionId))').length - 1, 2);
+    assert.match(rules, /participant prepare idempotency: reservation already held/);
+    assert.match(rules, /participant confirm idempotency: no reservation held/);
+    assert.match(rules, /participant cancel idempotency: no reservation held/);
+    assert.match(rules, /only sends confirm after a confirmed prepare/);
+    assert.match(rules, /no terminal set/);
     assert.match(rules, /e\.reservation\.counterparty/); // postconditions read domain event
     assert.doesNotMatch(rules, /TxContext/, 'domain rules must not depend on saga TxContext');
     const rec = find(files, 'MoneyTransferReconciliation.scala');

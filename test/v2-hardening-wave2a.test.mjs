@@ -188,7 +188,10 @@ describe('H-11 axioms executed on write path before persist (Either channel)', (
   });
 
   test('multi-branch and host-delegated rules also route through checkAfter', () => {
-    const src = read('lib/v2/targets/scala-play/scala-domain.mjs');
+    // Host-delegated rule rendering lives in saga-phase-guards.mjs
+    // (L2 guard + cloze decide entry, Barry 2026-12-12).
+    const src = read('lib/v2/targets/scala-play/scala-domain.mjs')
+      + read('lib/v2/saga-phase-guards.mjs');
     const callSites = src.match(/Axioms\.checkAfter\(state,/g) ?? [];
     assert.ok(callSites.length >= 2,
       `expected multi-branch + host checkAfter call sites, got ${callSites.length}`);
