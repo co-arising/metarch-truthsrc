@@ -115,6 +115,7 @@ function auditSagaWiring(root) {
       ["RetrySagaDefinition(", "retry-mode SagaDefinition assembly (two recovery modes)"],
       ["RetryPhasePort(request =>", "retry port assembled from ask + mapReply"],
       ["RetryOutcome.Confirmed", "AlreadyApplied guard answers Confirmed in retry mapReply"],
+      ["nestedRecordFormats", "nested record JSON formats for the retry args codec"],
     ]) {
       if (!retryText.includes(needle)) violations.push({ rule: "counterexample/saga-retry-wiring", message: `saga-retry-definition.mjs missing ${label} (${needle})` });
     }
@@ -127,6 +128,7 @@ function auditSagaWiring(root) {
       ["CoordinatorEntityKey", "strict coordinator entity wiring"],
       ["SubscribedEvents", "reconciliation subscription derived from reconcileOn metadata"],
       ["TxContext[", "generic transaction context in generated wiring"],
+      ["nestedRecordFormats", "nested record JSON formats for the args codec (args/context records)"],
     ]) {
       if (!(sagaText + sharedText).includes(needle)) violations.push({ rule: "counterexample/saga-shadow-module", message: `saga-definition.mjs missing ${label} (${needle})` });
     }

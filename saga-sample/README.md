@@ -191,12 +191,22 @@ saga-sample/
   cannot resolve them. Publishing requires tagging/releasing
   common-core and saga-core, bumping the runtime profile, and
   regenerating. Not done; timing is the owner's call.
-- **Saga args/context are scalar-only**: `String`/`Int`/`Decimal`/
-  `Bool` fields. A nested record field (e.g. `fee: Money`) fails
-  closed at compile time (`V2_SAGA_ARGS_FIELD_UNSUPPORTED`).
-  Widening needs generated JSON formats for value objects first, then
-  record/sequence/optional support across codec, context lineage,
-  reconciliation columns, and proto.
+- **Saga args/context field shapes**: scalars (`String`/`Int`/
+  `Decimal`/`Bool`) and nested value-object records to any depth
+  (e.g. `recipient: Recipient{address: Address{geo: GeoPoint}}`).
+  The args/receipt codecs generate nested play-JSON formats
+  innermost-first; lineage compares nested types recursively;
+  a receipt field takes a nested field whole (`recipient`) or
+  extracts a leaf by path (`recipient.name`), defaulting to the
+  reconciliation column paths; a reconciliation business column
+  extracts one scalar leaf by path (`from: recipient.address.city`)
+  and a whole-record column fails closed
+  (`V2_SAGA_RECONCILIATION_COLUMN_UNSUPPORTED`). Collections, `Map`,
+  `Optional`, exact-type records and recursive self-reference still
+  fail closed at compile time (`V2_SAGA_ARGS_FIELD_UNSUPPORTED`,
+  naming the field path). Exercised end to end by
+  `nested-fixture/run-nested-fixture.sh` (generated into a temp dir,
+  not part of this sample's mainline truth).
 - **Two recovery modes**: a saga declares `recovery: verified|retry`
   (default `verified`, this sample: reservation query + receipt
   paradigm + authorized Reconcile). `recovery: retry` generates the
