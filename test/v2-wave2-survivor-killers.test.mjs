@@ -741,11 +741,11 @@ describe('conf-build-reconcile / causal-order survivor killers', () => {
 
   test('service configuration system name defaults to app only when empty', () => {
     const empty = renderServiceConfigurationScala({
-      packageName: 'demo.core', serviceName: 'Demo', system: '', context: 'core',
+      packageName: 'demo.core', serviceName: 'Demo', system: '', context: 'core', dialect: { envPrefix: 'POSTGRES' },
     });
     assert.ok(empty.includes('  val system: String = "app"'), empty);
     const named = renderServiceConfigurationScala({
-      packageName: 'demo.core', serviceName: 'Demo', system: 'demo-system', context: 'core',
+      packageName: 'demo.core', serviceName: 'Demo', system: 'demo-system', context: 'core', dialect: { envPrefix: 'POSTGRES' },
     });
     assert.ok(named.includes('  val system: String = "demo-system"'), named);
   });
