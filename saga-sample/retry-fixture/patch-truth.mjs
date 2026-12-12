@@ -2,7 +2,7 @@
 // same participants, only the recovery mode declaration changes (plus
 // participant order for the terminal-compensate scenario, so a
 // confirmed prepare exists to compensate). Usage:
-//   node patch-truth.mjs <unknown-retry|terminal-compensate> <truthDir>
+//   node patch-truth.mjs <unknown-retry|terminal-compensate|single-step-admin> <truthDir>
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +18,9 @@ if (variant === 'terminal-compensate') {
   saga.participants = [...saga.participants].reverse();
   saga.resilience = { maxRetries: 3, timeoutPerAttemptSeconds: 5, backoff: { fixedSeconds: 1 } };
   saga.errorRules = { nonRetryable: ['INSUFFICIENT_BALANCE'] };
+} else if (variant === 'single-step-admin') {
+  saga.resilience = { maxRetries: 0, timeoutPerAttemptSeconds: 5, backoff: { fixedSeconds: 1 } };
+  saga.errorRules = { nonRetryable: ['BAD_AMOUNT'] };
 } else {
   saga.resilience = { maxRetries: 10, timeoutPerAttemptSeconds: 5, backoff: { fixedSeconds: 2 } };
   saga.errorRules = { nonRetryable: ['BAD_AMOUNT'] };

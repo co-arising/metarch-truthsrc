@@ -23,7 +23,7 @@ lazy val root = (project in file("."))
       guice,
       jdbc,
       "net.imadz" %% "common-core" % "0.2.1+2-d6a20144-SNAPSHOT",
-      "net.imadz" %% "saga-core" % "0.3.0+4-90d737a1-SNAPSHOT",
+      "net.imadz" %% "saga-core" % "0.3.0+5-113df50d-SNAPSHOT",
       "com.typesafe.akka" %% "akka-persistence-typed" % "2.6.20",
       "com.typesafe.akka" %% "akka-cluster-sharding-typed" % "2.6.20",
       "com.typesafe.akka" %% "akka-serialization-jackson" % "2.6.20",

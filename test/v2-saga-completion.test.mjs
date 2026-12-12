@@ -1156,6 +1156,25 @@ describe('two recovery modes: recovery slot + retry wiring (Barry 2026-12-12)', 
     assert.match(client, /RetrySagaCoordinator\.Start/);
     assert.match(client, /RetrySagaCoordinator\.GetStatus/);
     assert.doesNotMatch(client, /Reconcile/);
+    // Admin surface (Barry 2026-12-12, legacy manual-fix/single-step):
+    // commit/compensate budget exhaustion suspends for an operator,
+    // fixStep marks the stuck step logically succeeded, retryPhase /
+    // resolveSuspended re-drive after the external fix, singleStep
+    // start pauses before each step and proceed advances one step.
+    assert.match(face, /StartRequest\(transactionId: String, args: MoneyTransferArgs, singleStep: Boolean = false\)/);
+    assert.match(face, /def fixStep\(transactionId: String, stepId: String, phase: Phase\): Future\[StartOutcome\]/);
+    assert.match(face, /def retryPhase\(transactionId: String\): Future\[StartOutcome\]/);
+    assert.match(face, /def resolveSuspended\(transactionId: String\): Future\[StartOutcome\]/);
+    assert.match(face, /def proceed\(transactionId: String\): Future\[StartOutcome\]/);
+    assert.match(face, /suspendedStep: Option\[String\]/);
+    assert.match(face, /suspendedPhase: Option\[Phase\]/);
+    assert.match(face, /paused: Boolean/);
+    assert.match(client, /RetrySagaCoordinator\.FixStep/);
+    assert.match(client, /RetrySagaCoordinator\.RetryPhase/);
+    assert.match(client, /RetrySagaCoordinator\.Proceed/);
+    assert.match(client, /req\.singleStep/);
+    assert.doesNotMatch(def, /must-succeed and keep retrying past maxRetries/);
+    assert.match(def, /Suspended/);
     const boot = find(files, 'MoneyTransferSagaBootstrap.scala');
     assert.match(boot, /RetrySagaCoordinator\(MoneyTransferSagaDefinition\.persistenceId\(entityContext\.entityId\), definition\)/);
     assert.doesNotMatch(boot, /authorizer/i);

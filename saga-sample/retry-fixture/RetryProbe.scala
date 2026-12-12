@@ -17,6 +17,7 @@ import example.transfer.infrastructure.repositories.aggregate.AccountRepositoryI
 import example.transfer.infrastructure.repositories.projection.MoneyTransferReconciliationRepositoryImpl
 import net.imadz.common.{Disposition, TxContext}
 import net.imadz.infra.saga.retry.RetryStatus
+import net.imadz.infra.saga.strict.Phase
 import scala.concurrent.{Await, ExecutionContext}
 import scala.concurrent.duration.DurationInt
 
@@ -50,7 +51,7 @@ object RetryProbe {
 
   def main(args: Array[String]): Unit = {
     val scenario = args.headOption.getOrElse("unknown-retry")
-    val port = if (scenario == "terminal-compensate") 25542 else 25541
+    val port = scenario match { case "terminal-compensate" => 25542; case "single-step-admin" => 25543; case _ => 25541 }
     val config = ConfigFactory.parseString(s"""
       akka.actor.provider = cluster
       akka.remote.artery.canonical.hostname = "127.0.0.1"
@@ -94,7 +95,48 @@ object RetryProbe {
       def start(txId: String, txArgs: MoneyTransferArgs) =
         Await.result(client.start(MoneyTransferInvocationFace.StartRequest(txId, txArgs)), 15.seconds)
 
-      if (scenario == "terminal-compensate") {
+      if (scenario == "single-step-admin") {
+        val txArgs = MoneyTransferArgs("acct-a", "acct-b", 100, "order-step")
+        val started = Await.result(client.start(
+          MoneyTransferInvocationFace.StartRequest("tx-step", txArgs, singleStep = true)), 15.seconds)
+        println("started=" + started)
+        check("single-step-start-accepted",
+          started.isInstanceOf[MoneyTransferInvocationFace.StartOutcome.Accepted])
+        Thread.sleep(1000)
+        val paused = Await.result(client.status("tx-step"), 15.seconds)
+        println("paused=" + paused)
+        check("single-step-paused-before-first-step",
+          paused.paused && paused.status == RetryStatus.Preparing)
+        check("single-step-no-effect-while-paused",
+          stateOf(repo, "acct-a").balance == 1000 &&
+            stateOf(repo, "acct-a").transferOut.isEmpty)
+        // Admin ops that do not apply are denied, never silent.
+        val fix = Await.result(client.fixStep("tx-step", "transferOut", Phase.Commit), 15.seconds)
+        check("fixstep-denied-when-not-suspended",
+          fix.isInstanceOf[MoneyTransferInvocationFace.StartOutcome.Denied])
+        val retry = Await.result(client.retryPhase("tx-step"), 15.seconds)
+        check("retryphase-denied-when-not-suspended",
+          retry.isInstanceOf[MoneyTransferInvocationFace.StartOutcome.Denied])
+        // Four steps: prepareOut, prepareIn, commitOut, commitIn.
+        // Each proceed releases exactly one.
+        for (step <- 1 to 4) {
+          val out = Await.result(client.proceed("tx-step"), 15.seconds)
+          println(s"proceed[$step]=" + out)
+          check(s"proceed-$step-accepted",
+            out.isInstanceOf[MoneyTransferInvocationFace.StartOutcome.Accepted])
+          Thread.sleep(700)
+          val st = Await.result(client.status("tx-step"), 15.seconds)
+          println(s"after-proceed[$step]=" + st)
+          if (step < 4) check(s"paused-after-step-$step", st.paused)
+        }
+        val status = poll("tx-step", RetryStatus.Succeeded)
+        check("single-step-succeeded", status.status == RetryStatus.Succeeded)
+        check("single-step-balances",
+          stateOf(repo, "acct-a").balance == 900 && stateOf(repo, "acct-b").balance == 1100)
+        val late = Await.result(client.proceed("tx-step"), 15.seconds)
+        check("proceed-denied-when-terminal",
+          late.isInstanceOf[MoneyTransferInvocationFace.StartOutcome.Denied])
+      } else if (scenario == "terminal-compensate") {
         val txArgs = MoneyTransferArgs("acct-a", "acct-b", 1500, "order-term")
         val started = start("tx-term", txArgs)
         println("started=" + started)

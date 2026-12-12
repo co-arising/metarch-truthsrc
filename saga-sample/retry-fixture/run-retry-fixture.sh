@@ -3,12 +3,16 @@
 # sample truth into a temp dir (not the sample mainline), compile it,
 # and run RetryProbe against the generated wiring. Two scenarios:
 # unknown-retry (Unknown classified by errorRules, retried to success,
-# effect exactly once) and terminal-compensate (nonRetryable refusal,
-# confirmed prepare compensated).
+# effect exactly once), terminal-compensate (nonRetryable refusal,
+# confirmed prepare compensated) and single-step-admin (singleStep
+# start pauses, proceed advances one step at a time through the
+# generated admin face; fixStep/retryPhase denied while not suspended).
+# Suspended fixStep/retryPhase driving is covered at saga-core spec
+# level with scripted ports (RetrySagaSpec).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-for variant in unknown-retry terminal-compensate; do
+for variant in unknown-retry terminal-compensate single-step-admin; do
   work="$(mktemp -d)"
   echo "=== retry fixture: $variant ($work)"
   mkdir -p "$work/truth" "$work/probe"

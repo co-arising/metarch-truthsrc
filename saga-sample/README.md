@@ -203,7 +203,12 @@ saga-sample/
   idempotent-retry coordinator instead — no receipt codec, no
   verification command, no authorizer; it retries under the declared
   policy and the participant `AlreadyApplied` guard applies the
-  effect at most once. Retry-only declarations
+  effect at most once. Commit/compensate retry under the same
+  `maxRetries` budget; exhaustion suspends the transaction for an
+  operator (`fixStep` after an offline fix, `retryPhase` /
+  `resolveSuspended` after repairing the external condition), and
+  `singleStep` start pauses before every step for `proceed` —
+  the legacy manual-fix/single-step operator surface. Retry-only declarations
   (`resilience.maxRetries`/`backoff`/`recovery`, `errorRules`, phase
   receipt fields) are compile errors in verified mode;
   `resilience.timeoutPerAttemptSeconds` is shared (truth > bindings
