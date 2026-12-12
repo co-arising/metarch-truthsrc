@@ -6,9 +6,8 @@ aggregates, coordinated by the strict saga coordinator in `saga-core`,
 with an exactly-once reconciliation projection. Everything under
 `generated-scaffold/` is generated from the truth in `truth/`; the
 only handwritten Scala is the two files under `handwritten/scala/`
-(plus a local dev config). Nothing here is published: see
-"Known limitations" for the release-prep dependencies that keep it local
-until the owner tags the Central release.
+(plus a local dev config). Dependencies `common-core 0.2.2` and
+`saga-core 0.3.1` are released on Maven Central (2026-12-12).
 
 ## The path: truth -> canonical -> generated -> running
 
@@ -98,9 +97,7 @@ directories.
 
 Compiling the generated project additionally requires the two
 `net.imadz` libraries named in `generated-scaffold/build.sbt`
-(`common-core 0.2.2`, `saga-core 0.3.1`; publishLocal-verified,
-Maven Central release pending the owner's tags) — see
-"Known limitations".
+(`common-core 0.2.2`, `saga-core 0.3.1`, both on Maven Central).
 
 ```bash
 cd saga-sample/generated-scaffold
@@ -205,16 +202,10 @@ saga-sample/
 
 ## Known limitations
 
-- **Release-prep dependencies**: `build.sbt` depends on
-  `common-core 0.2.2` and `saga-core 0.3.1` (release prep
-  2026-12-12; saga-core 0.3.1 is the owner's call, common-core
-  0.2.2 suggested pending confirmation). Both are publishLocal-
-  verified on the owner's machine, so the sample compiles and its
-  probes pass there; neither is on Maven Central yet, so an
-  external reader cannot resolve them until the owner pushes the
-  release tags (common-core first, then saga-core, whose POM
-  depends on common-core 0.2.2). After Central release, re-pin
-  `sagaSha256` in `lib/runtime-profile.mjs` to the Central jar.
+- **Dependencies**: `build.sbt` depends on `common-core 0.2.2`
+  and `saga-core 0.3.1`, both released on Maven Central
+  2026-12-12 (tags `v0.2.2` / `v0.3.1`); `sagaSha256` in
+  `lib/runtime-profile.mjs` is verified against the Central jar.
 - **Saga args/context field shapes**: scalars (`String`/`Int`/
   `Decimal`/`Bool`) and nested value-object records to any depth
   (e.g. `recipient: Recipient{address: Address{geo: GeoPoint}}`).
